@@ -344,3 +344,7 @@ article.programming #timeline{display:none}
 .formnode [data-f=apply]{position:sticky;bottom:0}
 #popup{max-height:calc(100vh - 12px);overflow:auto}
 
+#cpProblem{padding:9px 10px;margin:9px 0;background:#512e22;color:#ffd3b8;line-height:1.45;border-radius:7px;font-size:12px}
+#cpSettings a{border:1px solid #73513d;border-radius:5px;width:fit-content;padding:6px 10px;text-decoration:none}
+#cpSettings a:hover{background:#ff874219}
+

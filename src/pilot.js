@@ -9,7 +9,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene}){
  <h4>Codex de tu PC</h4>
  <p>Ejecuta <strong>Iniciar Axis.cmd</strong> en tu PC. Usa la sesión de Codex de ese equipo. Los mensajes y los datos consultados por el modelo se envían a Codex.</p>
  ${local?'':'<p>Escribe el código de ocho cifras de la ventana local y permite el acceso a la red local si lo solicita el navegador.</p><input id="cpPin" type="text" inputmode="numeric" placeholder="Código de vinculación" maxlength="8" autocomplete="off"><a href="'+base+'/" target="_blank" rel="noopener">Abrir Axis local ↗</a>'}
- <button class="btn muted" id="cpLink">Conectar con Codex</button>
+ <div id="cpProblem" role="status" hidden></div><button class="btn muted" id="cpLink">Conectar con Codex</button>
  <div id="cpLinked" hidden>${local?'<button id="cpPair" class="btn muted">Código para la web privada</button><output id="cpCode"></output>':''}
  <h4>Servidor MCP local</h4><p>El Copilot ya usa MCP. Para conectar otro cliente puedes emitir una clave temporal con control de esta pestaña. Trátala como una contraseña.</p>
  <button class="btn muted" id="cpAccess">Activar acceso externo</button><div id="cpKey" hidden><code></code><button id="cpCopy">Copiar clave</button></div>
@@ -18,7 +18,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene}){
  <div id="cpModels" hidden><select aria-label="Modelo de Codex" id="cpModel"></select><select id="cpEffort" aria-label="Razonamiento"></select></div>
  <div id="cpChat" role="log" aria-label="Conversación con Copilot">
  <div id="cpWelcome"><div class="cpStar">${icon('Sparkles',23)}</div><h3>Trabaja con tu escena</h3>
- <p>Conecta Codex para pedir cambios en español o usa <b>/</b> para ejecutar un comando directamente.</p>
+ <p id="cpHint"></p>
  <button data-prompt="Describe la escena y dime qué articulaciones tiene.">${icon('Scan',15)}Inspeccionar la escena</button>
  <button data-prompt="Crea un flujo para mover el eje 1 a 30 grados, esperar un segundo y volver al inicio.">${icon('Workflow',15)}Programar el brazo</button>
  <button data-prompt="Añade un foco cálido apuntando al centro de la escena y usa un relleno suave.">${icon('Sun',15)}Iluminar la escena</button>
@@ -30,6 +30,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene}){
  const settings=$('#cpSettings'),chat=$('#cpChat'),model=$('#cpModel'),effort=$('#cpEffort'),input=$('#cpInput'),submit=$('#cpSubmit'),list=$('#cpBrowser')
  let token='',access='',models=[],controller,answer=null,working=false,linking=false,queued=Promise.resolve(),manual=null
  function update(){
+  $('#cpHint').textContent=models.length?'Pide cambios en español o usa / para ejecutar un comando. Los mensajes y los datos consultados se envían a Codex.':'Conecta Codex para pedir cambios en español o usa / para ejecutar un comando directamente.'
   $('#cpDot').classList.toggle('connected',!!models.length)
   $('#cpState').textContent=linking?'Conectando…':models.length?'Codex · MCP activo':token?'MCP activo':'Comandos locales'
   $('#cpConnect').textContent=models.length?'Ajustes':'Conectar'
@@ -53,9 +54,16 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene}){
   d.open=!!error;chat.append(d);$('#cpWelcome').hidden=true;chat.scrollTop=chat.scrollHeight;$('#cpContext').textContent=scene();return d
  }
  async function request(path,data={},key=token,signal){
-  let r
+  let r,timeout,expired=false
+  const link=path==='connect'||path==='stream'
+  if(link){
+   const watch=new AbortController()
+   timeout=setTimeout(()=>{expired=true;watch.abort()},12000)
+   signal=signal?AbortSignal.any([signal,watch.signal]):watch.signal
+  }
   try{r=await fetch(base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify(data),signal,credentials:'omit',cache:'no-store',redirect:'error'})}
-  catch(e){throw Error(signal?.aborted?'Desconectado.':'No se puede acceder a Axis local. Ejecuta Iniciar Axis.cmd y comprueba el permiso de red local.')}
+  catch(e){throw Error(expired?'No se recibió respuesta del PC. Abre Axis local para usar Codex o revisa el permiso de red local.':signal?.aborted?'Desconectado.':'No se puede acceder a Axis local. Ejecuta Iniciar Axis.cmd y comprueba el permiso de red local.')}
+  finally{clearTimeout(timeout)}
   if(path==='stream'&&r.ok)return r
   const out=await r.json()
   if(!r.ok)throw Error(out.error||'Error local '+r.status)
@@ -106,7 +114,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene}){
  async function connect(){
   if(linking)return
   if(!local&&!token&&!/^\d{8}$/.test($('#cpPin').value)){settings.hidden=false;$('#cpPin').focus();return}
-  linking=true;update()
+  linking=true;$('#cpProblem').hidden=true;update()
   try{
    if(!token){
     controller=new AbortController()
@@ -119,7 +127,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene}){
    models=data.models
    model.innerHTML=models.map(m=>`<option value="${esc(m.id)}" ${m.default?'selected':''}>${esc(m.name)}</option>`).join('')
    choose();settings.hidden=true;input.focus()
-  }catch(e){settings.hidden=false;bubble('err',e.message);notice(e.message,5500)}
+  }catch(e){settings.hidden=false;$('#cpProblem').hidden=false;$('#cpProblem').textContent=e.message;notice(e.message,5500)}
   finally{linking=false;update()}
  }
  function disconnect(){
