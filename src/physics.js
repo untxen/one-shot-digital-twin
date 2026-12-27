@@ -28,7 +28,14 @@ export async function simulate(doc,map,robot=null){
  await (ready??=R.init())
  const up=doc.axis.toLowerCase(),gravity=new V()
  gravity[up]=-doc.gravity
- const world=new R.World(gravity),bodies=new Map(),moving=[]
+ const world=new R.World(gravity),bodies=new Map(),moving=[],drivers=[],owners=new Map()
+ const events=new R.EventQueue(true),stats={contacts:0,last:[],driven:0}
+ function contact(a,b,start){
+  const A=owners.get(a),B=owners.get(b)
+  if(!start||!A||!B)return
+  stats.contacts++;stats.last=[A.name,B.name]
+  if([A,B].some(o=>o.userData.body.mode==='kinematic'))stats.driven++
+ }
  world.timestep=1/120;world.numSolverIterations=12;world.lengthUnit=1/doc.unit
  doc.root.updateMatrixWorld(true)
  const root=world.createRigidBody(R.RigidBodyDesc.fixed());bodies.set('',root)
@@ -45,20 +52,24 @@ export async function simulate(doc,map,robot=null){
    const desc=controlled?R.RigidBodyDesc.kinematicPositionBased():b.mode==='fixed'?R.RigidBodyDesc.fixed():b.mode==='kinematic'?R.RigidBodyDesc.kinematicPositionBased():R.RigidBodyDesc.dynamic()
    desc.setTranslation(...p.toArray()).setRotation(r).setAngularDamping(.27).setLinearDamping(.08)
    if(b.velocity)desc.setLinvel(...b.velocity)
+   if(!controlled&&b.mode==='dynamic')desc.setCcdEnabled(true)
    const body=world.createRigidBody(desc)
+   if(controlled||b.mode==='kinematic')drivers.push({o,body,p,r,nextP:p.clone(),nextQ:r.clone()})
    bodies.set(id,body)
    if(b.mode==='dynamic'&&!controlled)moving.push([o,body,o.position.clone(),o.quaternion.clone()])
    const {size,center,points}=bounds(o,b.shape==='hull')
+   if(b.half){size.fromArray(b.half).multiply(o.getWorldScale(new V()));size.set(Math.abs(size.x),Math.abs(size.y),Math.abs(size.z))}
+   if(b.offset)center.fromArray(b.offset).multiply(o.getWorldScale(new V()))
    let shape=b.shape==='hull'&&points.length>=12?R.ColliderDesc.convexHull(new Float32Array(points)):null
    if(!shape)shape=(b.shape==='ball'?R.ColliderDesc.ball(Math.max(...size.toArray())):R.ColliderDesc.cuboid(...size.toArray())).setTranslation(...center.toArray())
    shape.setMass(Math.max(.001,b.mass)).setFriction(b.friction).setRestitution(b.bounce)
-   if(o.userData.part)shape.setCollisionGroups(0x00020001)
-   world.createCollider(shape,body)
+   shape.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS)
+   owners.set(world.createCollider(shape,body).handle,o)
   }
   for(const o of map.values()){
    const j=o.userData.joint;if(!j?.enabled)continue
    const a=bodies.get(j.a),b=bodies.get(j.b)
-   if(!a||!b||a===b||robot?.links.some(e=>e.o===o))continue
+   if(!a||!b||a===b||(!a.isDynamic()&&!b.isDynamic())||robot?.links.some(e=>e.o===o))continue
    const anchor=(id,p)=>v(p).multiply(map.get(id)?.getWorldScale(new V())||new V(1,1,1))
    const x=anchor(j.a,j.pos0),y=anchor(j.b,j.pos1),axis=new V();axis[j.axis.toLowerCase()]=1
    const qa=q(j.rot0),qb=q(j.rot1),dir=axis.clone().applyQuaternion(qa)
@@ -71,18 +82,40 @@ export async function simulate(doc,map,robot=null){
     if(j.drive)joint.configureMotorPosition(j.target*unit,j.stiffness||2400,j.damping||110)
    }
   }
- }catch(e){world.free();throw e}
+ }catch(e){events.free();world.free();throw e}
  let acc=0
  return {
-  step(dt){
-   if(robot)for(const o of robot.active){
-    const rb=bodies.get(o.uuid)
-    if(!rb)continue
-    rb.setNextKinematicTranslation(o.getWorldPosition(new V()))
-    rb.setNextKinematicRotation(o.getWorldQuaternion(new Q()))
+  stats,
+  reset(){
+   for(const [o,b,p,r] of moving){
+    o.position.copy(p);o.quaternion.copy(r);o.updateWorldMatrix(true,false)
+    b.setTranslation(o.getWorldPosition(new V()),true);b.setRotation(o.getWorldQuaternion(new Q()),true)
+    b.setLinvel(new V(),true);b.setAngvel(new V(),true)
    }
-   acc+=Math.min(.066,dt)
-   while(acc>=world.timestep){world.step();acc-=world.timestep}
+   for(const {o,body} of drivers){
+    body.setTranslation(o.getWorldPosition(new V()),true)
+    body.setRotation(o.getWorldQuaternion(new Q()),true)
+   }
+   acc=0;stats.contacts=stats.driven=0;stats.last=[]
+  },
+  step(dt){
+   acc+=Math.min(.1,dt)
+   const count=Math.floor(acc/world.timestep)
+   if(!count)return
+   for(const d of drivers){
+    const p=d.body.translation(),r=d.body.rotation()
+    d.p.copy(p);d.r.set(r.x,r.y,r.z,r.w)
+    d.o.getWorldPosition(d.nextP);d.o.getWorldQuaternion(d.nextQ)
+   }
+   const pos=new V(),rot=new Q()
+   for(let i=1;i<=count;i++){
+    for(const d of drivers){
+     d.body.setNextKinematicTranslation(pos.lerpVectors(d.p,d.nextP,i/count))
+     d.body.setNextKinematicRotation(rot.slerpQuaternions(d.r,d.nextQ,i/count))
+    }
+    world.step(events);events.drainCollisionEvents(contact)
+    acc-=world.timestep
+   }
    for(const [o,b] of moving){
     const p=b.translation(),r=b.rotation()
     o.position.copy(o.parent.worldToLocal(new V(p.x,p.y,p.z)))
@@ -90,6 +123,6 @@ export async function simulate(doc,map,robot=null){
     o.updateMatrixWorld(true)
    }
   },
-  stop(){for(const [o,,p,r] of moving){o.position.copy(p);o.quaternion.copy(r)}world.free()}
+  stop(){for(const [o,,p,r] of moving){o.position.copy(p);o.quaternion.copy(r)}events.free();world.free()}
  }
 }

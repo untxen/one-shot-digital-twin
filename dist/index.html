@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Axis · Editor OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header>
  <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
  <nav id="nav"></nav>
- <div class="file" id="filename"></div>
+ <button class="factoryLink" data-act="factory" data-i="Factory" title="Abrir la planta de embotellado Nova Cola"><span>Fábrica</span></button><div class="file" id="filename"></div>
  <div class="actions"><button id="openFlow" class="btn modebtn" title="Flujos de simulación" aria-label="Flujos" data-i="Workflow"><span>Flujos</span></button><button id="openPilot" class="btn modebtn" title="Copilot de Axis" aria-label="Copilot" data-i="Sparkles"><span>Copilot</span></button><i></i><button data-act="undo" data-i="Undo2" title="Deshacer (Ctrl+Z)"></button><button data-act="redo" data-i="Redo2" title="Rehacer (Ctrl+Y)"></button><i></i>
  <button class="btn muted" data-act="open" data-i="FolderOpen" title="Abrir (Ctrl+O)"><span>Abrir</span></button>
  <button class="btn accent" data-act="save" data-i="Save" title="Guardar como (Ctrl+S)"><span>Guardar</span></button></div>
@@ -27,6 +27,7 @@
    </div>
    <div class="bar tools" id="tools"></div>
    <svg id="axes" viewBox="0 0 90 90" aria-label="Orientación de cámara"></svg>
+   <div id="tour" hidden><button id="tourPlay" title="Iniciar visita" data-i="Clapperboard">Visita</button><select id="station" aria-label="Cámara de fábrica"></select><button id="impact" data-i="Zap" title="Repetir la colisión del MiR 100">Impacto</button><span id="contacts"></span></div>
    <div id="crumb"></div>
    <button class="catalogBtn" data-act="catalog" data-i="Boxes" aria-expanded="false" title="Catálogo de objetos de SimReady Central">SimReady Central<span data-i="ChevronUp"></span></button>
    <div id="drop" hidden>Suelta tu escena OpenUSD aquí</div>

@@ -16,12 +16,19 @@ function command(name,title,fields={},sample={},note='',icon='Box'){
 command('help','Comandos',{prefix:'text'},{},'! obligatorio. id identifica por UUID, ruta o nombre único. Si se omite usa la selección. Los vectores son [x,y,z].','Terminal')
 command('scene.info','Estado de escena',{}, {},'Incluye la selección, las luces y el robot activo.','Scan')
 command('scene.list','Listar objetos',{query:'text',offset:'int',limit:'int',kind:'text'},{limit:40},'Filtra por nombre, ruta o clase USD.','ListTree')
+command('factory.open','Abrir fábrica',{play:'bool',tour:'bool'},{play:true},'Demo de embotellado con cuatro brazos.','Factory')
+command('factory.camera','Cámara de fábrica',{index:'int',tour:'bool'},{index:1},'0 general, 1 llenado, 2 embalaje, 3 robots, 4 CNC, 5 depósitos, 6 logística, 7 almacén, 8 impacto.','Video')
+command('factory.impact','Impacto MiR 100',{}, {},'Reinicia la planta con la cámara de impactos y seis bultos dinámicos. Consulta scene.info para los contactos.','Zap')
 command('scene.layers','Capas y variantes')
 command('scene.variant','Cambiar variante',{index:'!int',value:'!text'},{index:0,value:'default'},'Índice desde 0. Pide confirmación al reemplazar cambios.')
 command('scene.new','Nueva escena',{demo:'bool'},{demo:false},'demo=true carga el brazo. Pide confirmación con cambios pendientes.','FilePlus2')
 command('scene.usda','Leer código USDA',{offset:'int',length:'int'},{length:2000},'Hasta 32 000 caracteres por llamada.','FileCode2')
 command('scene.apply','Aplicar texto USDA',{source:'!text'},{source:'#usda 1.0\n def Xform "World" {}'},'Reemplaza la escena tras confirmación.','FileCode2')
 command('scene.export','Descargar USD',{format:'usda|usdz|usdc|usd|layer',name:'text'},{format:'usdz'},'Descarga en el navegador.','Download')
+command('mesh.info','Inspeccionar malla',{...ref,offset:'int',limit:'int'},{limit:12},'Vértices y triángulos locales, índices desde cero. Hasta 128 por página.','Box')
+command('mesh.create','Crear malla',{vertices:'!points',faces:'!triangles',name:'text',...pos},{vertices:[[0,0,0],[1,0,0],[0,1,0]],faces:[[0,1,2]]},'Vértices XYZ y caras triangulares por índices.','Box')
+command('mesh.move','Mover vértices',{...ref,indices:'ids',face:'int',delta:'!vec',weld:'bool'},{indices:[0],delta:[0,0,.1]},'Usa indices o face. Desplaza en coordenadas locales. weld incluye puntos coincidentes.','Move')
+command('mesh.extrude','Extruir cara',{...ref,face:'!int',distance:'!num',region:'bool'},{face:0,distance:.2},'Extruye el área coplanaria conectada. region false para un solo triángulo.','Box')
 command('object.info','Leer objeto',ref)
 command('object.select','Seleccionar',ref,{},'','MousePointer2')
 command('object.create','Crear objeto',{type:'!cube|sphere|cylinder|cone|plane|torus|xform|camera',name:'text',...pos},{type:'cube',position:[1,0,.5]})
@@ -62,7 +69,8 @@ command('flow.if','Condición',{left:'!any',operator:'!eq|ne|lt|gt|le|ge',right:
 command('flow.repeat','Repetir',{count:'!int'},{count:3},'Conecta la última caja del bucle de vuelta a esta. La segunda salida termina el bucle.','Repeat2')
 export const isControl=name=>name.startsWith('flow.')&&name!=='flow.wait'
 export const identifier=s=>typeof s==='string'&&/^[a-zA-Z_][\w-]{0,62}$/.test(s)&&!Object.hasOwn(Object.prototype,s)&&s!=='prototype'
-const types={text:x=>typeof x==='string',num:x=>Number.isFinite(x)&&Math.abs(x)<=1e10,int:x=>Number.isSafeInteger(x)&&x>=0&&x<=1e6,vec:x=>Array.isArray(x)&&x.length===3&&x.every(types.num),bool:x=>typeof x==='boolean',color:x=>/^#[\da-f]{6}$/i.test(x),any:x=>x!==undefined,graph:x=>x&&typeof x==='object',pos:x=>types.num(x)&&x>=0,size:x=>types.num(x)&&x>0,ratio:x=>types.pos(x)&&x<=1,seconds:x=>types.pos(x)&&x<=120,kelvin:x=>types.num(x)&&x>=1000&&x<=10000,angle:x=>types.pos(x)&&x<=90,ev:x=>types.num(x)&&Math.abs(x)<=20}
+const list=(x,fn)=>Array.isArray(x)&&x.length<=50000&&x.every(fn)
+const types={ids:x=>list(x,types.int),points:x=>list(x,types.vec),triangles:x=>list(x,t=>Array.isArray(t)&&t.length===3&&t.every(types.int)),text:x=>typeof x==='string',num:x=>Number.isFinite(x)&&Math.abs(x)<=1e10,int:x=>Number.isSafeInteger(x)&&x>=0&&x<=1e6,vec:x=>Array.isArray(x)&&x.length===3&&x.every(types.num),bool:x=>typeof x==='boolean',color:x=>/^#[\da-f]{6}$/i.test(x),any:x=>x!==undefined,graph:x=>x&&typeof x==='object',pos:x=>types.num(x)&&x>=0,size:x=>types.num(x)&&x>0,ratio:x=>types.pos(x)&&x<=1,seconds:x=>types.pos(x)&&x<=120,kelvin:x=>types.num(x)&&x>=1000&&x<=10000,angle:x=>types.pos(x)&&x<=90,ev:x=>types.num(x)&&Math.abs(x)<=20}
 export function check(name,p,vars=false){
  if(!Object.hasOwn(catalog,name))throw Error('Comando desconocido · '+name)
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Usa un objeto JSON.')

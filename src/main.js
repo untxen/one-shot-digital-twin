@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {geometryInfo,fromTriangles,editGeometry} from './mesh.js'
 import {lights,studios,studio,lamp} from './lighting.js'
 import {makeRobot} from './kinematics.js'
 import {fetchPackage,search} from './catalog.js'
@@ -51,7 +52,7 @@ function menu(list,el,x,y){
 }
 function menus(a){
  const list={
- Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['demo','Brazo de ejemplo','Bot'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
+ Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Añadir:[['catalog','SimReady Central','Boxes'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
  Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2']],
@@ -107,10 +108,17 @@ function setup(){
  if(view.software)$('#gpu').textContent='Visor CPU'
  view.lighting.warn=notice
  install(assembly())
+ $('#impact').onclick=()=>impact().catch(error)
+ $('#tourPlay').onclick=()=>setTour(!visiting)
+ $('#station').onchange=e=>{setTour(false);station(+e.target.value)}
+ view.renderer.domElement.addEventListener('pointerdown',()=>{if(visiting)setTour(false)})
+ const options=new URLSearchParams(location.search)
+ if(options.get('demo')==='factory')loadFactory(options.get('play')==='1',options.get('tour')==='1').then(()=>options.get('impact')==='1'&&impact()).catch(error)
  requestAnimationFrame(animate)
 }
 function install(data){
  stopSim();pause();doc=data
+ $('#tour').hidden=!data.factory;visiting=false;camIndex=0
  doc.gravity??=9.81/doc.unit;doc.ground??=true;doc.root.traverse(o=>{o.userData.initial??=pose(o)})
  frame=doc.start;view.load(doc);stack=[];future=[];revision=saved=0;map.clear();expanded.clear()
  mixer=null;playingClips=[]
@@ -120,15 +128,20 @@ function install(data){
   for(const a of playingClips){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;a.play()}
  }
  treeMode='tree';filter='';$('#filter').value=''
- sel=data.selected||doc.root.children[0]||null
+ sel=data.factory?null:(data.selected||doc.root.children[0]||null)
  for(const c of doc.root.children){expanded.add(c.uuid);if(doc.demo)expanded.add(c.children[0].uuid)}
  view.setSnap(view.snap);$('#vname').textContent='Perspectiva'
- refresh();setFrame(frame);document.title=doc.name+' · Axis'
+ view.floor.visible=!doc.factory;view.grid.visible=!doc.factory
+ refresh();setFrame(frame);document.title=doc.name+' · Easy Twin'
+ if(doc.factory){
+  $('#station').innerHTML=plantModule.views.map(([n],i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')
+  station(0);setTour(false);view.orbit.addEventListener('start',()=>{if(visiting)setTour(false)})
+ }
  $('#engine').textContent=doc.engine||(canNative()?'OpenUSD':'USD · Compatible')
  $('#units').textContent='Eje '+doc.axis+' · '+(doc.unit===1?'Metros':doc.unit===.01?'Centímetros':doc.unit===.001?'Milímetros':doc.unit+' m/ud')
 }
 function snapshot(){
- const rows=arr(doc.root).map(o=>[o,o.parent,o.name,o.visible,pose(o),structuredClone(o.userData),o.realMat||o.material,o.isLight?[o.intensity,o.color.getHex()]:null])
+ const rows=arr(doc.root).map(o=>[o,o.parent,o.name,o.visible,pose(o),structuredClone(o.userData),o.realMat||o.material,o.isLight?[o.intensity,o.color.getHex()]:null,o.geometry])
  const {end,fps,gravity,ground,gravityEdit}=doc
  return {rows,sel,rev:revision,settings:{end,fps,gravity,ground,gravityEdit,lighting:structuredClone(doc.lighting)},removed:[...(doc.removed||[])]}
 }
@@ -136,9 +149,9 @@ function restore(src,dst){
  if(!src.length||sim)return
  pause();dst.push(snapshot());let a=src.pop()
  doc.root.clear()
- for(const [o,p,n,v,t,u,m,light] of a.rows){
+ for(const [o,p,n,v,t,u,m,light,geometry] of a.rows){
   o.clear();p.add(o);o.name=n;o.visible=v;applyPose(o,t);o.userData=u
-  if(o.isMesh){delete o.realMat;o.material=m}
+  if(o.isMesh){delete o.realMat;o.material=m;o.geometry=geometry}
   if(light){o.intensity=light[0];o.color.set(light[1])}
  }
  revision=a.rev;doc.removed=a.removed;Object.assign(doc,a.settings);sel=a.sel;view.setShading(view.shade);refresh()
@@ -274,7 +287,15 @@ function inspector(){
  }
  if(u.catalog)html+=block('source','SimReady Central','<div class="info">'+esc(u.catalog.dataset)+' · '+esc(u.catalog.license)+'</div><a target="_blank" rel="noopener noreferrer" href="'+esc(u.catalog.url)+'">Origen en Hugging Face</a>')
  if(u.orig)html+=block('usd','OpenUSD','<div class="info">'+esc(u.orig)+'</div>'+act('source','Editar capa USDA','FileCode2','wide'))
+ if(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&(!u.orig||kind(o)==='Mesh')){
+  const tri=view.pickedFace?.object===o?view.pickedFace.faceIndex:0
+  html+=block('geo','Geometría',field('Triángulo',num('geoFace',tri,1,0,geometryInfo(o,{limit:0}).faces-1))+field('Distancia',num('geoDist',.1,.01))+'<button id="geoPush">Extruir región</button>'+field('Vértice',num('geoVertex',0,1,0))+field('Δ XYZ','<div class="triple">'+[0,1,2].map(i=>num('geo'+i,i===2?.1:0)).join('')+'</div>')+'<button id="geoMove">Mover vértice</button><div class="info">Alt + clic elige la cara de una malla. Índices desde cero.</div>')
+ }
  container.innerHTML=html;container.scrollTop=top
+ if($('#geoPush')){
+  $('#geoPush').onclick=()=>execute('mesh.extrude',{id:o.uuid,face:+$('#geoFace').value,distance:+$('#geoDist').value}).catch(error)
+  $('#geoMove').onclick=()=>execute('mesh.move',{id:o.uuid,indices:[+$('#geoVertex').value],delta:[0,1,2].map(i=>+$('#geo'+i).value)}).catch(error)
+ }
  watch('objname',s=>{if(!s.trim())return;o.userData.label=s.trim();if(!u.orig)o.name=clean(s, o.parent, o)})
  for(let i=0;i<3;i++)for(let k=0;k<3;k++){
   watch('tf'+i+k,x=>{
@@ -418,8 +439,36 @@ function setFrame(n){
  }
  updateFrame();updateTF();view.invalidate()
 }
-function pause(){
+let preview=null,previewID=0
+function contacts(){
+ const el=$('#contacts'),s=(preview||sim)?.stats
+ if(!doc.factory)return
+ const hit=s?.driven||0
+ const msg=s?(hit?'Impactos · '+hit:(play||sim?'Física activa':'Pausa')):''
+ if(el.textContent!==msg){el.textContent=msg;el.classList.toggle('hit',!!hit)}
+ el.title=s?.last.length?'Último contacto · '+s.last.join(' / '):'Contactos de cuerpos cinemáticos con carga dinámica'
+}
+async function playback(){
+ if(frame>=doc.end){pause();setFrame(doc.start)}
+ if(doc.factory&&!preview){
+  const n=++previewID
+  const p=await (await import('./physics.js')).simulate(doc,map)
+  if(n!==previewID){p.stop();return}
+  preview=p
+ }
+ play=true;view.lock(true);control('play').innerHTML=icon('Pause');contacts()
+}
+async function impact(){
+ if(!doc.factory||sim||busy||trace)throw Error('Abre la fábrica fuera de la simulación manual.')
+ pause();setFrame(0);station(8);await playback()
+ return {camera:plantModule.views[8][0],physics:!!preview}
+}
+function pause(hold=false){
+ previewID++
+ if(preview&&!hold){preview.stop();preview=null;view.invalidate()}
+ if(visiting)setTour(false)
  if(play){play=false;frame=Math.round(frame);control('play').innerHTML=icon('Play');view.lock(false)}
+ if(doc?.factory)contacts()
 }
 let last=0
 function animate(now){
@@ -427,16 +476,24 @@ function animate(now){
  const dt=Math.min(.1,(now-last)/1000);last=now
  if(play){
   let n=frame+doc.fps*dt
-  if(n>doc.end){if(loop)n=doc.start;else pause()}
+  const wrap=n>doc.end&&loop
+  if(n>doc.end){if(loop)n=doc.start;else pause(true)}
   setFrame(n)
+  if(preview){if(wrap)preview.reset();preview.step(dt);contacts()}
  }
- if(sim){sim.step(dt);updateTF();view.invalidate()}
+ if(sim){sim.step(dt);if(doc.factory)contacts();updateTF();view.invalidate()}
+ if(visiting&&play&&doc.factory&&!sim){
+  visitTime=(visitTime+dt)%48
+  const i=Math.floor(visitTime/6),t=visitTime/6-i
+  const id=[0,5,1,2,3,7,4,6][i]
+  station(id,t*2-1)
+ }
  if(!trace)view.draw()
 }
 function stopSim(keep=false){
  if(!sim)return
  const record=robot&&keep?robot.links.filter(e=>{const before=e.home;return Math.abs(e.value-before)>1e-8||robot.chain(e).some(p=>Math.abs(p.value-p.home)>1e-8)}).map(e=>({o:e.b,joint:e.o,t:pose(e.b),v:e.value})):null
- sim.stop();sim=null
+ sim.stop();sim=null;contacts()
  if(robot){
   view.tr.detach();view.ik=null;$('.catalogBtn').hidden=false;target.removeFromParent();robot.stop();robot=null
   view.tr.setSpace($('#space').textContent==='Global'?'world':'local')
@@ -572,7 +629,7 @@ function route(a,b){
   case 'gravity':dialog('Ajustes de simulación',field('Gravedad',num('grav',doc.gravity,.1,0))+'<label><input type="checkbox" id="ground" '+(doc.ground?'checked':'')+'> Plano de suelo en el origen</label><div class="info">Gravedad en unidades de escena por segundo al cuadrado. El plano de apoyo se usa solo en la vista previa de Rapier.</div>','Aplicar',()=>edit(()=>{doc.gravity=Math.max(0,+$('#grav').value);doc.ground=$('#ground').checked;doc.gravityEdit=true}));break
   case 'matmore':menu(presets.map(([n],i)=>['mat-'+i,n,'Circle']),b);break
   case 'tline':$('#timeline').classList.toggle('closed');break
-  case 'play':if(play)pause();else{if(frame>=doc.end)setFrame(doc.start);play=true;view.lock(true);control('play').innerHTML=icon('Pause')}break
+  case 'play':if(play)pause(true);else return playback().catch(error);break
   case 'loop':loop=!loop;control('loop').classList.toggle('active',loop);break
   case 'prev':case 'next':case 'start':case 'end':pause();setFrame(a==='prev'?frame-1:a==='next'?frame+1:doc[a]);break
   case 'key':if(sel&&!sel.userData.joint)edit(()=>{let k=sel.userData.keys??=[],i=k.findIndex(x=>x.frame===frame);if(i>=0)k.splice(i,1);else k.push({...pose(sel),frame});k.sort((a,b)=>a.frame-b.frame);markTransform()});break
@@ -584,7 +641,8 @@ function route(a,b){
   case 'ortho':case 'perspective':view.setCamera(a==='ortho'?'orthographic':'perspective');$('#vname').textContent=a==='ortho'?'Ortográfica':'Perspectiva';break
   case 'top':case 'front':case 'side':view.orient(a==='top'?doc.axis:a==='side'?'X':doc.axis==='Z'?'-Y':'Z');break
   case 'focus':view.focus(sel||doc.root);break
-  case 'home':view.home();break
+  case 'home':if(doc.factory){setTour(false);station(0)}else view.home();break
+  case 'factory':confirmReplace(()=>loadFactory(true).catch(error));break
   case 'new':confirmReplace(()=>{const root=group('');group('World',root);install({name:'Sin_titulo.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})});break
   case 'demo':confirmReplace(()=>install(assembly()));break
   case 'folder':case 'open':confirmReplace(()=>$(a==='open'?'#files':'#folder').click());break
@@ -879,7 +937,30 @@ function renderLights(){
 import {catalog,check,interpolate} from './commands.js'
 import {mountFlow} from './flow.js'
 import {mountPilot} from './pilot.js'
-let flowUI
+let flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
+function station(i,slide=0){
+ if(!doc.factory)return
+ if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
+ camIndex=i;$('#station').value=String(i)
+ plantModule.factoryCamera(view,i,slide)
+}
+function setTour(value){
+ visiting=value
+ $('#tourPlay').innerHTML=icon(value?'Square':'Clapperboard')+(value?'Salir':'Visita')
+ $('#tourPlay').title=value?'Salir de la visita':'Iniciar visita'
+ if(value){visitTime=0;if(!play&&!sim&&!trace)route('play')}
+}
+async function loadFactory(playing=false,tour=false){
+ if(busy||sim||trace)throw Error('Detén antes la simulación o el render.')
+ busy=true;notice('Montando la planta Nova Cola…',30000)
+ try{
+  plantModule??=await import('./factory.js')
+  const factory=await plantModule.factory()
+  install(factory);$('#toast').hidden=true
+ }finally{busy=false}
+ if(playing||tour)await playback()
+ if(tour)setTour(true)
+}
 function pathOf(o){
  const parts=[];for(let n=o;n&&n!==doc.root;n=n.parent)parts.unshift(n.name)
  return '/'+parts.join('/')
@@ -901,7 +982,7 @@ function rigInfo(){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
 }
 function sceneInfo(){
- return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
+ return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
 }
 function transformObject(o,p){
  if(p.name?.trim()){o.userData.label=p.name.trim();if(!o.userData.orig)o.name=clean(p.name,o.parent,o)}
@@ -944,11 +1025,14 @@ async function execute(name,p={},signal){
  if(signal?.aborted)throw Error('Detenido.')
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
+ if(name==='factory.impact')return impact()
+ if(name==='factory.camera'){if(!doc.factory)throw Error('Abre la demo de fábrica.');if(p.index!=null&&p.index>=plantModule.views.length)throw Error('Cámara fuera de rango.');setTour(!!p.tour);if(p.index!=null)station(p.index);return {camera:plantModule.views[camIndex][0],tour:visiting}}
  if(name==='scene.list'){
   const all=[...map.values()].filter(o=>(!p.kind||kind(o)===p.kind)&&(!p.query||(pathOf(o)+' '+label(o)).toLowerCase().includes(p.query.toLowerCase())))
   return {total:all.length,items:all.slice(p.offset||0,(p.offset||0)+Math.min(p.limit||50,200)).map(brief)}
  }
  if(name==='scene.layers')return {layers:doc.layers,variants:doc.variants,warnings:doc.warnings}
+ if(name==='mesh.info')return geometryInfo(objectBy(p.id),p)
  if(name==='object.info')return describe(objectBy(p.id))
  if(name.startsWith('workflow.'))return flowUI.action(name.slice(9),p)
  if(name==='flow.wait'){await interpolate(p.seconds,()=>{},signal);return {seconds:p.seconds}}
@@ -996,9 +1080,10 @@ async function execute(name,p={},signal){
   view.orbit.update();view.invalidate();return {position:view.camera.position.toArray(),target:view.orbit.target.toArray()}
  }
  if(sim)throw Error('Detén la simulación antes de editar la escena.')
- if(name==='scene.new'||name==='scene.apply'||name==='scene.variant'){
+ if(name==='scene.new'||name==='scene.apply'||name==='scene.variant'||name==='factory.open'){
   if(name==='scene.apply'||saved!==revision)await approveChange()
   if(signal?.aborted)throw Error('Detenido.')
+  if(name==='factory.open'){await loadFactory(p.play,p.tour);return sceneInfo()}
   if(name==='scene.new'){
    if(p.demo)install(assembly())
    else{const root=group('');group('World',root);install({name:'Sin_titulo.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})}
@@ -1027,6 +1112,20 @@ async function execute(name,p={},signal){
   busy=true
   try{download(await writeStage(doc,fmt),n)}finally{busy=false}
   return {downloadRequested:n}
+ }
+ if(name==='mesh.create'){
+  const g=fromTriangles(p)
+  edit(()=>{
+   const root=baseRoot(),o=new T.Mesh(g,material(presets[4]))
+   o.name=clean(p.name||'Malla',root);o.userData.kind='Mesh';root.add(o)
+   transformObject(o,p);o.userData.initial=pose(o);sel=o;expanded.add(root.uuid)
+  })
+  return geometryInfo(sel)
+ }
+ if(name==='mesh.move'||name==='mesh.extrude'){
+  const o=objectBy(p.id),g=editGeometry(o,name.slice(5),p)
+  edit(()=>{o.geometry=g;o.userData.geometryEdit=true;sel=o})
+  return geometryInfo(o,{limit:4})
  }
  if(name==='object.create'){addShape(p.type,p);return describe(sel)}
  if(name.startsWith('object.')||name==='body.set'){
@@ -1074,7 +1173,7 @@ async function execute(name,p={},signal){
   if(p.frame!=null||frame>doc.end)setFrame(p.frame??doc.end)
   if(p.loop!=null&&p.loop!==loop)route('loop')
   if(p.key!=null&&Boolean(sel?.userData.keys?.some(k=>k.frame===frame))!==p.key)route('key')
-  if(p.playing!=null&&p.playing!==play)route('play')
+  if(p.playing!=null&&p.playing!==play)await route('play')
   return {frame,end:doc.end,fps:doc.fps,playing:play,loop}
  }
  if(name==='catalog.search'){

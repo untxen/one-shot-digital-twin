@@ -348,3 +348,12 @@ article.programming #timeline{display:none}
 #cpSettings a{border:1px solid #73513d;border-radius:5px;width:fit-content;padding:6px 10px;text-decoration:none}
 #cpSettings a:hover{background:#ff874219}
 
+.factoryLink{color:#f3d9b8;font-size:13px;border:1px solid #494240;padding:0 10px;background:#312b28;height:32px}
+.factoryLink svg{color:#ff985b}
+#tour{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border-radius:8px;box-shadow:0 3px 14px #0005;background:#181b22ee;border:1px solid #ffffff2b}
+#tour{white-space:nowrap;max-width:96%;z-index:3;overflow:auto}#contacts{color:#70e3b2;font-size:11px;padding:0 6px;font-variant-numeric:tabular-nums}#contacts.hit{color:#ffb976;background:#533923;border-radius:4px;padding-block:4px}#tour button{color:#ffab70;font-size:12px;padding:0 9px}#station{width:128px;border:1px solid #474a53}
+#tour:not([hidden])~#crumb{max-width:31%;white-space:nowrap;overflow:hidden}
+@media(max-width:1300px){.file{display:none}nav{flex:1}}
+@media(max-width:1130px){.factoryLink span{display:none}.factoryLink{padding:0 5px}}
+@media(max-width:510px){.factoryLink{display:none}}
+

@@ -175,7 +175,8 @@ export class Viewer{
   const b=this.renderer.domElement.getBoundingClientRect()
   this.ray.setFromCamera(new T.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),this.camera)
   const list=[];this.root.traverseVisible(o=>{if(o.isMesh)list.push(o)})
-  let obj=this.ray.intersectObjects(list,false)[0]?.object
+  this.pickedFace=this.ray.intersectObjects(list,false)[0]
+  let obj=this.pickedFace?.object
   if(obj?.parent.userData.part&&!e.altKey)obj=obj.parent
   return obj||null
  }

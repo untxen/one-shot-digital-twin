@@ -66,6 +66,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
   const attributes=[],meta=[],apis=[],del=[]
   let type=j||u.light?u.kind:o.isMesh?'Mesh':o.isLight?u.kind||'SphereLight':u.kind==='Camera'?'Camera':'Xform'
   if(overlay&&u.ref)meta.push('prepend references = @./'+u.ref.path+'@<'+u.ref.prim+'>')
+  if(u.provenance)attributes.push('custom string axis:source = '+str(u.provenance.url),'custom string axis:author = '+str(u.provenance.author||'NVIDIA'),'custom string axis:license = '+str(u.provenance.license||'CC-BY-4.0'),'custom string axis:changes = "Simplified geometry, remapped materials and scene placement"')
   if(u.catalog)attributes.push('custom string axis:source = '+str(u.catalog.url),'custom string axis:license = '+str(u.catalog.license))
   if(u.label)meta.push('displayName = '+str(String(u.label)))
   if(overlay){
@@ -100,7 +101,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
     }else if(orig)attributes.push('bool physics:rigidBodyEnabled = false')
    }else if(orig&&u.bodyEdit&&!b)attributes.push('bool physics:rigidBodyEnabled = false','bool physics:collisionEnabled = false')
    if(o.isMesh){
-    if(!orig)attributes.push(...mesh(o.geometry))
+    if(!orig||u.geometryEdit)attributes.push(...mesh(o.geometry))
     if(body&&authorBody){
      apis.push('PhysicsCollisionAPI','MaterialBindingAPI')
      if(!orig||u.kind==='Mesh'){
@@ -126,7 +127,8 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
     if(!orig||u.painted){
      const m=[].concat(o.realMat||o.material)[0]
      const color=tuple(m.color?.toArray()||[.5,.5,.5])
-     const key=[color,m.metalness,m.roughness,m.opacity].join('_')
+     const emission=tuple(m.emissive?.clone().multiplyScalar(m.emissiveIntensity||0).toArray()||[0,0,0])
+     const key=[color,m.metalness,m.roughness,m.opacity,emission].join('_')
      if(!materials.has(key)){
       const name=id(m.name||'Material')+'_'+materials.size
       materials.set(key,name)
@@ -137,6 +139,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
         {
             uniform token info:id = "UsdPreviewSurface"
             color3f inputs:diffuseColor = ${color}
+            color3f inputs:emissiveColor = ${emission}
             float inputs:metallic = ${num(m.metalness??0)}
             float inputs:roughness = ${num(m.roughness??.5)}
             float inputs:opacity = ${num(m.opacity??1)}
