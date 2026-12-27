@@ -1,12 +1,18 @@
 NOVA COLA · Bottling plant / Planta embotelladora
 SimReady assets © NVIDIA Corporation. Source collection nvidia/simready-assets and nvidia/isaacsim-assets via NVIDIA SimReady Central.
-License for each of the following seven NVIDIA assets according to its package manifest · Creative Commons Attribution 4.0 International
+License for each of the following NVIDIA assets according to its package manifest · Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 Changes by Axis · mesh simplification, position normalization, different materials, removal of source textures and physics, resizing, placement, grouping and animation in this illustrative fictional scene.
 No endorsement by NVIDIA is implied.
 
+Food beverage sodaBottle a01 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/21b045a878e13d4ca922f0f8ebc2ff1e84bb06d4/food_beverage_sodaBottle_a01/simready_usd/sm_food_beverage_sodaBottle_a01_01.usda
+
 Construction trafficCone doubleBand b01 01
 https://huggingface.co/datasets/nvidia/simready-assets/blob/6096cec49ea707984376f554f4fb15b76fc1a7b0/construction_trafficCone_doubleBand_b01/simready_usd/sm_construction_trafficCone_doubleBand_b01_01.usda
+
+Warehouse conveyorBelt a05 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/21b045a878e13d4ca922f0f8ebc2ff1e84bb06d4/warehouse_conveyorBelt_a05/simready_usd/sm_warehouse_conveyorBelt_a05_01.usda
 
 Warehouse crate blue a08 01
 https://huggingface.co/datasets/nvidia/simready-assets/blob/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/warehouse_crate_blue_a08/simready_usd/sm_warehouse_crate_blue_a08_01.usda
@@ -14,11 +20,29 @@ https://huggingface.co/datasets/nvidia/simready-assets/blob/dd1221ce6cb796f5a62d
 Vehicle forklift orange a01 01
 https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/vehicle_forklift_orange_a01/simready_usd/sm_vehicle_forklift_orange_a01_01.usd
 
+Wire machineGuard a04 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/wire_machineGuard_a04/simready_usd/sm_wire_machineGuard_a04_01.usd
+
 PalletJack lowProfile a01 01
 https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/palletJack_lowProfile_a01/simready_usd/sm_palletJack_lowProfile_a01_01.usd
 
+ServiceTool brake lathe a01 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/serviceTool_brake_lathe_a01/simready_usd/sm_serviceTool_brake_lathe_a01_01.usd
+
 Pallet block a07 01
 https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/pallet_block_a07/simready_usd/sm_pallet_block_a07_01.usd
+
+Warehouse EF electricPanel a01 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/21b045a878e13d4ca922f0f8ebc2ff1e84bb06d4/warehouse_EF_electricPanel_a01/simready_usd/sm_warehouse_EF_electricPanel_a01_01.usda
+
+Warehouse cardboardBox sealed b01 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/dd1221ce6cb796f5a62dc6534bf9e902c995bfb2/warehouse_cardboardBox_sealed_b01/simready_usd/sm_warehouse_cardboardBox_sealed_b01_01.usda
+
+Rack h3m s02 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/rack_h3m_s02/simready_usd/sm_rack_h3m_s02_01.usd
+
+Crate red a01 01
+https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/crate_red_a01/simready_usd/sm_crate_red_a01_01.usd
 
 FireProtection extinguisher portable a01 01
 https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1644013cc94ddf194d349/fireProtection_extinguisher_portable_a01/simready_usd/sm_fireProtection_extinguisher_portable_a01_01.usd

@@ -1,4 +1,5 @@
 import {catalog,check,identifier,isControl} from './commands.js'
+import {parseST,runST} from './structured-text.js'
 export function normalize(input){
  if(input?.version!==1||!Array.isArray(input.nodes)||input.nodes.length>150||typeof input.name!=='string')throw Error('Se requiere un flujo Axis v1 con nombre y hasta 150 nodos.')
  const ids=new Set()
@@ -9,8 +10,13 @@ export function normalize(input){
   if(n.as&&!identifier(n.as))throw Error('Variable de salida inválida.')
   const xy=(x,v)=>Number.isFinite(x)?Math.max(-20000,Math.min(20000,x)):v
   const p=n.params??{};check(n.command,p,true)
+  if(n.command==='flow.st'){
+   parseST(p.code)
+   if(p.inputs!=null&&(Array.isArray(p.inputs)||typeof p.inputs!=='object'))throw Error('Las entradas ST deben ser un objeto JSON.')
+  }
   const out={id:n.id,command:n.command,params:structuredClone(p),x:xy(n.x,24+(i%3)*212),y:xy(n.y,24+Math.floor(i/3)*110)}
   for(const k of ['as','next','otherwise'])if(n[k])out[k]=n[k]
+  if(typeof n.label==='string'&&n.label.trim())out.label=n.label.trim().slice(0,54)
   return out
  })
  const start=input.start||nodes[0]?.id||''
@@ -43,11 +49,24 @@ export class Flow {
   if(++this.steps>1000)throw Error('Límite de 1 000 pasos. Revisa las conexiones.')
   const n=this.graph.nodes.find(x=>x.id===this.id)
   if(!n)return
-  const p=Object.fromEntries(Object.entries(n.params).map(([k,v])=>[k,resolve(v,this.vars)]))
+  const p=Object.fromEntries(Object.entries(n.params).map(([k,v])=>[k,
+   n.command==='flow.st'&&k==='inputs'?Object.fromEntries(Object.entries(v).map(([name,value])=>[name,resolve(value,this.vars)])):resolve(v,this.vars)]))
   check(n.command,p)
   let next=n.next,result
   if(isControl(n.command)){
-   if(n.command==='flow.if'){
+   if(n.command==='flow.st'){
+    result=runST(p.code,p.inputs)
+   }else if(n.command==='flow.monitor'){
+    const start=performance.now()
+    do{
+     const state=await this.execute('scene.info',{},signal)
+     if(!state.contacts)throw Error('Inicia la simulación con contactos físicos.')
+     const elapsed=(performance.now()-start)/1000
+     result={hits:state.contacts.driven,elapsed,frame:state.frame}
+     if(result.hits>0||elapsed>=p.seconds||!(state.simulating||state.playbackPhysics))break
+     await this.execute('flow.wait',{seconds:.08},signal)
+    }while(!signal.aborted)
+   }else if(n.command==='flow.if'){
     const {left:a,operator:op,right:b}=p
     result=({eq:a===b,ne:a!==b,lt:a<b,gt:a>b,le:a<=b,ge:a>=b})[op]
     if(!result)next=n.otherwise

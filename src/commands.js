@@ -1,7 +1,7 @@
 const ref={id:'text'},pt={position:'vec'},pos={...pt,rotation:'vec',scale:'vec'}
 const joint={type:'revolute|prismatic|fixed|spherical',axis:'X|Y|Z',a:'text',b:'text',min:'num',max:'num',drive:'bool',enabled:'bool',target:'num',contact:'bool',pos0:'vec',pos1:'vec',align:'bool'}
 const light={color:'color',intensity:'pos',exposure:'ev',kelvin:'bool',temperature:'kelvin',shadow:'bool',angle:'angle',softness:'ratio',width:'size',height:'size',radius:'size',aim:'vec'}
-const choices='select|translate|rotate|scale|world|local|wire|solid|material|snap|grid|expand|focus|home|front|side|top|ortho|perspective|normal|fast|png|trace|savetrace|exittrace|tree|layers|all|meshes|joints|bodies|prims|swatches|lib|linked|tline|catalog|cancelAsset|lighting|open|folder|save|source|help|about|panelL|panelR|joint|gravity|matmore|quality|camera|space|more|filter|fps|add|undo|redo|duplicate|delete|hide|reset'
+const choices='select|translate|rotate|scale|world|local|wire|solid|material|snap|grid|expand|focus|home|front|side|top|ortho|perspective|normal|fast|rays|png|trace|savetrace|exittrace|tree|layers|all|meshes|joints|bodies|prims|swatches|lib|linked|tline|catalog|cancelAsset|lighting|open|folder|save|source|help|about|panelL|panelR|joint|gravity|matmore|quality|camera|space|more|filter|fps|add|undo|redo|duplicate|delete|hide|reset'
 export const template={version:1,name:'Giro del brazo',start:'a',nodes:[
  {id:'a',command:'simulation.start',params:{},x:24,y:24,next:'b'},
  {id:'b',command:'robot.axis',params:{index:1,value:35,seconds:1.6},x:236,y:24,next:'c'},
@@ -14,6 +14,14 @@ function command(name,title,fields={},sample={},note='',icon='Box'){
  catalog[name]={title,fields,sample,note,icon}
 }
 command('help','Comandos',{prefix:'text'},{},'! obligatorio. id identifica por UUID, ruta o nombre único. Si se omite usa la selección. Los vectores son [x,y,z].','Terminal')
+command('workflow.line','Cargar ciclo de fábrica',{}, {},'Abre el programa de Nova Cola en Flujos. Ejecuta con workflow.run.','Factory')
+command('flow.st','Structured Text',{code:'!text',inputs:'graph'},{code:'Parar := Impactos > 0;',inputs:{Impactos:0}},'Solo en flujos. Asigna con := y usa IF, THEN, ELSE, END_IF. Los inputs aceptan referencias $nombre.campo.','Code2')
+command('flow.monitor','Vigilar impactos',{seconds:'!seconds'},{seconds:7},'Espera el primer contacto impulsado de Rapier o el tiempo máximo y devuelve hits y elapsed. Solo en flujos.','Activity')
+command('signal.open','Perfiles de comunicación',{}, {},'La conexión a equipos se inicia en el panel local.','Cable')
+command('signal.list','Variables de la escena',{}, {},'Perfiles, valores y calidad del dato.','Activity')
+command('signal.map','Vincular señal',{name:'!text',profile:'!text',source:'!text',property:'value|axis|x|y|z|rx|ry|rz|visible|light',target:'text',gain:'num',bias:'num'},{name:'novaContador',profile:'demo',source:'Linea.Contador',property:'value'},'target es UUID, nombre o ruta del objeto o del joint. Solo lectura durante Simular.','Cable')
+command('signal.read','Leer variable',{name:'!text'},{name:'novaContador'},'Guarda como salida y usa $salida.value, $salida.quality y $salida.stamp.','Activity')
+command('signal.unmap','Desvincular señal',{name:'!text'},{name:'novaContador'},'Elimina la asignación en esta escena.','Unplug')
 command('scene.info','Estado de escena',{}, {},'Incluye la selección, las luces y el robot activo.','Scan')
 command('scene.list','Listar objetos',{query:'text',offset:'int',limit:'int',kind:'text'},{limit:40},'Filtra por nombre, ruta o clase USD.','ListTree')
 command('factory.open','Abrir fábrica',{play:'bool',tour:'bool'},{play:true},'Demo de embotellado con cuatro brazos.','Factory')
@@ -53,9 +61,11 @@ command('light.set','Ajustar luz',{...ref,...light},{intensity:5,color:'#ffdbaf'
 command('light.studio','Iluminación del visor',{preset:'studio|soft|warm|contrast|scene',key:'pos',fill:'pos',rim:'pos',environment:'pos',ev:'ev',rotation:'num',shadows:'bool',background:'color',gradient:'bool',helpers:'bool'},{preset:'soft'},'scene apaga las luces de apoyo. ev es exposición global.','Sun')
 command('light.map','Elegir HDRI',ref,{},'Abre el selector local para una luz de entorno.','Image')
 command('timeline.set','Línea de tiempo',{frame:'num',end:'int',fps:'int',loop:'bool',playing:'bool',key:'bool',id:'text'},{frame:24},'key inserta o quita una clave.','DiamondPlus')
-command('render.start','Renderizar',{engine:'cpu|gpu',width:'int',quality:'draft|normal|fine'},{engine:'cpu',width:640,quality:'normal'},'CPU de 240 a 1920 px. Para PNG usa ui.action savetrace y después exittrace.','Eclipse')
+command('render.live','Rayos en tiempo real',{enabled:'!bool'},{enabled:true},'Reflejos y contacto en espacio de pantalla con resolución adaptativa. Requiere WebGL 2.','ScanLine')
+command('render.start','Renderizar',{engine:'cpu|gpu',width:'int',quality:'draft|normal|fine'},{engine:'cpu',width:640,quality:'normal'},'CPU de 240 a 1920 px. GPU hasta 1280 px con límite por calidad. Para PNG usa ui.action savetrace y después exittrace.','Eclipse')
 command('camera.set','Cámara',{...pt,target:'vec',id:'text',projection:'perspective|ortho'},{position:[4,-4,3],target:[0,0,1]},'Usa id para una cámara de escena.','Video')
-command('catalog.search','Buscar en SimReady',{query:'!text',page:'int'},{query:'Brazo'},'Página desde 1.','Search')
+command('catalog.categories','Categorías SimReady',{category:'text'}, {},'Enumera las subcategorías de NVIDIA. Sin category devuelve las raíces.','Folders')
+command('catalog.search','Buscar en SimReady',{query:'text',category:'text',page:'int'},{query:'Brazo'},'Página desde 1. Usa el id obtenido de catalog.categories como category.','Search')
 command('catalog.add','Insertar SimReady',{index:'!int',position:'vec'},{index:1},'Índice devuelto por la última búsqueda desde 1.','Boxes')
 command('ui.action','Acción del editor',{action:'!'+choices},{action:'home'},'Los selectores de archivo requieren intervención local.','MousePointer2')
 command('ui.tree','Árbol de escena',{query:'text',id:'text',expand:'bool'},{query:''},'','ListTree')

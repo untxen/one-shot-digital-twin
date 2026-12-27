@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {SoftwareViewer} from './software.js'
 import {Lighting} from './lighting.js'
+import {LiveRays} from './live-rays.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 const V=T.Vector3, tmp=new V(), rad=Math.PI/180
 function gridMesh(){
@@ -43,6 +44,7 @@ export class Viewer{
   }catch{}
   if(!this.renderer){this.software=true;this.renderer=new SoftwareViewer(this)}
   const r=this.renderer
+  this.liveRays=false;this.rayFPS=0
   r.domElement.id='stage';host.prepend(r.domElement)
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap
   r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.04
@@ -117,6 +119,7 @@ export class Viewer{
   c.updateProjectionMatrix();this.outline.uniforms.res.value.set(w,h);this.invalidate()
  }
  load(doc){
+  this.livePass?.clearMaterials()
   this.select(null)
   if(this.root){
    this.doc?.urls?.forEach(url=>URL.revokeObjectURL(url));this.scene.remove(this.root)
@@ -211,6 +214,15 @@ export class Viewer{
   this.snap=s;this.tr.setTranslationSnap(s?this.step*.25:null);this.tr.setRotationSnap(s?15*rad:null);this.tr.setScaleSnap(s?.1:null)
  }
  lock(b){this.locked=b;this.select(this.selected)}
+ setLiveRays(on){
+  const enabled=!!on&&!this.software
+  if(enabled===this.liveRays)return this.liveRays
+  if(enabled)this.livePass=new LiveRays(this.renderer)
+  else{this.livePass?.dispose();this.livePass=null}
+  this.liveRays=enabled;this.rayFPS=0;this.invalidate()
+  this.onLiveStats?.(0)
+  return enabled
+ }
  invalidate(){this.dirty=true}
  draw(){
   if(!this.dirty)return
@@ -218,7 +230,10 @@ export class Viewer{
   this.root.updateMatrixWorld(true)
   this.lighting.sync()
   for(const o of this.selection.children)o.matrix.copy(o.source.matrixWorld)
-  this.renderer.render(this.scene,this.camera)
+  if(this.liveRays&&this.shade!=='wire'){
+   try{this.livePass.draw(this)}
+   catch(e){this.setLiveRays(false);console.warn('Se desactivaron los rayos del visor.',e);this.renderer.render(this.scene,this.camera)}
+  }else this.renderer.render(this.scene,this.camera)
   this.axes()
  }
  axes(){

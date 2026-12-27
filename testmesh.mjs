@@ -1,8 +1,11 @@
 import * as T from 'three'
 import {geometryInfo,fromTriangles,editGeometry} from './src/mesh.js'
-import {generate} from './src/write.js'
+import {unzipSync} from 'fflate'
+import {generate,packageUSD} from './src/write.js'
 import {check} from './src/commands.js'
 import assert from 'node:assert/strict'
+const binary=Uint8Array.of(0,255,1,128,255,0,254,128)
+assert.deepEqual(unzipSync(packageUSD('binary.usdc',binary,{}))['binary.usdc'],binary)
 const spec={vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],faces:[[0,1,2],[0,2,3]]}
 check('mesh.create',spec)
 const o=new T.Mesh(fromTriangles(spec),new T.MeshStandardMaterial()),before=o.geometry

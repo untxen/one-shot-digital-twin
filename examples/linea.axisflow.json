@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "name": "Nova Cola · Línea 07",
+  "start": "abrir",
+  "nodes": [
+    {
+      "id": "abrir",
+      "label": "Nova Cola 07",
+      "command": "factory.open",
+      "params": {
+        "play": false
+      },
+      "as": "planta",
+      "next": "llenado",
+      "x": 24,
+      "y": 24
+    },
+    {
+      "id": "llenado",
+      "label": "Llenado",
+      "command": "factory.camera",
+      "params": {
+        "index": 1
+      },
+      "next": "marcha",
+      "x": 248,
+      "y": 24
+    },
+    {
+      "id": "marcha",
+      "label": "Avanzar línea",
+      "command": "timeline.set",
+      "params": {
+        "frame": 212,
+        "playing": true,
+        "loop": false
+      },
+      "next": "dosificar",
+      "x": 472,
+      "y": 24
+    },
+    {
+      "id": "dosificar",
+      "label": "Dosificación",
+      "command": "flow.wait",
+      "params": {
+        "seconds": 2.1
+      },
+      "next": "envasado",
+      "x": 696,
+      "y": 24
+    },
+    {
+      "id": "envasado",
+      "label": "Envasado",
+      "command": "factory.camera",
+      "params": {
+        "index": 2
+      },
+      "next": "sellar",
+      "x": 920,
+      "y": 24
+    },
+    {
+      "id": "sellar",
+      "label": "Sellado",
+      "command": "flow.wait",
+      "params": {
+        "seconds": 1.75
+      },
+      "next": "parar",
+      "x": 1144,
+      "y": 24
+    },
+    {
+      "id": "parar",
+      "label": "Cambio de estación",
+      "command": "timeline.set",
+      "params": {
+        "playing": false,
+        "frame": 0,
+        "loop": "$planta.loop"
+      },
+      "next": "sensor",
+      "x": 1144,
+      "y": 142
+    },
+    {
+      "id": "sensor",
+      "label": "Contador de línea",
+      "command": "signal.map",
+      "params": {
+        "name": "novaContador",
+        "profile": "demo",
+        "source": "Linea.Contador",
+        "property": "value"
+      },
+      "next": "arranque",
+      "x": 920,
+      "y": 142
+    },
+    {
+      "id": "arranque",
+      "label": "Simular FANUC",
+      "command": "simulation.start",
+      "params": {},
+      "next": "efector",
+      "x": 696,
+      "y": 142
+    },
+    {
+      "id": "efector",
+      "label": "Herramienta R02",
+      "command": "robot.tool",
+      "params": {
+        "id": "/World/05_Robotica/R02_Paletizado_FANUC_M710iC_50E/J6_link"
+      },
+      "next": "robots",
+      "x": 472,
+      "y": 142
+    },
+    {
+      "id": "robots",
+      "label": "Paletizado R02",
+      "command": "factory.camera",
+      "params": {
+        "index": 3
+      },
+      "next": "contador",
+      "x": 248,
+      "y": 142
+    },
+    {
+      "id": "contador",
+      "label": "Muestrear PLC",
+      "command": "signal.read",
+      "params": {
+        "name": "novaContador"
+      },
+      "as": "sensor",
+      "next": "receta",
+      "x": 24,
+      "y": 142
+    },
+    {
+      "id": "receta",
+      "label": "ST · Receta",
+      "command": "flow.st",
+      "params": {
+        "code": "(* Turntable recipe from the pulse counter. Angles in degrees. *)\nCarril := Piezas MOD 4;\nGiro := LIMIT(35.0, 40.0 + 8.0 * Carril, 70.0);\nIF Carril >= 2 THEN\n  Hombro := 46.0;\nELSE\n  Hombro := 49.0;\nEND_IF;",
+        "inputs": {
+          "Piezas": "$sensor.value"
+        }
+      },
+      "as": "receta",
+      "next": "girar",
+      "x": 24,
+      "y": 260
+    },
+    {
+      "id": "girar",
+      "label": "Orientar J1",
+      "command": "robot.axis",
+      "params": {
+        "index": 7,
+        "value": "$receta.Giro",
+        "seconds": 1.55
+      },
+      "next": "bajar",
+      "x": 248,
+      "y": 260
+    },
+    {
+      "id": "bajar",
+      "label": "Bajar J2",
+      "command": "robot.axis",
+      "params": {
+        "index": 8,
+        "value": "$receta.Hombro",
+        "seconds": 0.8
+      },
+      "next": "esperar",
+      "x": 472,
+      "y": 260
+    },
+    {
+      "id": "esperar",
+      "label": "Espera de pinza",
+      "command": "flow.wait",
+      "params": {
+        "seconds": 0.4
+      },
+      "next": "subir",
+      "x": 696,
+      "y": 260
+    },
+    {
+      "id": "subir",
+      "label": "Elevar J2",
+      "command": "robot.axis",
+      "params": {
+        "index": 8,
+        "value": 36,
+        "seconds": 0.8
+      },
+      "next": "regreso",
+      "x": 920,
+      "y": 260
+    },
+    {
+      "id": "regreso",
+      "label": "Volver al origen",
+      "command": "robot.axis",
+      "params": {
+        "index": 7,
+        "value": 0,
+        "seconds": 1.45
+      },
+      "next": "finbrazo",
+      "x": 1144,
+      "y": 260
+    },
+    {
+      "id": "finbrazo",
+      "label": "Finalizar R02",
+      "command": "simulation.stop",
+      "params": {
+        "keep": false
+      },
+      "next": "impacto",
+      "x": 1144,
+      "y": 378
+    },
+    {
+      "id": "impacto",
+      "label": "MiR 100 · Ensayo",
+      "command": "factory.impact",
+      "params": {},
+      "next": "vigilar",
+      "x": 920,
+      "y": 378
+    },
+    {
+      "id": "vigilar",
+      "label": "Detectar choque",
+      "command": "flow.monitor",
+      "params": {
+        "seconds": 12
+      },
+      "as": "pulso",
+      "next": "caida",
+      "x": 696,
+      "y": 378
+    },
+    {
+      "id": "caida",
+      "label": "Caída de la carga",
+      "command": "flow.wait",
+      "params": {
+        "seconds": 2.2
+      },
+      "next": "retener",
+      "x": 472,
+      "y": 378
+    },
+    {
+      "id": "retener",
+      "label": "Pausar transporte",
+      "command": "timeline.set",
+      "params": {
+        "playing": false
+      },
+      "next": "leer",
+      "x": 248,
+      "y": 378
+    },
+    {
+      "id": "leer",
+      "label": "Muestrear Rapier",
+      "command": "scene.info",
+      "params": {},
+      "as": "fabrica",
+      "next": "enclavar",
+      "x": 24,
+      "y": 378
+    },
+    {
+      "id": "enclavar",
+      "label": "ST · Enclavamiento",
+      "command": "flow.st",
+      "params": {
+        "code": "(* Latch contact even when sampling stops after the first pulse. *)\nContactos := MAX(PrimerPulso, Total);\nParada := Contactos > 0;\nIF Parada THEN\n  Permiso := FALSE;\nELSE\n  Permiso := TRUE;\nEND_IF;",
+        "inputs": {
+          "PrimerPulso": "$pulso.hits",
+          "Total": "$fabrica.contacts.driven"
+        }
+      },
+      "as": "control",
+      "next": "decision",
+      "x": 24,
+      "y": 496
+    },
+    {
+      "id": "decision",
+      "label": "¿Parada?",
+      "command": "flow.if",
+      "params": {
+        "left": "$control.Parada",
+        "operator": "eq",
+        "right": true
+      },
+      "next": "bloqueo",
+      "otherwise": "libre",
+      "x": 248,
+      "y": 496
+    },
+    {
+      "id": "bloqueo",
+      "label": "Parada simulada",
+      "command": "flow.set",
+      "params": {
+        "name": "resultado",
+        "value": "Parada simulada por impacto"
+      },
+      "x": 472,
+      "y": 460
+    },
+    {
+      "id": "libre",
+      "label": "Sin contacto",
+      "command": "flow.set",
+      "params": {
+        "name": "resultado",
+        "value": "Sin impactos en el intervalo"
+      },
+      "x": 472,
+      "y": 564
+    }
+  ]
+}

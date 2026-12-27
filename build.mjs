@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {readFileSync as read, writeFileSync as write,copyFileSync as copy,mkdirSync,readdirSync,unlinkSync} from 'node:fs'
 import * as icons from 'lucide'
 mkdirSync('dist',{recursive:true})
-const src=['main.js','index.html','trace.js','flow.js','pilot.js','commands.js','lighting.js','factory.js'].map(x=>read('src/'+x,'utf8')).join('\n')
+const src=['main.js','index.html','trace.js','flow.js','pilot.js','commands.js','lighting.js','factory.js','signals.js'].map(x=>read('src/'+x,'utf8')).join('\n')
 const glyphs=Object.fromEntries([...new Set(src.match(/\b[A-Z][A-Za-z0-9]*\b/g))].filter(k=>Array.isArray(icons[k])).map(k=>[k,icons[k]]))
 write('src/icons.json',JSON.stringify(glyphs))
 const copypaths=['index.html','axis.svg','style.css','plant.bin','simready.txt','isolation.js','start.js']
@@ -18,7 +18,7 @@ for(const pkg of ['three','three-mesh-bvh','three-gpu-pathtracer','@dimforge/rap
  for(const file of ['LICENSE','LICENSE.txt','LICENSE.md','LICENSE-MIT','OFL.txt'])try{credits+=read(root+file,'utf8')+'\n';break}catch{}
 }
 write('dist/credits.txt',credits)
-const result=await build({metafile:true,entryPoints:['src/main.js','src/usd-worker.js','src/cpu-worker.js'],outdir:'dist',format:'esm',target:'es2022',platform:'browser',splitting:true,bundle:true,minify:true,chunkNames:'part-[hash]',legalComments:'eof',logLevel:'info',external:['node:*']})
+const result=await build({metafile:true,entryPoints:['src/main.js','src/usd-worker.js','src/cpu-worker.js','src/bvh-worker.js'],outdir:'dist',format:'esm',target:'es2022',platform:'browser',splitting:true,bundle:true,minify:true,chunkNames:'part-[hash]',legalComments:'eof',logLevel:'info',external:['node:*']})
 for(const name of readdirSync('dist')){
  if(/^part-[A-Z0-9]{8}\.js$/.test(name)&&!Object.hasOwn(result.metafile.outputs,'dist/'+name))unlinkSync('dist/'+name)
 }

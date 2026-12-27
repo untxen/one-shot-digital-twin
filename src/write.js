@@ -175,7 +175,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
 export function packageUSD(path,txt,files){
  let offset=0
  const zip=Object.create(null)
- for(const [name,data] of [[path,strToU8(txt)],...Object.entries(files)]){
+ for(const [name,data] of [[path,typeof txt==='string'?strToU8(txt):new Uint8Array(txt)],...Object.entries(files)]){
   offset+=30+strToU8(name).length
   const pad=(64-(offset+4)%64)%64
   zip[name]=[data,{level:0,extra:{65534:new Uint8Array(pad)}}]

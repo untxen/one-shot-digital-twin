@@ -1,5 +1,6 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
-import {buildPlant} from './src/factory.js'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {Scene,Vector3} from 'three'
+import {buildPlant,factoryShadows} from './src/factory.js'
 import {makeRobot} from './src/kinematics.js'
 import {generate} from './src/write.js'
 import assert from 'node:assert/strict'
@@ -13,6 +14,20 @@ doc.root.traverse(o=>{
  if(o.userData.provenance)assets++
  if(o.userData.keys){animated++;assert.equal(o.userData.keys.at(-1).frame,doc.end)}
 })
+const objects=[...map.values()]
+const panels=objects.filter(o=>o.parent?.name.startsWith('Resguardo_'))
+assert.ok(panels.length>=16)
+for(const o of panels){
+ assert.equal(o.userData.body.mode,'fixed')
+ assert.ok(o.userData.body.half[1]<.05)
+}
+const sources=new Set(objects.filter(o=>o.userData.provenance?.author==='NVIDIA').map(o=>o.userData.provenance.url))
+assert.equal(sources.size,15)
+const scene=new Scene(),layer=factoryShadows({scene,doc,root:doc.root,shade:'material'})
+assert.ok(scene.children[0].isInstancedMesh&&scene.children[0].count>80)
+assert.equal(scene.children[0].parent,scene)
+layer.dispose()
+assert.equal(scene.children.length,0)
 const rig=makeRobot(doc,map)
 assert.equal(rig.axes.length,24)
 assert.equal(rig.ends.length,4)
@@ -21,6 +36,25 @@ for(const e of rig.ends){
  rig.set(edge,15)
  assert.ok(rig.worldTip().distanceTo(start)>.12)
  rig.reset()
+}
+rig.stop()
+// In transit each package top must stay attached to the downward facing vacuum pad.
+for(const [prefix,start,X,Y] of [['R02_',60,10.036,1.57],['R03_',0,10.21,-1.58]]){
+ const robot=objects.find(o=>o.name.startsWith(prefix)&&o.userData.articulation)
+ const tcp=robot.getObjectByName('TCP')
+ const packages=objects.filter(o=>o.name.startsWith('Paquete_'+prefix))
+ for(let n=0;n<3;n++){
+  const keys=packages[n].userData.keys
+  for(let f=start+n*160;f<=start+n*160+84;f+=2){
+   robot.traverse(o=>{
+    const k=o.userData.keys?.[f/2]
+    if(k){o.position.fromArray(k.p);o.quaternion.fromArray(k.q)}
+   })
+   const point=new Vector3(...keys[f/2].p)
+   assert.ok(tcp.getWorldPosition(new Vector3()).distanceTo(point)<.0001)
+  }
+  assert.ok(new Vector3(...keys.at(-1).p).distanceTo(new Vector3(X,Y,.147+.321*(n+1)))<.001)
+ }
 }
 rig.stop()
 const {simulate}=await import('./src/physics.js')

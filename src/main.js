@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mountSignals} from './signals.js'
 import {geometryInfo,fromTriangles,editGeometry} from './mesh.js'
 import {lights,studios,studio,lamp} from './lighting.js'
 import {makeRobot} from './kinematics.js'
@@ -56,7 +57,7 @@ function menus(a){
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Añadir:[['catalog','SimReady Central','Boxes'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
  Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2']],
- Vista:[['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
+ Vista:[['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
  space:[['world','Global','Globe2'],['local','Local','Box']],
@@ -113,14 +114,18 @@ function setup(){
  $('#station').onchange=e=>{setTour(false);station(+e.target.value)}
  view.renderer.domElement.addEventListener('pointerdown',()=>{if(visiting)setTour(false)})
  const options=new URLSearchParams(location.search)
- if(options.get('demo')==='factory')loadFactory(options.get('play')==='1',options.get('tour')==='1').then(()=>options.get('impact')==='1'&&impact()).catch(error)
+ const welcome=!options.has('demo')&&!options.has('program')&&!view.software
+ if(welcome||options.get('demo')==='factory')loadFactory(welcome||options.get('play')==='1',options.get('tour')==='1').then(()=>options.get('impact')==='1'&&impact()).catch(error)
  requestAnimationFrame(animate)
 }
 function install(data){
  stopSim();pause();doc=data
  $('#tour').hidden=!data.factory;visiting=false;camIndex=0
  doc.gravity??=9.81/doc.unit;doc.ground??=true;doc.root.traverse(o=>{o.userData.initial??=pose(o)})
- frame=doc.start;view.load(doc);stack=[];future=[];revision=saved=0;map.clear();expanded.clear()
+ frame=doc.start;plantAO?.dispose();view.load(doc)
+ plantAO=doc.factory?plantModule.factoryShadows?.(view):null
+ signalsUI?.reset()
+ stack=[];future=[];revision=saved=0;map.clear();expanded.clear()
  mixer=null;playingClips=[]
  if(doc.root.animations?.length){
   mixer=new T.AnimationMixer(doc.root)
@@ -135,7 +140,7 @@ function install(data){
  refresh();setFrame(frame);document.title=doc.name+' · Easy Twin'
  if(doc.factory){
   $('#station').innerHTML=plantModule.views.map(([n],i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')
-  station(0);setTour(false);view.orbit.addEventListener('start',()=>{if(visiting)setTour(false)})
+  station(0);setTour(false)
  }
  $('#engine').textContent=doc.engine||(canNative()?'OpenUSD':'USD · Compatible')
  $('#units').textContent='Eje '+doc.axis+' · '+(doc.unit===1?'Metros':doc.unit===.01?'Centímetros':doc.unit===.001?'Milímetros':doc.unit+' m/ud')
@@ -488,11 +493,13 @@ function animate(now){
   const id=[0,5,1,2,3,7,4,6][i]
   station(id,t*2-1)
  }
- if(!trace)view.draw()
+ if(!trace){if(view.dirty&&plantAO)plantAO.update();view.draw()}
 }
 function stopSim(keep=false){
  if(!sim)return
  const record=robot&&keep?robot.links.filter(e=>{const before=e.home;return Math.abs(e.value-before)>1e-8||robot.chain(e).some(p=>Math.abs(p.value-p.home)>1e-8)}).map(e=>({o:e.b,joint:e.o,t:pose(e.b),v:e.value})):null
+ for(const restore of liveState.values())restore()
+ liveState.clear()
  sim.stop();sim=null;contacts()
  if(robot){
   view.tr.detach();view.ik=null;$('.catalogBtn').hidden=false;target.removeFromParent();robot.stop();robot=null
@@ -520,6 +527,7 @@ async function simulate(free=false){
   view.lock(true);header();$('#inspector').inert=true;$('#timeline').inert=true
   control('simulate').innerHTML=icon('Square')+'Detener';control('simulate').classList.add('running')
   if(robot)showRobot();else notice('Simulación activa. Al detener se recupera la pose inicial.')
+  signalsUI?.tick(true).catch(error)
  })
 }
 async function run(msg,op){
@@ -587,7 +595,7 @@ function route(a,b){
  if(trace){if(a==='exittrace'){trace.stop();trace=null;view.invalidate()}else if(a==='savetrace')trace.save();return}
  if(a==='keep'){stopSim(true);return}
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
- if(sim&&!['simulate','grid','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
+ if(sim&&!['simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
  if(a==='lighting')return setSide($('#mixer').hidden?'lights':'props')
  if(a.startsWith('light-'))return createLamp(a.slice(6))
  if(a==='aim')return edit(()=>orientLamp(sel,view.orbit.target))
@@ -636,7 +644,7 @@ function route(a,b){
   case 'grid':view.grid.visible=!view.grid.visible;view.invalidate();toolState();break
   case 'snap':view.setSnap(!view.snap);toolState();break
   case 'expand':document.body.classList.toggle('full');break
-  case 'fast':case 'normal':view.low=a==='fast';view.renderer.shadowMap.enabled=!view.low;view.layout();$('#gpu').textContent=view.software?'Visor CPU':view.low?'WebGL 2 · Eco':'WebGL 2';break
+  case 'fast':case 'normal':view.low=a==='fast';view.renderer.shadowMap.enabled=!view.low;view.layout();updateRayStats(view.rayFPS);break
   case 'world':case 'local':view.tr.setSpace(a);$('#space').textContent=a==='world'?'Global':'Local';break
   case 'ortho':case 'perspective':view.setCamera(a==='ortho'?'orthographic':'perspective');$('#vname').textContent=a==='ortho'?'Ortográfica':'Perspectiva';break
   case 'top':case 'front':case 'side':view.orient(a==='top'?doc.axis:a==='side'?'X':doc.axis==='Z'?'-Y':'Z');break
@@ -649,20 +657,35 @@ function route(a,b){
   case 'save':save();break
   case 'source':sourceEditor();break
   case 'png':{const o=sel;view.select(null);view.draw();view.renderer.domElement.toBlob(blob=>download(blob,'Axis.png'));view.select(o);break}
+  case 'rays':toggleRays(!view.liveRays);break
   case 'trace':pause();renderChoice();break
   case 'help':showHelp();break
   case 'about':dialog('Axis · Editor OpenUSD',`<p>Editor de escritorio en el navegador. Los archivos se procesan en memoria en este dispositivo. Al usar Copilot, los mensajes y datos que consulte el modelo se envían a Codex.</p><p>Motor disponible en este contexto: ${canNative()?'OpenUSD (WebAssembly)':'lector de compatibilidad Three.js'}. Para proyectos con referencias, abre la carpeta completa o un USDZ.</p><p class="info">Sombreado PBR con Three.js, trazado de rayos por CPU o GPU y simulación aproximada con Rapier. No se ejecutan extensiones de Kit, PhysX, scripts, redes MDL ni servicios Nucleus. La vista puede diferir en instancias, animaciones, materiales y colisiones. Conserva una copia del original.</p>`);break
  }
+}
+function toggleRays(on){
+ const active=view.setLiveRays?.(on)||false
+ control('rays').classList.toggle('active',active)
+ control('rays').setAttribute('aria-pressed',String(active))
+ if(on&&!active)notice('El modo de rayos en vivo requiere WebGL 2 compatible.')
+ else if(active)notice('Rayos en pantalla · resolución adaptativa',2700)
+ updateRayStats(view.rayFPS)
+ view.invalidate();return {enabled:active,fps:view.rayFPS||0}
+}
+function updateRayStats(fps){
+ control('rays').classList.toggle('active',!!view.liveRays)
+ control('rays').setAttribute('aria-pressed',String(!!view.liveRays))
+ $('#gpu').textContent=view.liveRays?'Rayos · '+(fps>0?Math.round(fps)+' FPS':'En vivo'):view.software?'Visor CPU':view.low?'WebGL 2 · Eco':'WebGL 2'
 }
 async function startRender(opts){
  if(sim||trace||busy)throw Error('Detén primero la operación activa.')
  if(opts.width!=null&&(opts.width<240||opts.width>1920))throw Error('Usa un ancho entre 240 y 1920 px.')
  pause();busy=true
  try{
-  view.invalidate();view.draw()
+  if(opts.engine!=='gpu'){view.invalidate();view.draw()}
   const startCPU=async()=>{trace=(await import('./cpu.js')).render(view,$('#render'),download,act,opts)}
   if(opts.engine==='gpu'&&!view.software){
-   try{trace=(await import('./trace.js')).render(view,$('#render'),download,act)}
+   try{trace=(await import('./trace.js')).render(view,$('#render'),download,act,opts)}
    catch{notice('No se pudo iniciar la GPU. Renderizando por CPU.');await startCPU()}
   }else await startCPU()
  }finally{busy=false}
@@ -670,12 +693,20 @@ async function startRender(opts){
 function renderChoice(){
  const engines=[['cpu','CPU · sin GPU dedicada']]
  if(!view.software)engines.push(['gpu','GPU · trazado progresivo'])
- dialog('Renderizar escena','<label class="modalField">Motor'+selectHtml('renderEngine',engines,'cpu')+'</label><div id="cpuSettings"><label class="modalField">Anchura de imagen'+selectHtml('renderWidth',[320,640,960,1280,1920].map(x=>[String(x),x+' px']),'640')+'</label><label class="modalField">Calidad'+selectHtml('renderQuality',[['draft','Borrador · sombras'],['normal','Normal · reflejos'],['fine','Alta · 4 muestras por píxel']],'normal')+'</label></div><div class="info">La CPU calcula la imagen en segundo plano. La resolución alta tarda más. En GPU se usa el tamaño del visor.</div>','Renderizar',()=>startRender({engine:$('#renderEngine').value,width:+$('#renderWidth').value,quality:$('#renderQuality').value}))
- $('#renderEngine').onchange=()=>$('#cpuSettings').hidden=$('#renderEngine').value!=='cpu'
+ const choose=(k,rows,value)=>selectHtml(k,rows,value)
+ dialog('Renderizar escena','<label class="modalField">Motor'+choose('renderEngine',engines,'cpu')+'</label><div id="qualitySettings"></div><div class="info" id="renderHint"></div>','Renderizar',()=>startRender({engine:$('#renderEngine').value,width:+$('#renderWidth').value,quality:$('#renderQuality').value}))
+ const settings=()=>{
+  const gpu=$('#renderEngine').value==='gpu'
+  const widths=gpu?[320,400,640,960,1280]:[320,640,960,1280,1920]
+  const quality=gpu?[['draft','Vista previa · 4 muestras'],['normal','Equilibrada · 12 muestras'],['fine','Final · 32 muestras']]:[['draft','Borrador · sombras'],['normal','Normal · reflejos'],['fine','Alta · 4 muestras por píxel']]
+  $('#qualitySettings').innerHTML='<label class="modalField">Anchura de imagen'+choose('renderWidth',widths.map(x=>[String(x),x+' px']),gpu?'400':'640')+'</label><label class="modalField">Calidad'+choose('renderQuality',quality,gpu?'draft':'normal')+'</label>'
+  $('#renderHint').textContent=gpu?'Empieza con 400 px. El trazador calcula la imagen por partes y se pausa en segundo plano. Más resolución y muestras aumentan el tiempo.':'El procesador calcula la imagen en segundo plano. Elige un borrador para revisar luces y sombras.'
+ }
+ $('#renderEngine').onchange=settings;settings()
 }
 function keyDown(e){
  if(e.key==='Escape'&&!cat.hidden&&!modal.open&&!sim&&!trace){openCatalog();return}
- if(e.target.closest('#pilot,#flow,#mixer')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
+ if(e.target.closest('#pilot,#flow,#mixer,#io')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
  let k=e.key.toLowerCase()
  if(k==='escape'){popup.hidden=true;if(trace)route('exittrace');else if(sim)stopSim();else if(play)pause();else if(document.body.classList.contains('full'))route('expand');else select(null);return}
  const a=(e.ctrlKey||e.metaKey)?{o:'open',n:'new',s:'save',z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate'}[k]:e.shiftKey&&k==='a'?'add':{q:'select',w:'translate',e:'rotate',r:'scale',s:'snap',f:'focus',g:'grid',h:'hide',i:'key',' ':'play',tab:'expand',home:'home',delete:'delete',backspace:'delete',f2:'rename','1':'front','3':'side','7':'top','?':'help',arrowleft:'prev',arrowright:'next'}[k]
@@ -730,6 +761,85 @@ function syncRig(err=0){
  view.invalidate()
 }
 function activeAssets(){return [...map.values()].filter(o=>o.userData.catalog)}
+import {loadCategories} from './catalog.js'
+const catHandle=$('#catalogHeight'),catPanel=$('article'),heightKey='axis.catalog.height.v1'
+let catHeight=0,catTree,catGroup='',dragHeight=null,navLoading
+try{catHeight=Number(localStorage.getItem(heightKey))||0}catch{}
+function catalogSize(px=catHeight,persist=false){
+ const available=catPanel.clientHeight
+ const max=Math.max(112,available-Math.min(112,available*.28)),min=Math.min(max,196)
+ const height=Math.round(Math.max(min,Math.min(max,px||Math.max(282,available*.375))))
+ cat.style.height=height+'px'
+ catHandle.setAttribute('aria-valuemin',Math.round(min))
+ catHandle.setAttribute('aria-valuemax',Math.round(max))
+ catHandle.setAttribute('aria-valuenow',height)
+ cat.classList.toggle('compactCat',height<248)
+ if(persist){
+  catHeight=px?height:0
+  try{localStorage.setItem(heightKey,String(catHeight))}catch{}
+ }
+}
+catHandle.onpointerdown=e=>{
+ if(e.button!==0||dragHeight)return
+ e.preventDefault();catHandle.setPointerCapture(e.pointerId)
+ dragHeight={pointer:e.pointerId,start:e.clientY,h:cat.getBoundingClientRect().height}
+ catHandle.classList.add('sizing')
+}
+catHandle.onpointermove=e=>{if(dragHeight?.pointer===e.pointerId)catalogSize(Math.max(1,dragHeight.h+dragHeight.start-e.clientY))}
+catHandle.onlostpointercapture=()=>{
+ if(!dragHeight)return
+ dragHeight=null;catHandle.classList.remove('sizing')
+ catalogSize(cat.offsetHeight,true)
+}
+catHandle.ondblclick=()=>catalogSize(0,true)
+catHandle.onkeydown=e=>{
+ if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return
+ e.preventDefault();e.stopPropagation()
+ catalogSize(e.key==='Home'?1:e.key==='End'?Infinity:cat.offsetHeight+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?64:16),true)
+}
+new ResizeObserver(()=>{if(!cat.hidden&&!dragHeight)catalogSize()}).observe(catPanel)
+function renderCategories(){
+ if(!catTree)return
+ const el=$('#catPath'),{nodes,root,stale}=catTree
+ const here=nodes.get(catGroup)||root
+ catGroup=here.id;el.replaceChildren()
+ const trail=[root,...here.path.map(id=>nodes.get(id))]
+ for(const [i,n] of trail.entries()){
+  if(!n.children.length)break
+  const chooser=document.createElement('select')
+  chooser.setAttribute('aria-label',i?'Subcategorías de '+n.name:'Categoría de SimReady')
+  chooser.add(new Option((i?'Todo en '+n.name:'Todas las categorías')+' · '+n.count,n.id))
+  for(const entry of n.children)chooser.add(new Option(entry.name+' · '+entry.count,entry.id))
+  chooser.value=trail[i+1]?.id||n.id
+  chooser.title=chooser.selectedOptions[0].text
+  chooser.classList.toggle('active',!!trail[i+1])
+  chooser.onchange=()=>{catGroup=chooser.value;renderCategories();lookup(0)}
+  if(i)el.insertAdjacentHTML('beforeend',icon('ChevronRight',13))
+  el.append(chooser)
+ }
+ el.scrollLeft=el.scrollWidth
+ $('#catRefresh').title='Categorías de NVIDIA · '+new Date(catTree.date).toLocaleString('es-ES')+' · Actualizar'
+ $('#catRefresh').classList.toggle('orange',stale)
+ if(stale)el.insertAdjacentHTML('beforeend','<small>Copia local</small>')
+}
+async function categoryIndex(refresh=false){
+ if(catTree&&!refresh)return catTree
+ if(navLoading)return navLoading
+ const el=$('#catPath')
+ el.textContent='Cargando categorías de NVIDIA…';$('#catRefresh').disabled=true
+ navLoading=loadCategories(refresh).then(tree=>{
+  catTree=tree;renderCategories();return tree
+ }).catch(e=>{el.textContent='Categorías no disponibles. Pulsa actualizar.';throw e})
+ .finally(()=>{navLoading=null;$('#catRefresh').disabled=false})
+ return navLoading
+}
+async function listCategory(id=''){
+ const tree=await categoryIndex(),n=tree.nodes.get(id)
+ if(!n)throw Error('Categoría desconocida. Consulta catalog.categories.')
+ return {id:n.id,name:n.name,count:n.count,stale:tree.stale,children:n.children.map(x=>({id:x.id,name:x.name,count:x.count,hasChildren:!!x.children.length}))}
+}
+$('#catHome').onclick=()=>{catGroup='';$('#query').value='';renderCategories();lookup(0)}
+$('#catRefresh').onclick=()=>categoryIndex(true).then(()=>lookup(0)).catch(e=>notice(e.message))
 function openCatalog(){
  if(cat.hidden&&flowUI)flowUI.open(false)
  cat.hidden=!cat.hidden
@@ -737,32 +847,42 @@ function openCatalog(){
  $('.catalogBtn').setAttribute('aria-expanded',String(!cat.hidden))
  if(cat.hidden)return
  if(innerWidth<=950)$('#left').classList.remove('mobile')
- if(!results.length){$('#query').value=$('#query').value||'Palés';lookup(0)}
+ catalogSize();categoryIndex().then(renderCategories).catch(()=>{})
+ if(!results.length)lookup(0)
  $('#query').select()
 }
-async function lookup(n,strict=false){
+async function lookup(n,strict=false,category=catGroup){
  clearTimeout(queryTimer)
  searchAbort?.abort()
  const q=$('#query').value.trim(),info=$('#searchInfo')
  for(const c of $$('.quick button'))c.classList.toggle('active',c.textContent===q)
- if(!q){info.textContent='Escribe un objeto o elige una categoría.';$('#results').innerHTML='';return}
+ if(!cat.hidden){catalogSize();categoryIndex().catch(()=>{})}
  searchAbort=new AbortController();const {signal}=searchAbort
- $('#results').innerHTML='';info.textContent='Buscando en Hugging Face…'
+ results=[];$('#results').innerHTML='';info.textContent='Buscando en Hugging Face…'
  $('#nextPage').disabled=$('#backPage').disabled=true
- page=n;$('#page').textContent='Página '+(page+1)
+ page=Math.max(0,n);$('#page').textContent='Página '+(page+1)
  try{
-  const found=await search(q,page,signal)
+  let node=null
+  if(category){
+   node=(await categoryIndex()).nodes.get(category)
+   if(signal.aborted)return
+   if(!node)throw Error('Categoría desconocida. Consulta catalog.categories.')
+  }
+  if(category!==catGroup){catGroup=category;renderCategories()}
+  const found=await search(q,page,signal,node)
   if(signal.aborted)return
   results=found
-  info.textContent=results.length?'Arrastra al visor o pulsa + para añadir.':'Sin resultados. Prueba otro término.'
-  $('#results').innerHTML=results.map((item,i)=>`<div class="asset" draggable="true" data-index="${i}" title="${esc(item.name)} · ${esc(item.dataset)}">${item.image?'<img loading="lazy" draggable="false" alt="" src="'+item.image+'">':icon('Box',42)}<button class="plus" title="Añadir ${esc(item.name)}">${icon('Plus')}</button><strong>${esc(item.name)}</strong><a target="_blank" rel="noopener noreferrer" href="${esc(item.url)}">${esc(item.dataset.split('/')[0])} ${icon('ExternalLink',11)}</a></div>`).join('')
+  info.textContent=results.length?results.length+' modelos · Arrastra al visor o pulsa +.':'Sin resultados. Prueba otra categoría o término.'
+  if(!q&&node?.count)$('#page').textContent='Página '+(page+1)+' / '+Math.ceil(node.count/16)
+  $('#results').innerHTML=results.map((item,i)=>`<div class="asset" draggable="true" data-index="${i}" title="${esc(item.name)} · ${esc(item.dataset)}"><img loading="lazy" crossorigin="anonymous" referrerpolicy="no-referrer" draggable="false" alt="" src="${esc(item.image)}"><button class="plus" title="Añadir ${esc(item.name)}">${icon('Plus')}</button><strong>${esc(item.name)}</strong><a target="_blank" rel="noopener noreferrer" href="${esc(item.url)}">${esc(item.dataset.split('/')[0])} ${icon('ExternalLink',11)}</a></div>`).join('')
   for(const el of $$('.asset')){
+   el.querySelector('img').onerror=e=>{e.target.outerHTML=icon('Box',42)}
    el.ondragstart=e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('application/x-axis-asset',el.dataset.index);$('#view').classList.add('dragging')}
    el.ondragend=()=>$('#view').classList.remove('dragging')
    el.querySelector('button').onclick=()=>insertAsset(+el.dataset.index)
    el.ondblclick=e=>{if(!e.target.closest('button,a'))insertAsset(+el.dataset.index)}
   }
-  $('#results').scrollTop=0;$('#nextPage').disabled=results.length<16;$('#backPage').disabled=page===0
+  $('#results').scrollTop=0;$('#nextPage').disabled=!results.hasMore;$('#backPage').disabled=page===0
  }catch(e){if(!signal.aborted){results=[];info.textContent=e.message;$('#backPage').disabled=!page}if(strict)throw e}
 }
 $('#query').oninput=()=>{clearTimeout(queryTimer);queryTimer=setTimeout(()=>lookup(0),550)}
@@ -937,7 +1057,7 @@ function renderLights(){
 import {catalog,check,interpolate} from './commands.js'
 import {mountFlow} from './flow.js'
 import {mountPilot} from './pilot.js'
-let flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
+let signalsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
 function station(i,slide=0){
  if(!doc.factory)return
  if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
@@ -982,7 +1102,7 @@ function rigInfo(){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
 }
 function sceneInfo(){
- return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
+ return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
 }
 function transformObject(o,p){
  if(p.name?.trim()){o.userData.label=p.name.trim();if(!o.userData.orig)o.name=clean(p.name,o.parent,o)}
@@ -1025,6 +1145,7 @@ async function execute(name,p={},signal){
  if(signal?.aborted)throw Error('Detenido.')
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
+ if(name.startsWith('signal.'))return signalsUI.action(name,p)
  if(name==='factory.impact')return impact()
  if(name==='factory.camera'){if(!doc.factory)throw Error('Abre la demo de fábrica.');if(p.index!=null&&p.index>=plantModule.views.length)throw Error('Cámara fuera de rango.');setTour(!!p.tour);if(p.index!=null)station(p.index);return {camera:plantModule.views[camIndex][0],tour:visiting}}
  if(name==='scene.list'){
@@ -1039,6 +1160,7 @@ async function execute(name,p={},signal){
  if(name==='ui.action'&&p.action==='cancelAsset'){assetAbort?.abort();return {ok:true}}
  if(busy||modal.open)throw Error('Finaliza primero la operación abierta en el editor.')
  if(trace&&!(name==='ui.action'&&['savetrace','exittrace'].includes(p.action)))throw Error('Cierra primero el trazado de rayos.')
+ if(name==='render.live')return toggleRays(p.enabled)
  if(name==='simulation.start'){
   if(!sim)await simulate(!!p.free)
   if(!sim)throw Error('Se requiere una escena con cuerpos dinámicos o articulaciones activas.')
@@ -1067,7 +1189,7 @@ async function execute(name,p={},signal){
   return {...rigInfo(),residualMm:name==='robot.ik'?residual*doc.unit*1000:undefined}
  }
  if(name==='ui.action'){
-  if(sim&&!['grid','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(p.action))throw Error('Detén primero la simulación.')
+  if(sim&&!['grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(p.action))throw Error('Detén primero la simulación.')
   if(!trace&&['exittrace','savetrace'].includes(p.action))throw Error('No hay render activo.')
   route(p.action,control(p.action)||$('#openPilot'));return {action:p.action,dialog:modal.open}
  }
@@ -1176,10 +1298,11 @@ async function execute(name,p={},signal){
   if(p.playing!=null&&p.playing!==play)await route('play')
   return {frame,end:doc.end,fps:doc.fps,playing:play,loop}
  }
+ if(name==='catalog.categories')return listCategory(p.category)
  if(name==='catalog.search'){
-  $('#query').value=p.query
+  $('#query').value=p.query||''
   if(cat.hidden&&$('#flow').hidden){cat.hidden=false;$('article').classList.add('browse');$('.catalogBtn').setAttribute('aria-expanded','true')}
-  await lookup((p.page||1)-1,true);return results.map((item,i)=>({index:i+1,name:item.name,dataset:item.dataset}))
+  await lookup((p.page||1)-1,true,p.category||'');return results.map((item,i)=>({index:i+1,name:item.name,dataset:item.dataset}))
  }
  if(name==='catalog.add'){
   if(!results[p.index-1])throw Error('Busca primero un objeto en SimReady.')
@@ -1193,9 +1316,37 @@ async function execute(name,p={},signal){
  }
  throw Error('Este nodo solo se ejecuta en un flujo.')
 }
+const liveState=new Map()
+function applySignal(r,value){
+ if(!sim)return
+ const o=objectBy(r.target),key=r.property,x=Number(value)
+ if(typeof value==='string'&&!value.trim()||!Number.isFinite(x)||Math.abs(x)>1e8)throw Error('Escala fuera de rango o valor no numérico.')
+ if(key==='axis'){
+  const e=robot?.axes.find(a=>a.o===o)
+  if(!e)throw Error('Eje inactivo. Inicia Simular con control de ejes.')
+  target.position.copy(robot.set(e,x));syncRig()
+  return
+ }
+ if(!liveState.has(o)){
+  const t=pose(o),v=o.visible,l=o.userData.light?.intensity
+  liveState.set(o,()=>{applyPose(o,t);o.visible=v;if(l!=null)o.userData.light.intensity=l})
+ }
+ if(key==='light')o.userData.light.intensity=Math.max(0,x)
+ else if(key==='visible')o.visible=!!x
+ else{
+  if(o.userData.body?.mode==='dynamic'||o.userData.body?.mode==='fixed'||robot?.active.has(o))throw Error('Usa un cuerpo cinemático, un objeto libre o su eje.')
+  if(key.startsWith('r'))o.rotation[key[1]]=T.MathUtils.degToRad(x)
+  else o.position[key]=x
+ }
+ view.invalidate()
+}
 try{
  setup()
+ view.onLiveStats=updateRayStats
+ control('rays').disabled=!!view.software
+ signalsUI=mountSignals({$,esc,icon,notice,download,scene:()=>doc,objects:()=>map,find:objectBy,path:pathOf,simulating:()=>!!sim,run:()=>simulate(),apply:applySignal})
  flowUI=mountFlow({$,esc,icon,execute,notice,download,closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
  mountPilot({$,esc,icon,execute,setSide,notice,scene:()=>doc.name})
+ if(new URLSearchParams(location.search).get('program')==='line')flowUI.action('line',{})
 }catch(e){error(e)}
 

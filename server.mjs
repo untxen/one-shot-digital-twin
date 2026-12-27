@@ -1,3 +1,4 @@
+import {telemetry} from './telemetry.mjs'
 import {bridge,pairCode} from './bridge.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -9,6 +10,7 @@ const port=Number(process.env.PORT)||4173
 http.createServer((req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port){res.writeHead(403);res.end();return}
  res.setHeader('X-Frame-Options','DENY')
+ if(req.url==='/api/telemetry')return telemetry(req,res,port)
  if(req.url.startsWith('/api/')||req.url==='/mcp')return bridge(req,res,port)
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);res.end();return}
  let f
