@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Axis · Editor OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+ <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
+ <nav id="nav"></nav>
+ <div class="file" id="filename"></div>
+ <div class="actions"><button id="openFlow" class="btn modebtn" title="Flujos de simulación" aria-label="Flujos" data-i="Workflow"><span>Flujos</span></button><button id="openPilot" class="btn modebtn" title="Copilot de Axis" aria-label="Copilot" data-i="Sparkles"><span>Copilot</span></button><i></i><button data-act="undo" data-i="Undo2" title="Deshacer (Ctrl+Z)"></button><button data-act="redo" data-i="Redo2" title="Rehacer (Ctrl+Y)"></button><i></i>
+ <button class="btn muted" data-act="open" data-i="FolderOpen" title="Abrir (Ctrl+O)"><span>Abrir</span></button>
+ <button class="btn accent" data-act="save" data-i="Save" title="Guardar como (Ctrl+S)"><span>Guardar</span></button></div>
+</header>
+<main>
+ <aside id="left">
+  <div class="tabs"><button class="active" data-act="tree" data-i="ListTree">Escena</button><button data-act="layers" data-i="Layers">Capas</button><div class="grow"></div><button data-act="add" data-i="Plus" title="Añadir objeto o articulación"></button></div>
+  <div class="find"><span data-i="Search"></span><input id="filter" type="search" autocomplete="off" placeholder="Buscar en la escena" aria-label="Buscar en la escena"><button data-act="filter" data-i="ListFilter" title="Filtrar por tipo"></button></div>
+  <div id="tree"></div>
+  <section id="library"><div class="title"><span data-i="Shapes"></span>Biblioteca<div class="grow"></div><button data-act="lib" data-i="ChevronDown" title="Mostrar u ocultar biblioteca"></button></div><div id="libBody"><div class="libtabs"><button class="active" data-act="swatches">Materiales</button><button data-act="prims">Objetos</button></div><div id="presets"></div></div></section>
+  <div class="resize" data-size="left"></div>
+ </aside>
+ <article>
+  <div id="view">
+   <div class="topview">
+    <div class="bar"><button data-act="camera"><span data-i="Box"></span><span id="vname">Perspectiva</span><span data-i="ChevronDown"></span></button><i></i><button data-act="space"><span data-i="Globe2"></span><span id="space">Global</span><span data-i="ChevronDown"></span></button></div>
+    <div class="bar sim"><button data-act="simulate" title="Simular física (Mayús+Espacio)" data-i="Play">Simular</button></div>
+    <div class="bar views"><button data-act="grid" data-i="Grid3X3" title="Cuadrícula (G)"></button><i></i><button data-act="wire" data-i="Orbit" title="Alámbrico"></button><button data-act="solid" title="Sólido" class="solid"><b></b></button><button data-act="material" class="active pbr" title="Materiales"><b></b></button><button data-act="trace" data-i="Eclipse" title="Renderizar con trazado de rayos" aria-label="Renderizar con trazado de rayos"></button><i></i><button data-act="expand" data-i="Maximize" title="Maximizar visor (Tab)"></button></div>
+   </div>
+   <div class="bar tools" id="tools"></div>
+   <svg id="axes" viewBox="0 0 90 90" aria-label="Orientación de cámara"></svg>
+   <div id="crumb"></div>
+   <button class="catalogBtn" data-act="catalog" data-i="Boxes" aria-expanded="false" title="Catálogo de objetos de SimReady Central">SimReady Central<span data-i="ChevronUp"></span></button>
+   <div id="drop" hidden>Suelta tu escena OpenUSD aquí</div>
+   <div id="loadAsset" hidden><span></span><button data-act="cancelAsset">Cancelar</button></div><div id="render" hidden></div>
+  </div>
+  <section id="catalog" hidden aria-label="Catálogo de objetos de SimReady Central">
+   <div class="title"><span data-i="Boxes"></span><strong>SimReady Central</strong>
+    <div class="find"><input id="query" type="search" autocomplete="off" placeholder="Buscar modelos…" aria-label="Buscar en SimReady Central"><button id="submitQuery" data-i="Search" title="Buscar modelos"></button></div>
+    <div class="paging"><button data-i="ChevronLeft" title="Página anterior" id="backPage"></button><span id="page"></span><button data-i="ChevronRight" title="Página siguiente" id="nextPage"></button></div>
+    <button data-act="catalog" data-i="ChevronDown" title="Cerrar catálogo"></button>
+   </div>
+   <div class="quick"><button>Palés</button><button>Brazo</button><button>Pinza</button><button>Cajas</button><div class="info" id="searchInfo"></div></div>
+   <div id="results"></div>
+   <div class="info credit">NVIDIA · Hugging Face<span>Consulta la licencia de cada modelo en su ficha de origen.</span></div>
+  </section>
+  <section id="flow" aria-label="Editor de flujos" hidden></section>
+  <section id="timeline">
+   <div class="resize" data-size="time"></div>
+   <div class="trackbar"><button data-act="tline" data-i="ChevronDown" class="tl-label">Línea de tiempo</button><button data-act="key" class="key" data-i="DiamondPlus" title="Insertar o quitar clave de transformación (I)"></button>
+    <div class="transport"><button data-act="start" data-i="SkipBack" title="Inicio"></button><button data-act="prev" data-i="StepBack" title="Fotograma anterior"></button><button data-act="play" data-i="Play" title="Reproducir (Espacio)"></button><button data-act="next" data-i="StepForward" title="Fotograma siguiente"></button><button data-act="end" data-i="SkipForward" title="Fin"></button><button data-act="loop" class="active" data-i="Repeat2" title="Repetir"></button></div>
+    <div class="times"><input id="frame" aria-label="Fotograma" type="number" value="0"><span>/</span><input id="end" aria-label="Último fotograma" type="number" value="240"><button data-act="fps" id="fps"></button></div>
+   </div><div id="ticks"><div id="ruler"></div><div id="playhead"><span>0</span></div></div>
+  </section>
+ </article>
+ <aside id="right">
+  <div class="title"><span data-i="SlidersHorizontal"></span>Propiedades<div class="grow"></div><button data-act="lighting" data-i="Sun" title="Iluminación" aria-label="Iluminación"></button><button data-act="more" data-i="Ellipsis" title="Opciones de objeto"></button></div>
+  <div class="resize" data-size="right"></div>
+  <div id="inspector"></div>
+  <section id="mixer" hidden></section><section id="pilot" hidden aria-label="Copilot de Axis"></section>
+ </aside>
+</main>
+<footer><span class="ready" id="engine"></span><i></i><span id="stats"></span><div class="grow"></div><span class="hints"><span data-i="Mouse"></span> Orbitar <kbd>Mayús</kbd> + arrastrar para desplazar <span data-i="ZoomIn"></span> Rueda para acercar</span><div class="grow"></div><span id="units"></span><i></i><span data-i="Cpu"></span><button data-act="quality" id="gpu" title="Calidad del visor">WebGL 2</button><button data-act="help" data-i="CircleHelp" title="Atajos de teclado"></button></footer>
+<div id="popup" hidden></div><div id="toast" hidden></div>
+<dialog id="modal"></dialog>
+<input type="file" hidden id="files" multiple><input type="file" hidden id="folder" multiple webkitdirectory>
+<input type="file" id="hdrInput" hidden accept=".hdr,.exr,.png,.jpg,.jpeg">
+<script type="module" src="start.js"></script>
+</body></html>

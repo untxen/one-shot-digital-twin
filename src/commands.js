@@ -1,0 +1,87 @@
+const ref={id:'text'},pt={position:'vec'},pos={...pt,rotation:'vec',scale:'vec'}
+const joint={type:'revolute|prismatic|fixed|spherical',axis:'X|Y|Z',a:'text',b:'text',min:'num',max:'num',drive:'bool',enabled:'bool',target:'num',contact:'bool',pos0:'vec',pos1:'vec',align:'bool'}
+const light={color:'color',intensity:'pos',exposure:'ev',kelvin:'bool',temperature:'kelvin',shadow:'bool',angle:'angle',softness:'ratio',width:'size',height:'size',radius:'size',aim:'vec'}
+const choices='select|translate|rotate|scale|world|local|wire|solid|material|snap|grid|expand|focus|home|front|side|top|ortho|perspective|normal|fast|png|trace|savetrace|exittrace|tree|layers|all|meshes|joints|bodies|prims|swatches|lib|linked|tline|catalog|cancelAsset|lighting|open|folder|save|source|help|about|panelL|panelR|joint|gravity|matmore|quality|camera|space|more|filter|fps|add|undo|redo|duplicate|delete|hide|reset'
+export const template={version:1,name:'Giro del brazo',start:'a',nodes:[
+ {id:'a',command:'simulation.start',params:{},x:24,y:24,next:'b'},
+ {id:'b',command:'robot.axis',params:{index:1,value:35,seconds:1.6},x:236,y:24,next:'c'},
+ {id:'c',command:'flow.wait',params:{seconds:.65},x:448,y:24,next:'d'},
+ {id:'d',command:'robot.axis',params:{index:1,value:0,seconds:1.6},x:448,y:134,next:'e'},
+ {id:'e',command:'simulation.stop',params:{keep:false},x:236,y:134}
+]}
+export const catalog={}
+function command(name,title,fields={},sample={},note='',icon='Box'){
+ catalog[name]={title,fields,sample,note,icon}
+}
+command('help','Comandos',{prefix:'text'},{},'! obligatorio. id identifica por UUID, ruta o nombre único. Si se omite usa la selección. Los vectores son [x,y,z].','Terminal')
+command('scene.info','Estado de escena',{}, {},'Incluye la selección, las luces y el robot activo.','Scan')
+command('scene.list','Listar objetos',{query:'text',offset:'int',limit:'int',kind:'text'},{limit:40},'Filtra por nombre, ruta o clase USD.','ListTree')
+command('scene.layers','Capas y variantes')
+command('scene.variant','Cambiar variante',{index:'!int',value:'!text'},{index:0,value:'default'},'Índice desde 0. Pide confirmación al reemplazar cambios.')
+command('scene.new','Nueva escena',{demo:'bool'},{demo:false},'demo=true carga el brazo. Pide confirmación con cambios pendientes.','FilePlus2')
+command('scene.usda','Leer código USDA',{offset:'int',length:'int'},{length:2000},'Hasta 32 000 caracteres por llamada.','FileCode2')
+command('scene.apply','Aplicar texto USDA',{source:'!text'},{source:'#usda 1.0\n def Xform "World" {}'},'Reemplaza la escena tras confirmación.','FileCode2')
+command('scene.export','Descargar USD',{format:'usda|usdz|usdc|usd|layer',name:'text'},{format:'usdz'},'Descarga en el navegador.','Download')
+command('object.info','Leer objeto',ref)
+command('object.select','Seleccionar',ref,{},'','MousePointer2')
+command('object.create','Crear objeto',{type:'!cube|sphere|cylinder|cone|plane|torus|xform|camera',name:'text',...pos},{type:'cube',position:[1,0,.5]})
+command('object.transform','Transformar',{...ref,...pos,name:'text',visible:'bool'},{position:[1,0,1]},'Transformaciones locales absolutas. Rotación XYZ en grados.','Move')
+command('object.duplicate','Duplicar',ref,{},'','Copy')
+command('object.delete','Eliminar',ref,{},'Incluye hijos y articulaciones vinculadas.','Trash2')
+command('object.reset','Restablecer pose',ref)
+command('object.material','Material PBR',{...ref,preset:'Naranja|Acero|Grafito|Cobalto|Porcelana|Cobre|Goma|Aluminio|Amarillo',color:'color',metalness:'ratio',roughness:'ratio'},{color:'#3974dd',metalness:.3,roughness:.4},'Color sRGB #rrggbb.','Palette')
+command('body.set','Cuerpo rígido',{...ref,mode:'dynamic|fixed|kinematic|off',mass:'size',shape:'box|ball|hull',bounce:'ratio',friction:'ratio'},{mode:'dynamic',mass:1},'Masa en kg.','Cuboid')
+command('joint.create','Crear articulación',{...joint,b:'!text',name:'text'},{type:'revolute',b:'Cubo',axis:'Z'},'a y b identifican cuerpos. Usa world para el mundo.','Waypoints')
+command('joint.set','Editar articulación',{...ref,...joint},{drive:true,target:30},'Anclajes en coordenadas locales.','Waypoints')
+command('simulation.settings','Gravedad y suelo',{gravity:'pos',ground:'bool'},{gravity:9.81,ground:true},'Gravedad en unidades de escena/s².','Globe2')
+command('simulation.start','Simular',{free:'bool'},{},'Por defecto controla ejes. free=true usa física libre.','Play')
+command('simulation.stop','Detener simulación',{keep:'bool'},{keep:false},'keep=true aplica la pose del robot.','Square')
+command('robot.info','Ejes del robot',{}, {},'Requiere simulación.','Bot')
+command('robot.axis','Mover eje',{index:'!int',value:'!num',seconds:'seconds'},{index:1,value:35,seconds:1},'Índice desde 1. Grados o unidades de escena.','Rotate3D')
+command('robot.ik','Cinemática inversa',{position:'!vec',seconds:'seconds'},{position:[1,0,1.3],seconds:1},'Posición mundial del efector. Devuelve residual en mm.','Move3D')
+command('robot.tool','Elegir efector',{id:'text',offset:'vec'},{offset:[0,0,0]},'id del cuerpo extremo. Desplazamiento local.','Crosshair')
+command('robot.reset','Reiniciar ejes',{}, {},'','RotateCcw')
+command('light.create','Añadir luz',{type:'!point|spot|area|sun|dome|disk|tube',name:'text',...pt,...light},{type:'area',position:[2,-2,3],aim:[0,0,1],intensity:12},'Posición y objetivo globales.','Sun')
+command('light.set','Ajustar luz',{...ref,...light},{intensity:5,color:'#ffdbaf',exposure:0},'Para moverla usa object.transform.','Lightbulb')
+command('light.studio','Iluminación del visor',{preset:'studio|soft|warm|contrast|scene',key:'pos',fill:'pos',rim:'pos',environment:'pos',ev:'ev',rotation:'num',shadows:'bool',background:'color',gradient:'bool',helpers:'bool'},{preset:'soft'},'scene apaga las luces de apoyo. ev es exposición global.','Sun')
+command('light.map','Elegir HDRI',ref,{},'Abre el selector local para una luz de entorno.','Image')
+command('timeline.set','Línea de tiempo',{frame:'num',end:'int',fps:'int',loop:'bool',playing:'bool',key:'bool',id:'text'},{frame:24},'key inserta o quita una clave.','DiamondPlus')
+command('render.start','Renderizar',{engine:'cpu|gpu',width:'int',quality:'draft|normal|fine'},{engine:'cpu',width:640,quality:'normal'},'CPU de 240 a 1920 px. Para PNG usa ui.action savetrace y después exittrace.','Eclipse')
+command('camera.set','Cámara',{...pt,target:'vec',id:'text',projection:'perspective|ortho'},{position:[4,-4,3],target:[0,0,1]},'Usa id para una cámara de escena.','Video')
+command('catalog.search','Buscar en SimReady',{query:'!text',page:'int'},{query:'Brazo'},'Página desde 1.','Search')
+command('catalog.add','Insertar SimReady',{index:'!int',position:'vec'},{index:1},'Índice devuelto por la última búsqueda desde 1.','Boxes')
+command('ui.action','Acción del editor',{action:'!'+choices},{action:'home'},'Los selectores de archivo requieren intervención local.','MousePointer2')
+command('ui.tree','Árbol de escena',{query:'text',id:'text',expand:'bool'},{query:''},'','ListTree')
+command('workflow.get','Leer flujo',{}, {},'Formato Axis Flow v1. Un nodo termina al no tener next.','Workflow')
+command('workflow.set','Cargar flujo',{graph:'!graph'},{graph:template},'graph={version:1,name,start,nodes:[{id,command,params,next?,otherwise?,x?,y?,as?}]}. Variables con $nombre.campo. flow.repeat usa next para el cuerpo que debe volver a su id y otherwise para salir. No anidar workflow.*.','Workflow')
+for(const [k,n] of Object.entries({open:'Abrir editor',run:'Ejecutar flujo',step:'Paso a paso',stop:'Parar flujo',save:'Descargar flujo',load:'Elegir archivo de flujo'}))command('workflow.'+k,n,{}, {},'','Workflow')
+command('flow.wait','Esperar',{seconds:'!seconds'},{seconds:1},'Espera sin bloquear el visor.','Timer')
+command('flow.set','Asignar variable',{name:'!text',value:'!any'},{name:'angulo',value:15},'Solo dentro del flujo.','Variable')
+command('flow.add','Sumar a variable',{name:'!text',value:'!num'},{name:'angulo',value:10},'Solo dentro del flujo.','Plus')
+command('flow.if','Condición',{left:'!any',operator:'!eq|ne|lt|gt|le|ge',right:'!any'},{left:'$angulo',operator:'lt',right:60},'next si se cumple, otherwise en otro caso.','GitBranch')
+command('flow.repeat','Repetir',{count:'!int'},{count:3},'Conecta la última caja del bucle de vuelta a esta. La segunda salida termina el bucle.','Repeat2')
+export const isControl=name=>name.startsWith('flow.')&&name!=='flow.wait'
+export const identifier=s=>typeof s==='string'&&/^[a-zA-Z_][\w-]{0,62}$/.test(s)&&!Object.hasOwn(Object.prototype,s)&&s!=='prototype'
+const types={text:x=>typeof x==='string',num:x=>Number.isFinite(x)&&Math.abs(x)<=1e10,int:x=>Number.isSafeInteger(x)&&x>=0&&x<=1e6,vec:x=>Array.isArray(x)&&x.length===3&&x.every(types.num),bool:x=>typeof x==='boolean',color:x=>/^#[\da-f]{6}$/i.test(x),any:x=>x!==undefined,graph:x=>x&&typeof x==='object',pos:x=>types.num(x)&&x>=0,size:x=>types.num(x)&&x>0,ratio:x=>types.pos(x)&&x<=1,seconds:x=>types.pos(x)&&x<=120,kelvin:x=>types.num(x)&&x>=1000&&x<=10000,angle:x=>types.pos(x)&&x<=90,ev:x=>types.num(x)&&Math.abs(x)<=20}
+export function check(name,p,vars=false){
+ if(!Object.hasOwn(catalog,name))throw Error('Comando desconocido · '+name)
+ if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Usa un objeto JSON.')
+ const fields=catalog[name].fields
+ for(const k of Object.keys(p))if(!Object.hasOwn(fields,k))throw Error('Parámetro desconocido · '+k)
+ for(const [k,f] of Object.entries(fields)){
+  const x=p[k],type=f.replace(/^!/,'')
+  if(x===undefined&&!f.startsWith('!'))continue
+  if(vars&&(typeof x==='string'&&x.startsWith('$')||type==='vec'&&Array.isArray(x)&&x.some(s=>typeof s==='string'&&s.startsWith('$'))))continue
+  if(!(type.includes('|')?type.split('|').includes(x):types[type](x)))throw Error(name+' · '+k+' requiere '+type)
+ }
+}
+export async function interpolate(seconds,apply,signal){
+ const t=performance.now(),duration=seconds*1000||0
+ for(;;){
+  if(signal?.aborted)throw Error('Ejecución detenida.')
+  const u=duration?Math.min(1,(performance.now()-t)/duration):1
+  apply(u*u*(3-2*u))
+  if(u===1)return
+  await new Promise(r=>setTimeout(r,16))
+ }
+}

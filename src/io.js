@@ -1,0 +1,224 @@
+import * as T from 'three'
+import {buildUSDScene} from '@openusd-wasm/three-loader'
+import {unzipSync,strFromU8} from 'fflate'
+import {readLight} from './lighting.js'
+import {generate,packageUSD} from './write.js'
+export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
+const usd=/\.usd[ac]?$/i
+function native(data){
+ return new Promise((resolve,reject)=>{
+  const w=new Worker(new URL('./usd-worker.js',import.meta.url),{type:'module'})
+  const done=()=>{clearTimeout(timer);w.terminate()}
+  const timer=setTimeout(()=>{done();reject(Error('Se agotó el tiempo de carga de OpenUSD.'))},120000)
+  w.onerror=e=>{done();reject(Error(e.message||'Error de inicialización de OpenUSD.'))}
+  w.onmessage=({data})=>{done();data.error?reject(Error(data.error)):resolve(data.result)}
+  w.postMessage({...data,files:Object.fromEntries(Object.entries(data.files).map(([k,v])=>[k,/\.usd[acz]?$/i.test(k)?v:null]))})
+ })
+}
+function pathOk(k){
+ return k&&k.length<2048&&!k.startsWith('/')&&!k.includes('\\')&&!k.includes('\0')&&!k.split('/').some(s=>['..','__proto__','constructor','prototype'].includes(s))
+}
+export async function collectDrop(dt){
+ const result=[],files=[...dt.files]
+ const entries=[...dt.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean)
+ if(!entries.length)return files
+ async function walk(e){
+  if(e.isFile){
+   const f=await new Promise((ok,no)=>e.file(ok,no))
+   f.relativePath=e.fullPath.slice(1);result.push(f)
+  }else if(e.isDirectory){
+   const r=e.createReader()
+   for(;;){
+    const chunk=await new Promise((ok,no)=>r.readEntries(ok,no))
+    if(!chunk.length)break
+    for(const c of chunk)await walk(c)
+   }
+  }
+ }
+ for(const e of entries)await walk(e)
+ return result
+}
+function unpack(source){
+ let {files,path}=source
+ if(!files[path]||!Object.keys(files).every(pathOk))throw Error('Ruta de archivo no válida.')
+ if(/\.usdz$/i.test(path)){
+  let total=0
+  files=unzipSync(files[path],{filter:f=>{
+   if(f.name.endsWith('/'))return false
+   if(!pathOk(f.name)||(total+=f.originalSize)>1024*1024*1024)throw Error('El paquete contiene una ruta no válida o supera 1 GiB descomprimido.')
+   return true
+  }})
+  path=Object.keys(files).find(k=>usd.test(k))
+  if(!path)throw Error('El paquete USDZ no contiene una capa raíz.')
+ }
+ return {files,path}
+}
+function body(mode='fixed',mass=1){return {mode,shape:'box',mass:mass>0?mass:1,friction:.5,bounce:.05}}
+function joint(j,lookup){
+ const rotation=a=>a&&[a[1],a[2],a[3],a[0]]
+ return {a:lookup(j.body0)?.uuid||'',b:lookup(j.body1)?.uuid||'',type:j.jointType,enabled:j.enabled!==false,axis:j.axis||'X',min:Number.isFinite(j.lowerLimit)?j.lowerLimit:-180,max:Number.isFinite(j.upperLimit)?j.upperLimit:180,pos0:j.localPos0||[0,0,0],pos1:j.localPos1||[0,0,0],rot0:rotation(j.localRot0),rot1:rotation(j.localRot1),drive:!!j.drive,target:j.drive?.targetPosition??0,stiffness:j.drive?.stiffness,damping:j.drive?.damping,contact:!!j.collisionEnabled}
+}
+const textureFiles=/\.(jpg|jpeg|png|webp|avif|bmp)$/i
+export function nativeScene(data,source,variants){
+ const {files,path}=source,urls=new Map(),warnings=data.missing.map(n=>'Falta la dependencia '+n)
+ const tex=Object.keys(files).filter(n=>textureFiles.test(n))
+ function textureResolver(a){
+  const k=[a.resolvedPath,a.path].filter(Boolean).map(x=>x.replace('/tmp/axis/','').replace(/^\.\//,''))
+  const n=tex.find(t=>k.includes(t))||tex.find(t=>k.some(u=>t.endsWith('/'+u)))||tex.find(t=>k.some(u=>t.split('/').pop()===u.split('/').pop()))
+  if(!n){warnings.push('Textura no encontrada: '+k.at(-1));return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAEALAAAAAABAAEAAAIBTAA7'}
+  if(!urls.has(n))urls.set(n,URL.createObjectURL(new Blob([files[n]])))
+  return urls.get(n)
+ }
+ const {scene:root,index}=buildUSDScene(data,{convertZUp:false,loadLights:false,loadTextures:typeof document!=='undefined',textureResolver,sourcePath:path})
+ const obj=key=>index.objectsByPath.get(key)
+ for(const p of data.view.prims){
+  const o=obj(p.path)
+  o.userData={orig:p.path,kind:p.typeName||'Xform',label:p.label,apis:p.apis}
+  const light=index.lightsByPath.get(p.path)
+  if(light){
+   o.userData.light=readLight(light)
+   if(['disk','cylinder'].includes(light.kind))warnings.push('Luz de disco o tubo aproximada por un área rectangular en el visor.')
+   if(light.kind==='dome'&&light.shape.textureFile&&!Object.keys(files).some(f=>f.split('/').pop()===light.shape.textureFile.path.split('/').pop()))warnings.push('Mapa de entorno no encontrado en '+p.path)
+  }
+  if(/^(collisions?|collision_meshes)$/i.test(o.name)&&o.parent?.children.some(c=>/^visuals?$/i.test(c.name)))o.visible=false
+  if(o.isMesh){
+   const mat=index.meshesByPath.get(p.path).material
+   if(mat&&!Array.isArray(o.material))o.material.name=mat.split('/').pop()
+  }
+  if(p.resetsXformStack)warnings.push('Transformación independiente: '+p.path)
+ }
+ const ph=data.physics
+ for(const b of ph.rigidBodies){
+  const o=obj(b.path)
+  if(o){o.userData.body=body(!b.enabled?'fixed':b.kinematicEnabled?'kinematic':'dynamic',b.mass?.mass)
+   if(b.velocity)o.userData.body.velocity=b.velocity}
+ }
+ for(const j of data.joints){
+  const o=obj(j.path)
+  if(o)o.userData.joint=joint(j,obj)
+  for(const a of [j.body0,j.body1])if(obj(a))obj(a).userData.body??=body()
+  if(!['revolute','prismatic','fixed','spherical'].includes(j.jointType))warnings.push('Articulación sin simulación exacta: '+j.name)
+ }
+ for(const c of ph.colliders){
+  const o=obj(c.bodyPath||c.path)
+  if(!c.enabled||!o)continue
+  let a=o.parent
+  while(a&&!a.userData.body)a=a.parent
+  const b=(a||o).userData.body??=body()
+  b.shape=c.approximation==='boundingSphere'?'ball':c.approximation==='convexHull'?'hull':'box'
+  const mat=ph.materials.find(m=>m.path===c.material)
+  if(mat){b.bounce=mat.restitution??.05;b.friction=mat.dynamicFriction??.5}
+ }
+ for(const p of data.view.prims){
+  const o=obj(p.path)
+  if(['Shader','Material','GeomSubset','NodeGraph'].includes(p.typeName))o.removeFromParent()
+  if(o.userData.body&&o.children.some(c=>c.name.startsWith('Malla_')))o.userData.part=true
+ }
+ for(const o of [...root.children])if(!o.children.length&&o.name.startsWith('AxisLooks'))o.removeFromParent()
+ const st=data.stage
+ return {root,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude||undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls}
+}
+async function basicScene(source){
+ const {USDAParser}=await import('three/addons/loaders/usd/USDAParser.js')
+ const {USDCParser}=await import('three/addons/loaders/usd/USDCParser.js')
+ const {USDComposer}=await import('three/addons/loaders/usd/USDComposer.js')
+ const assets=Object.create(null),texts={},warnings=['Modo de compatibilidad. Verifica referencias, materiales y propiedades físicas antes de exportar.']
+ const {files,path}=source
+ for(const [name,v] of Object.entries(files)){
+  if(textureFiles.test(name)){assets[name]=v;continue}
+  if(!usd.test(name))continue
+  try{
+   if(strFromU8(v.slice(0,8))==='PXR-USDC')assets[name]=new USDCParser().parseData(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength))
+   else{
+    const txt=texts[name]=strFromU8(v)
+    if(!txt.trimStart().startsWith('#usda'))throw Error('El archivo no contiene una cabecera USDA o USDC válida.')
+    assets[name]=new USDAParser().parseData(txt.replace(/^(\s*)over\s+"/gm,'$1def "'))
+   }
+  }catch(e){if(name===path)throw e;warnings.push('No se pudo interpretar '+name)}
+ }
+ const seen=new Set(),specsByPath=Object.create(null)
+ function merge(k){
+  if(seen.has(k)||!assets[k])return
+  seen.add(k)
+  const sub=texts[k]?.match(/subLayers\s*=\s*\[([^\]]*)\]/)?.[1]||''
+  for(const [,n] of [...sub.matchAll(/@([^@]+)@/g)].reverse())merge(n.replace(/^\.\//,''))
+  for(const [p,s] of Object.entries(assets[k].specsByPath)){
+   const old=specsByPath[p]?.fields,fields={...old,...s.fields}
+   if(old?.typeName&&!s.fields.typeName)fields.typeName=old.typeName
+   specsByPath[p]={...s,fields}
+  }
+ }
+ merge(path)
+ const composer=new USDComposer()
+ const root=composer.compose({specsByPath},assets,{},path.substring(0,path.lastIndexOf('/')+1))
+ root.rotation.set(0,0,0);root.scale.setScalar(1)
+ const info=specsByPath['/']?.fields||{},index=new Map()
+ function mark(o,p){
+  for(const c of o.children){
+   const k=p+'/'+c.name
+   const sp=specsByPath[k]?.fields||{}
+   if(c.isBone)continue
+   c.userData={orig:k,kind:sp.typeName||'Xform'}
+   index.set(k,c);mark(c,k)
+  }
+ }
+ mark(root,'')
+ for(const [p,o] of index){
+  const meta=specsByPath[p]?.fields
+  const get=n=>specsByPath[p+'.'+n]?.fields?.default
+  const api=JSON.stringify(meta?.apiSchemas||get('apiSchemas')||'')
+  if(api.includes('PhysicsRigidBodyAPI')||get('physics:mass')!=null)o.userData.body=body(get('physics:kinematicEnabled')===true?'kinematic':'dynamic',get('physics:mass'))
+  else if(api.includes('PhysicsCollisionAPI'))o.userData.body=body()
+  if(get('visibility')==='invisible')o.visible=false
+  if(meta?.typeName?.endsWith('Joint')){
+   const prop=i=>specsByPath[p+'.physics:body'+i]?.fields?.targetPaths?.[0]
+   o.userData.joint=joint({jointType:meta.typeName.replace('Physics','').replace('Joint','').toLowerCase(),body0:prop(0),body1:prop(1),axis:get('physics:axis'),localPos0:get('physics:localPos0'),localPos1:get('physics:localPos1'),lowerLimit:get('physics:lowerLimit'),upperLimit:get('physics:upperLimit')},x=>index.get(x))
+  }
+ }
+ return {root,axis:info.upAxis||'Y',unit:info.metersPerUnit||.01,dp:info.defaultPrim,start:info.startTimeCode||0,end:info.endTimeCode||0,fps:info.timeCodesPerSecond||24,engine:'USD · Compatible',warnings,layers:[...seen]}
+}
+export async function readStage(input,variants){
+ const source=unpack(input)
+ let doc
+ if(canNative()){
+  const data=await native({...source,variants})
+  doc=nativeScene(data,source,variants)
+ }else doc=await basicScene(source)
+ doc.name=input.path.split('/').pop();doc.source=source
+ if(!doc.root.children.length&&!canNative())throw Error('No se encontraron prims legibles. Comprueba el formato o usa el servidor local con OpenUSD.')
+ if(!(doc.end>doc.start))doc.end=doc.start+Math.max(240,...doc.root.animations.map(a=>a.duration*doc.fps))
+ if(!(doc.gravity>0&&doc.gravity<1e10))doc.gravity=9.81/doc.unit
+ doc.root.traverse(o=>{o.userData.initial={p:o.position.toArray(),s:o.scale.toArray(),q:o.quaternion.toArray()}})
+ return doc
+}
+function nameFor(doc){
+ let path='Axis.usda';while(doc.source?.files[path])path='_'+path
+ return path
+}
+export function filesFor(doc){
+ const files={...doc.source?.files}
+ doc.root.traverse(o=>{const l=o.userData.light;if(l?.newTexture&&doc.extraFiles?.[l.texture])files[l.texture]=doc.extraFiles[l.texture]})
+ doc.root.traverse(o=>{
+  const pkg=doc.packages?.get(o.userData.catalog?.path)
+  if(!pkg)return
+  for(const [key,data] of Object.entries(pkg.source.files))files[pkg.prefix+key]=data
+ })
+ return files
+}
+export async function plainStage(doc){
+ if(!doc.source&&!doc.packages?.size||!canNative())return generate(doc,false)
+ const path=nameFor(doc)
+ return native({op:'flat',path,files:{...filesFor(doc),[path]:generate(doc)}})
+}
+export async function writeStage(doc,fmt){
+ const path=nameFor(doc)
+ if(fmt==='usda')return plainStage(doc)
+ const text=generate(doc)
+ if(fmt==='layer')return text
+ if(fmt==='usdz')return packageUSD(path,text,filesFor(doc))
+ return native({op:'binary',path,files:{...filesFor(doc),[path]:text}})
+}
+export function download(data,name){
+ const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'application/octet-stream'}))
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}

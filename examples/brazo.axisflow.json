@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "name": "Giro del brazo",
+  "start": "a",
+  "nodes": [
+    {
+      "id": "a",
+      "command": "simulation.start",
+      "params": {},
+      "x": 24,
+      "y": 24,
+      "next": "b"
+    },
+    {
+      "id": "b",
+      "command": "robot.axis",
+      "params": {
+        "index": 1,
+        "value": 35,
+        "seconds": 1.6
+      },
+      "x": 236,
+      "y": 24,
+      "next": "c"
+    },
+    {
+      "id": "c",
+      "command": "flow.wait",
+      "params": {
+        "seconds": 0.65
+      },
+      "x": 448,
+      "y": 24,
+      "next": "d"
+    },
+    {
+      "id": "d",
+      "command": "robot.axis",
+      "params": {
+        "index": 1,
+        "value": 0,
+        "seconds": 1.6
+      },
+      "x": 448,
+      "y": 134,
+      "next": "e"
+    },
+    {
+      "id": "e",
+      "command": "simulation.stop",
+      "params": {
+        "keep": false
+      },
+      "x": 236,
+      "y": 134
+    }
+  ]
+}
