@@ -9,7 +9,7 @@ Empieza por la fábrica para ver una instalación completa o por el [brazo de ap
 | Quieres | Cómo empezar |
 | --- | --- |
 | Explorar una escena, crear un flujo o probar el generador de señales | [Abre la web](https://untxen.github.io/one-shot-digital-twin/). El navegador procesa los archivos USD en el equipo. |
-| Trabajar sin WebGL 2 | Usa el [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu). Arranca con el brazo y ofrece sombreado simplificado. Puedes abrir la planta con **Fábrica**. |
+| Trabajar sin WebGL 2 | Usa el [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu). Abre la fábrica en pausa con sombreado simplificado. Pulsa Espacio para reproducirla. |
 | Usar el Copilot con tu sesión de Codex o conectar un cliente MCP | Inicia el servidor local incluido en la descarga. La versión compilada se encuentra en `dist`. |
 | Explorar un servidor OPC UA o leer protocolos industriales | Sigue la [guía de conexiones](SENALES.md). Los controladores usan un proceso Python en la copia local. |
 
@@ -19,15 +19,89 @@ La aplicación necesita HTTP local o HTTPS con aislamiento de origen para usar e
 
 ## Visitar la fábrica
 
-La escena ficticia Nova Cola incluye depósitos, envasado, etiquetado, cintas, células protegidas, taller CNC, almacén, palés, cajas, carretilla, transpaleta y robots móviles. Su ciclo animado es de 480 fotogramas a 24 fps. La fábrica usa metros y eje Z vertical.
+La planta ficticia Nova Cola usa metros y eje Z vertical. Cada ciclo dura 50 segundos a 24 fotogramas por segundo. Cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 suman 30 ejes articulados. Tres vehículos MiR 100 recorren la planta. Las [fuentes de los modelos](src/simready.txt) identifican las adaptaciones de 16 activos de NVIDIA y del MiR de DFKI.
 
-- **Visita** recorre ocho vistas. Elige un puesto en el selector situado debajo de la escena o mueve la cámara para salir del recorrido.
-- **Robots** enfoca el paletizado. Cuatro FANUC M-710iC/50E aportan seis ejes cada uno. R02 y R03 mueven seis paquetes por ciclo. La carga acompaña a las ventosas mediante trayectorias sincronizadas.
-- **Logística** muestra los vehículos MiR 100. **Impacto** reinicia la planta y acerca la cámara a seis bultos dinámicos colocados en la ruta de uno de ellos. El MiR sigue una trayectoria cinemática y los bultos responden a la gravedad, la fricción y los contactos calculados por Rapier. El número de contactos puede variar.
-- **Impactos** cuenta los contactos iniciados entre cuerpos cinemáticos y la carga. Pasa el puntero sobre el indicador para conocer el último par de cuerpos en contacto. El comando `/scene.info {}` devuelve `contacts`, `playbackPhysics` y el estado de reproducción.
-- **Flujos → Línea 07 → Ejecutar** inicia una secuencia independiente de 27 pasos. El programa calcula una receta a partir de un contador, ensaya dos ejes de R02, vigila el choque y muestra la decisión. Consulta [Línea 07](LINEA.md) para explorar el informe y editar las dos reglas en Structured Text.
+Pulsa **Visita** para hacer un recorrido. Elige un puesto en el selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
 
-La [escena USDZ](examples/Nova_Cola_07.usdz) conserva la geometría, los materiales, las cámaras, las luces, las juntas y las pistas exportadas. Para reproducir la prueba interactiva de Rapier usa la [demo web](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1). El [programa](examples/linea.axisflow.json) se distribuye por separado.
+La [escena USDZ](examples/Nova_Cola_07.usdz) conserva geometría, materiales, cámaras, luces, juntas y pistas de animación. Las mangueras y las tiras flexibles se exportan con muestras de posición de los vértices. El agua se representa mediante claves de transformación. La comparación interactiva de muros, las lecturas en pantalla y los cálculos de Rapier se ejecutan en Easy Twin. El [programa de Línea 07](examples/linea.axisflow.json) se distribuye por separado.
+
+### Del PET al embalaje
+
+1. En [Carga de preformas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms), R04 recoge un lote con las ventosas y lo deposita en la alimentación de la [sopladora PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source). Los envases vacíos salen del recinto de soplado hacia el enjuague.
+2. En [Dosificación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill), la cinta avanza por pasos y se detiene bajo tres cabezales. Observa el chorro y la subida de nivel. El panel indica la fase, el avance, el nivel del lote y cuántas botellas se han llenado. Se completan 16 lotes de tres botellas por ciclo.
+3. Las botellas pasan al taponado, etiquetado y empaquetado. En [Cartón · Formadora](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton), R01 recoge planchas del elevador y las entrega a la cinta lateral. La transformación de las preformas y el plegado de cartón se representan dentro de máquinas cerradas.
+4. En **Robots**, R02 y R03 toman paquetes de la cinta de rodillos y los colocan en los palés. La carga sigue a las ventosas mediante trayectorias sincronizadas.
+
+En Copilot, `/factory.process {"type":"fill","play":true}` inicia el llenado en primer plano. Repite la orden sin `play` para leer el estado actual. Los tipos disponibles son `preforms`, `source`, `fill`, `carton`, `tank` y `curtain`. También se pueden usar como nodos en Flujos.
+
+### Cableado de los brazos
+
+Abre [Cableado · FANUC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1) o usa `/factory.camera {"index":12}`. Sigue la manguera protectora y la línea neumática hasta la herramienta. Cada uno de los cinco brazos lleva dos conducciones sujetas a los eslabones. Prueba a mover un eje en **Simular** para comprobar cómo cambia la curva.
+
+Los anclajes siguen las articulaciones. La parte libre responde a gravedad, inercia, flexión y contactos aproximados con el brazo. Al saltar entre dos fotogramas alejados se recalcula la forma de reposo. El cableado no ejerce fuerzas sobre el resto de la escena. Su geometría se recalcula durante el movimiento y queda fuera de las herramientas de extrusión y edición de vértices.
+
+### Mecanizado y cambio de pieza
+
+Pulsa **CNC** para iniciar el [ciclo completo](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=auto). La cámara alterna entre la célula, la herramienta y el cobot. El panel muestra la fase, X, Y y Z en milímetros respecto a la cara superior del bloque, las rpm, el avance en mm/min y los estados de la puerta, la mordaza y la pieza.
+
+- **[Corte](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=cut)** acerca la cámara al bloque de aluminio de 300 × 160 × 56 mm. Con la puerta cerrada, el centro de tres ejes realiza seis pasadas para abrir tres canales de 24 mm de ancho y 11 mm de profundidad.
+- **[Cambio](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=exchange)** muestra cómo se abre el resguardo tras retirarse el husillo. El Syncro10 lleva la pieza terminada a los rodillos de salida, recoge el siguiente bloque en la otra vía y lo coloca en la mordaza. La secuencia cierra la mordaza, retira el brazo y cierra la puerta antes del siguiente ciclo.
+- **Ciclo** reproduce la secuencia desde el principio. En Copilot usa `/factory.cnc {"play":"auto"}`, sustituye `auto` por `cut` o `exchange` para ir a una fase o escribe `/factory.cnc {}` para leer el estado.
+
+El recorrido, el arranque de material, las virutas, las transferencias y los enclavamientos están programados. Las rpm son nominales y el giro visual se ralentiza. La demostración omite fuerzas de corte, desgaste y dinámica de sujeción de las piezas.
+
+### Agua en movimiento
+
+Pulsa **Agua** o abre la [cuba de 62 L](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank). El panel muestra velocidad, aceleración, inclinación y niveles mínimo y máximo en las paredes. Fíjate en la superficie al salir de una curva y al frenar. La oscilación continúa brevemente con el vehículo parado. Si apartas la cámara, **Seguir** vuelve a centrarla. **Repetir** reinicia la ruta.
+
+Con `/factory.process {"type":"tank"}` consulta el volumen en litros (`litres`), la velocidad en m/s (`speed`), las aceleraciones locales en m/s² (`ax`, `ay`), la inclinación en grados (`angle`) y las alturas en milímetros (`trough`, `crest`).
+
+El modelo calcula el primer modo horizontal de oscilación del líquido a partir del radio, la profundidad y la aceleración de la trayectoria programada. Consulta el [modelo de depósitos cilíndricos de F. T. Dodge, tabla 3.2](https://www2.swri.org/www2/fluid-slosh/dodge-sp-106-update.pdf#page=54). La aproximación de Easy Twin usa amortiguación ajustada para la demo y limita la superficie al recipiente. Quedan fuera del modelo las salpicaduras, los derrames, el cálculo completo de dinámica de fluidos y las fuerzas que ejercería el agua sobre el vehículo.
+
+### Cortina de tiras
+
+Abre [Paso por cortina](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain) o pulsa **Física → Paso por cortina**. Observa el número de tiras en contacto y el desvío máximo. Usa **Material…** en el panel o **Física → Material de la cortina…**. Elige primero **PVC flexible** o **Tejido**, ajusta sus valores y pulsa **Aplicar y probar**.
+
+| Ajuste | Campo de `factory.curtain` | Valores |
+| --- | --- | --- |
+| Preajuste | `material` | `pvc` o `fabric`. Cambiarlo carga los valores del material antes de aplicar el resto de campos. |
+| Rigidez, elasticidad y amortiguación | `stiffness`, `elasticity`, `damping` | 0 a 1 |
+| Espesor y opacidad | `thickness`, `opacity` | 0,5 a 6 mm y 0,2 a 1, respectivamente |
+| Color y contacto | `color`, `enabled` | Color hexadecimal `#RRGGBB` y booleano. Al desactivar el contacto se ocultan las tiras. |
+
+Prueba estas órdenes por separado en Copilot. La última consulta los parámetros, el número de tiras en contacto y el desvío máximo en metros.
+
+```text
+/factory.curtain {"material":"fabric","stiffness":0.24,"damping":0.4,"play":true}
+/factory.curtain {"material":"pvc","thickness":3,"color":"#55B3D4","play":true}
+/factory.curtain {}
+```
+
+La cortina consta de nueve tiras ancladas por arriba que se flexionan por separado y recuperan su posición. Tanto a la ida como a la vuelta, la carga y el chasis empujan las tiras. El vehículo continúa su recorrido programado sin recibir fuerzas de ellas. El ajuste se aplica a la cortina de la fábrica. El [ejemplo de flujo](LINEA.md#ensayo-de-la-cortina) permite automatizar la prueba.
+
+### Comparación de impactos
+
+En el ciclo habitual de la planta, un MiR sigue su trayectoria y choca con seis bultos dinámicos. El botón **[Impacto](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1)** abre otra prueba, temporal y con tres carriles independientes. Cada vehículo parte a 1,50 m/s, pesa 67 kg y puede frenarse al chocar. Los tres muros tienen doce cajas en tres columnas y cuatro alturas. Solo cambia la masa por caja.
+
+| Muro | Masa por caja | Masa total | Caídas observadas | Desplazamiento medio observado |
+| --- | ---: | ---: | ---: | ---: |
+| Ligeras | 1 kg | 12 kg | 6 de 12 | 86 cm |
+| Pesadas | 5 kg | 60 kg | 3 de 12 | 31 cm |
+| Muy pesadas | 35 kg | 420 kg | 0 de 12 | 1 cm |
+
+La tabla recoge una ejecución de cinco segundos. Rapier avanza a 120 Hz, con el movimiento del vehículo limitado al eje de marcha y un frenado común desde los 1,5 segundos. Cada caja se cuenta una sola vez si desciende más de 18,2 cm o se inclina más de 45°. La distancia es la media del desplazamiento horizontal de las doce cajas respecto a sus posiciones iniciales.
+
+Pulsa un carril para aislarlo y **Todos** para compararlos. **[¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1&slow=1)** cambia la velocidad de reproducción. La flecha circular repite la prueba y la X devuelve la vista de logística. Pasa el puntero sobre un carril para consultar impactos directos y velocidad actual.
+
+En Copilot usa `/factory.impact {"mode":"all","slow":true}`. Los modos son `all`, `light`, `heavy` y `veryHeavy`. Con `"replay":false` puedes cambiar la vista o la velocidad sin reiniciar una prueba abierta. `/scene.info {}` devuelve los carriles en `walls.lanes` y el total de contactos directos en `contacts.driven`. El número de impactos puede superar al de cajas caídas porque un mismo bulto puede recibir varios golpes.
+
+**Flujos → Línea 07 → Ejecutar** inicia una secuencia independiente de 27 pasos. El programa calcula una receta a partir de un contador, ensaya dos ejes de R02, vigila el choque y muestra la decisión. Consulta [Línea 07](LINEA.md) para explorar el informe y editar las dos reglas en Structured Text.
+
+### Relevo de palés
+
+Abre [la cámara de expedición](https://untxen.github.io/one-shot-digital-twin/?demo=factory&pallets=1) o pulsa **Palés** en el visor. Durante los 50 segundos del ciclo, los puestos R02 y R03 completan su carga, retiran el brazo y abren el resguardo antes de que entren los vehículos. Cada lote terminado viaja a expedición y entra un palé vacío desde la reserva. Cuando la zona queda despejada, el resguardo se cierra y se reanuda el envasado. **Repetir** regresa a la última parte de la carga. Pulsa Espacio para detener el ciclo e inspecciona el estado de cada palé. La posición de los vehículos y de la carga sigue trayectorias programadas.
+
+En Copilot, `/factory.pallets {}` consulta el inventario del fotograma actual y `/factory.pallets {"replay":true}` muestra el relevo. Los flujos pueden usar los campos `phase`, `full`, `empty` y `pallets` del resultado.
 
 ## Archivos OpenUSD
 
@@ -91,7 +165,7 @@ En una escena nueva prueba estos comandos, uno por uno, en **Copilot**. El prime
 
 El botón **SimReady Central** se encuentra abajo, en el centro del visor. También se abre desde **Añadir**.
 
-1. Usa la casa para volver a **Todas las categorías** y limpiar el texto de búsqueda. Elige una familia y sus subcategorías. Prueba **Industrial → Warehouse → Equipment → Roller Conveyor** o **OEM → FANUC** si están disponibles en el índice de NVIDIA.
+1. En el árbol izquierdo del catálogo, despliega una familia y selecciona sus subcategorías. Usa el botón del árbol para ocultar o recuperar la columna. Prueba **Industrial → Warehouse → Equipment → Roller Conveyor** o **OEM → FANUC** si están disponibles en el índice de NVIDIA.
 2. Busca por texto dentro de la categoría. Prueba términos en inglés como `pallet rack`, `cardboard box` o `robot gripper`. Pasa de página con las flechas y actualiza la clasificación con el botón circular.
 3. Arrastra el borde superior del panel para cambiar la altura. Con el separador enfocado puedes usar ↑ y ↓, Mayús para saltos mayores e Inicio y Fin para los extremos. La altura se recuerda en el navegador. Un doble clic en el borde la restablece.
 4. Arrastra una ficha a la escena o pulsa **+**. Consulta la fuente y licencia en el enlace del modelo. Pulsa Esc para cerrar el catálogo y recuperar la línea de tiempo.
@@ -153,7 +227,7 @@ Las luces de escena se escriben con esquemas UsdLux. Los preajustes de estudio c
 
 El modo RT pierde información de los objetos ocultos o fuera de cuadro. Es normal que algunos reflejos cambien en los bordes. El trazado progresivo GPU utiliza la geometría de la escena en un proceso de render independiente. Ambos modos usan las capacidades gráficas que expone el navegador. Easy Twin no accede directamente a los núcleos RT de una GPU RTX.
 
-Durante una prueba con la fábrica de unos 495 000 triángulos, el contador del visor RT llegó a indicar 60 FPS. Es una lectura puntual. La resolución, el dispositivo, la carga de la escena y el navegador influyen en la fluidez. El [estudio sobre RTX nativo](RTX.md) explica una posible integración mediante Omniverse Kit y WebRTC. Esta versión no incluye ese servicio de transmisión.
+La resolución, el dispositivo, la carga de la escena y el navegador influyen en la fluidez. Si el visor pierde velocidad, desactiva **RT** y selecciona **Rendimiento** antes de continuar. El [estudio sobre RTX nativo](RTX.md) explica una posible integración mediante Omniverse Kit y WebRTC. Esta versión no incluye ese servicio de transmisión.
 
 ### Imagen fija por GPU
 
@@ -213,7 +287,8 @@ Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse
 
 | Familia | Operaciones |
 | --- | --- |
-| `scene.*` y `factory.*` | Consultar la escena y sus capas, cambiar variantes, leer o aplicar USDA, descargar formatos, abrir la fábrica, elegir cámara o repetir el impacto. |
+| `scene.*` | Consultar la escena y sus capas, cambiar variantes, leer o aplicar USDA y descargar formatos. |
+| `factory.*` | Abrir la fábrica, elegir cámaras, observar procesos, configurar la cortina y ejecutar los ciclos CNC, de palés y de impacto. |
 | `object.*`, `mesh.*` y `ui.*` | Seleccionar, crear, duplicar, transformar, editar materiales o geometría, manejar el árbol y ejecutar acciones de edición. |
 | `body.*`, `joint.*`, `simulation.*` y `robot.*` | Definir cuerpos, motores y juntas, configurar gravedad, iniciar o parar la prueba, mover ejes, resolver la posición del efector y guardar una pose. |
 | `camera.*`, `timeline.*`, `light.*` y `render.*` | Encuadrar, animar, iluminar y generar imágenes. |
@@ -238,6 +313,20 @@ El Copilot integrado usa el servidor MCP interno. Para conectar otro cliente, ab
 | `axis_commands` | `{"prefix":"light"}` consulta la familia de iluminación. `{}` solicita todas las operaciones. |
 | `axis_run` | `{"command":"object.create","params":"{\"type\":\"cube\",\"name\":\"Caja\"}"}` ejecuta una acción. El campo `params` contiene un objeto JSON serializado como texto. |
 
+Con la fábrica abierta, prueba estas llamadas a `axis_run` de una en una. La primera aplica tejido a la cortina e inicia la reproducción. La segunda mide su respuesta. La tercera enfoca la cuba de agua.
+
+```json
+{"command":"factory.curtain","params":"{\"material\":\"fabric\",\"play\":true}"}
+```
+
+```json
+{"command":"factory.curtain","params":"{}"}
+```
+
+```json
+{"command":"factory.process","params":"{\"type\":\"tank\",\"play\":true}"}
+```
+
 Un cliente puede invocar `initialize`, `notifications/initialized`, `tools/list` y `tools/call`. Los navegadores compatibles con WebMCP también ven las tres herramientas directamente en la página. Los selectores de archivo, la autorización de conexiones, la emisión de claves y las confirmaciones de reemplazo siguen bajo control del usuario. La interfaz de comandos no acepta rutas arbitrarias del equipo.
 
 ## Compatibilidad
@@ -261,9 +350,16 @@ pnpm test
 | --- | --- |
 | `node teststudio.mjs` y `node testmesh.mjs` | Nodos, validación, UsdLux, capas, render CPU, creación, extrusión, movimiento de vértices y exportación USD. |
 | `node testfactory.mjs` y `node testline.mjs` | Modelos y ejes de la fábrica, transferencia de cajas, colisiones del MiR y ramas de parada y continuidad del programa. |
+| `node testbottling.mjs` y `node testsupply.mjs` | Paso de los lotes, llenado, registro de tapones y etiquetas, transferencias de los dos alimentadores y separación de los vehículos. |
+| `node testcnc.mjs` y `node testcncarm.mjs` | Posición de la herramienta, secuencia de puertas y mordaza, pasadas, retirada y entrega del bloque por el cobot. |
+| `node testcables.mjs` | Anclajes, inercia, reposo y seguimiento de los ejes de FANUC y Syncro10. |
+| `node testcurtain.mjs` | Contacto con el vehículo en los dos sentidos, recuperación de las tiras y preajustes de material. |
+| `node testwater.mjs` | Chorro, nivel de llenado, oscilación y contención del agua en la cuba y en las botellas. |
+| `node testwalls.mjs` | Tres muros de distinta masa, posiciones de los bultos, recuento de caídas y repetición con diferentes intervalos de actualización. |
 | `node testtrace.mjs` | Preparación de buffers GPU, límites de resolución y filtro de ruido. La calidad final y el rendimiento requieren prueba gráfica en el navegador. |
 | `node testlive.mjs` | Resolución adaptativa, medición de fotogramas y activación del modo RT del visor. |
 | `node testbridge.mjs` | Servicio MCP temporal sin llamar al modelo. |
+| `node --disable-wasm-trap-handler testusd.mjs` | Reapertura de la planta USDZ con OpenUSD WASM, cinco brazos, 30 ejes, diez conducciones, nueve tiras y pistas de animación. |
 | `node testcategories.mjs` | Clasificación del catálogo con datos de prueba. Añade `--live` para consultar el servicio de NVIDIA. |
 | `node testcatalog.mjs "industrial robot arm"` y `node testintegration.mjs` | Búsqueda e importación con conexión a internet. Los resultados cambian según el catálogo. |
 | `python testsignals.py` | Lectura OPC UA, MQTT y Modbus TCP con servicios de prueba en el equipo tras instalar `requirements.txt`. |

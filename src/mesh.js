@@ -4,6 +4,8 @@ const V=T.Vector3
 function requireMesh(o,editing=false){
  if(!o?.isMesh||!o.geometry.attributes.position||o.isInstancedMesh||o.isSkinnedMesh)
   throw Error('Selecciona una malla estática individual con Alt + clic.')
+ if(editing&&o.userData.flexible)throw Error('Usa los ajustes de material de la cortina.')
+ if(editing&&o.userData.cable)throw Error('Esta malla se deforma automáticamente con las articulaciones del robot.')
  if(editing&&(o.userData.orig&&o.userData.kind&&o.userData.kind!=='Mesh'||Object.keys(o.geometry.morphAttributes).length))
   throw Error('Edita una Mesh sin deformadores. Las primitivas USD conservan su tipo.')
  return o.geometry

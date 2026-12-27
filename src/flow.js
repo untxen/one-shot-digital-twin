@@ -174,7 +174,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   tx=ensure(n.x,168,width,tx);ty=ensure(n.y,74,height,ty)
  }
  function record(n,result){
-  if(n.command==='factory.impact'||n.command==='factory.open'&&result.playing||n.command==='timeline.set'&&n.params.playing===true)ownsPlayback=true
+  if(n.command==='factory.impact'||['factory.cnc','factory.curtain','factory.process'].includes(n.command)&&n.params.play||n.command==='factory.pallets'&&n.params.replay||n.command==='factory.open'&&result.playing||n.command==='timeline.set'&&n.params.playing===true)ownsPlayback=true
   if(n.command==='timeline.set'&&result.playing===false||n.command==='simulation.start')ownsPlayback=false
   const num=v=>typeof v==='number'?Number(v.toFixed(3)):v
   if(n.command==='flow.st'){
@@ -201,7 +201,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     let result
     try{result=await run.step()}finally{
      if(run!==engine&&!before&&simulating()&&n.command==='simulation.start')stopSim()
-     if(!run&&(n.command==='factory.impact'||n.command==='factory.open'&&n.params.play||n.command==='timeline.set'&&n.params.playing===true)){
+     if(!run&&(n.command==='factory.impact'||['factory.cnc','factory.curtain','factory.process'].includes(n.command)&&n.params.play||n.command==='factory.pallets'&&n.params.replay||n.command==='factory.open'&&n.params.play||n.command==='timeline.set'&&n.params.playing===true)){
       ownsPlayback=true;pauseOwned()
      }
     }

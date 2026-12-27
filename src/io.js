@@ -2,6 +2,8 @@ import * as T from 'three'
 import {buildUSDScene} from '@openusd-wasm/three-loader'
 import {unzipSync,strFromU8} from 'fflate'
 import {readLight} from './lighting.js'
+import {installCurtain} from './curtain.js'
+import {installCables} from './cables.js'
 import {generate,packageUSD} from './write.js'
 export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
 const usd=/\.usd[ac]?$/i
@@ -116,7 +118,14 @@ export function nativeScene(data,source,variants){
  }
  for(const o of [...root.children])if(!o.children.length&&o.name.startsWith('AxisLooks'))o.removeFromParent()
  const st=data.stage
- return {root,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude||undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls}
+ const cables=data.view.prims.some(p=>p.name==='Manguera_protectora')?installCables(root,{reuse:true}):undefined
+ const gate=data.view.prims.find(p=>p.name==='Cortina_flexible'&&p.curtain)
+ let curtain
+ if(gate){
+  try{curtain=installCurtain(root);curtain.configure(JSON.parse(gate.curtain))}
+  catch{warnings.push('No se pudo restaurar el ajuste de material flexible.')}
+ }
+ return {root,cables,curtain,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude||undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls}
 }
 async function basicScene(source){
  const {USDAParser}=await import('three/addons/loaders/usd/USDAParser.js')

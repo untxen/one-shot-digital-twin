@@ -4,21 +4,38 @@
 
 **[Abrir el editor web](https://untxen.github.io/one-shot-digital-twin/)** · [Modo CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) · [Descargar v1.0.0](https://github.com/untxen/one-shot-digital-twin/releases/tag/v1.0.0) · [Guía de uso](LEEME.md)
 
-**Easy Twin** permite editar escenas OpenUSD, mover robots articulados, conectar señales de planta y programar simulaciones con cajas y flechas. El editor Axis se abre en el navegador sin instalación ni cuenta. Con WebGL 2 arranca en la fábrica de demostración. La vista por CPU comienza con un brazo más ligero.
+**Easy Twin** permite editar escenas OpenUSD, mover robots articulados, conectar señales de planta y programar simulaciones con cajas y flechas. El editor Axis se abre en el navegador sin instalación ni cuenta. Al abrirlo entras directamente en la fábrica. Con WebGL 2 empieza en movimiento. El visor por CPU la carga en pausa para dejar recursos libres.
+
+| [Paletizado FANUC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1) | [Célula CNC y Syncro10](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=exchange) |
+| --- | --- |
+| [![Transferencia por vacío](examples/FANUC-R02.png)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&pallets=1) | [![El cobot extrae el aluminio mecanizado](examples/CNC-Syncro.png)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=auto) |
+| [![Cuba de agua durante una curva](examples/MiR-Agua.png)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank) | [![Contacto entre el MiR y las tiras](examples/PVC.png)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain) |
+| [Oleaje en una cuba de 62 L](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank) | [Cortina de PVC o tejido](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain) |
 
 ## Prueba la fábrica Nova Cola
 
-Entra en la [línea de embotellado en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) y selecciona **Robots** en el centro inferior del visor. Las ventosas de dos FANUC recogen paquetes de la cinta y los apilan en palés. Pulsa **Impacto** para acercarte al MiR 100 y ver qué ocurre al chocar con seis bultos sueltos.
+Entra en la [línea de embotellado en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1). El selector al pie del visor te lleva a cada puesto. Pulsa **Espacio** para detener la línea y arrastra el fondo para ver una pieza desde otro ángulo.
+
+En cada ciclo de 50 segundos trabajan **cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10**, con 30 ejes articulados en total. Tres MiR 100 recorren la planta. Las rutas de producción están programadas. Los bultos sueltos reaccionan a la gravedad y a los contactos calculados por Rapier.
 
 | Acceso directo | Qué puedes hacer |
 | --- | --- |
-| [Visita guiada](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1) | Recorre depósitos, llenado, embalaje, células robotizadas, taller CNC, almacén y logística. |
-| [Prueba de impacto](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1) | Repite la colisión, observa la caída de los bultos y consulta el último par de objetos en contacto. |
+| [Visita guiada](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1) | Recorre la línea, sus robots, el almacén, la zona de expedición y el taller CNC. |
+| [Preformas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms) y [sopladora PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source) | Observa cómo R04 recoge los lotes de preformas y los entrega a la alimentación de la sopladora. De la máquina salen los envases vacíos. |
+| [Llenado de botellas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill) | La cinta se detiene bajo tres cabezales. Sigue el chorro y el nivel de agua. La línea llena 16 lotes de tres botellas, las tapa y las etiqueta. |
+| [Entrada de cartón](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton) y [relevo de palés](https://untxen.github.io/one-shot-digital-twin/?demo=factory&pallets=1) | R01 alimenta la formadora. R02 y R03 completan dos palés de doce paquetes. Las carretillas retiran las cargas y reponen los palés vacíos. **Palés** sigue las doce unidades, incluidas ocho de reserva. |
+| [Cableado](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1) | Acércate a un FANUC para ver cómo se flexionan la manguera y la línea neumática entre las abrazaderas. Los cinco brazos llevan ambas conducciones. |
+| [Ciclo CNC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=auto) | Sigue el [fresado de aluminio](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=cut) en tres ejes y el [cambio de pieza](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=exchange) por el Syncro10. Consulta las coordenadas, las rpm, el avance, la puerta y la mordaza. |
+| [Cuba de agua](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank) | Pulsa **Agua** para seguir al MiR con 62 L. Compara los niveles mínimo y máximo de la superficie al acelerar, girar y frenar. |
+| [Cortina flexible](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain) | Cambia PVC por tejido en **Material…**, ajusta la rigidez y la amortiguación y observa qué tiras se apartan al paso del vehículo. |
+| [Impacto](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1) y [cámara lenta](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1&slow=1) | Compara tres muros de doce cajas. Cada caja pesa 1 kg, 5 kg o 35 kg según el carril. Cada MiR de 67 kg parte a 1,50 m/s. Selecciona un carril para ver las caídas y el desplazamiento medio. |
 | [Programa de Línea 07](https://untxen.github.io/one-shot-digital-twin/?program=line) | Pulsa **Ejecutar**. En 27 pasos el programa lee un contador, calcula la receta, mueve el robot y decide si debe detener la simulación por impacto. |
 | [Brazo de aprendizaje](https://untxen.github.io/one-shot-digital-twin/?demo=arm) | Pulsa **Simular**, mueve los ejes o arrastra el extremo para probar la cinemática inversa. |
 | [Fábrica en USDZ](examples/Nova_Cola_07.usdz) | Descarga la escena para abrirla en otra aplicación USD. Conserva aparte el [flujo de producción](examples/linea.axisflow.json). |
 
-La fábrica ficticia incluye **cuatro FANUC M-710iC/50E con 24 articulaciones** y **tres MiR 100**. Los brazos y los vehículos siguen rutas cinemáticas. Las cajas de la prueba de impacto reaccionan a contactos y gravedad en Rapier. El recorrido de cámara, la prueba interactiva y el programa de control se ejecutan en Easy Twin.
+La [guía de la fábrica](LEEME.md#visitar-la-f%C3%A1brica) explica cómo reproducir cada ensayo y qué mide. El USDZ incluye las pistas de los brazos, la superficie del agua y la deformación de las mangueras y las tiras. Para cambiar el material de la cortina, comparar impactos o ejecutar un flujo, usa Easy Twin.
+
+Las capturas de la tabla proceden del visor interactivo. También puedes abrir un [render de una versión anterior de la célula de paletizado](examples/FANUC-Nova-Cola.png), calculado con el trazador de Easy Twin a 640 × 452 con doce muestras y reducción de ruido.
 
 ## Qué puedes hacer en el editor
 
@@ -26,8 +43,9 @@ La fábrica ficticia incluye **cuatro FANUC M-710iC/50E con 24 articulaciones** 
 | --- | --- |
 | [OpenUSD](LEEME.md#archivos-openusd) | Abre USD, USDA, USDC y USDZ, arrastra carpetas con dependencias, inspecciona capas y variantes, edita texto USDA y exporta la escena o una capa de edición. |
 | [Objetos y mallas](LEEME.md#objetos-y-mallas) | Crea primitivas, grupos y cámaras. Transforma en ejes globales o locales, ajusta a la cuadrícula, duplica y deshaz cambios. Inspecciona triángulos, mueve vértices y extruye regiones coplanarias. |
-| [SimReady Central](LEEME.md#simready-central) | Navega por las categorías de NVIDIA, busca por texto, amplía el panel inferior arrastrando el borde superior y suelta modelos de Hugging Face en la escena. |
+| [SimReady Central](LEEME.md#simready-central) | Despliega el árbol de categorías de NVIDIA a la izquierda del catálogo, busca por texto, amplía el panel inferior arrastrando el borde superior y suelta modelos de Hugging Face en la escena. |
 | [Robots y física](LEEME.md#robots-y-f%C3%ADsica) | Configura masa, colisionadores, fricción y rebote. Añade juntas y motores, mueve los ejes con límites, elige el efector, ajusta el punto de herramienta y conserva la pose. |
+| [Materiales flexibles](LEEME.md#cortina-de-tiras) | Elige PVC o tejido para la cortina de la fábrica y modifica espesor, rigidez, elasticidad, amortiguación, color y opacidad desde el visor, un flujo o el Copilot. |
 | [Cámaras y animación](LEEME.md#visor-y-animaci%C3%B3n) | Alterna perspectiva, ortográfica, alámbrico y materiales. Inserta claves de transformación, cambia los fotogramas por segundo y reproduce en bucle. |
 | [Materiales y luces](LEEME.md#materiales-y-luces) | Ajusta color, metalicidad y rugosidad PBR. Gestiona siete tipos de luz UsdLux, sombras, temperatura, exposición, HDRI y luces de estudio. |
 | [Render y rendimiento](LEEME.md#render-y-rendimiento) | Usa el botón **RT** para reflejos y oclusión de contacto en pantalla con FPS. Para una imagen fija, elige trazado progresivo GPU con pausa y filtro de ruido o trazado CPU en segundo plano. Guarda en PNG. |
@@ -54,4 +72,4 @@ Se ha probado la lectura OPC UA con un servidor local que mueve un eje virtual, 
 - [Código, compilación y pruebas](LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [Comandos del editor](src/commands.js)
 - [Fuentes y licencias de la fábrica](src/simready.txt) · [Licencias de las bibliotecas](dist/credits.txt)
 
-La demostración incorpora adaptaciones de 15 modelos de NVIDIA con licencia CC BY 4.0 y del MiR 100 del proyecto `mir_robot` de DFKI con licencia BSD de tres cláusulas. Cada modelo adicional del catálogo conserva sus propias condiciones de uso.
+La fábrica ficticia incorpora adaptaciones de 16 modelos de NVIDIA con licencia CC BY 4.0 y del MiR 100 del proyecto `mir_robot` de DFKI con licencia BSD de tres cláusulas. Cada modelo adicional del catálogo conserva sus propias condiciones de uso.

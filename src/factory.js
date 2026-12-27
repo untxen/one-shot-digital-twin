@@ -3,9 +3,71 @@ import {unzlibSync,strFromU8} from 'fflate'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {group} from './robot.js'
 import {makeRobot} from './kinematics.js'
+import {buildCNC,drawBillet,cncView,cncDetail} from './cnc.js'
+import {buildBottling,fillView,fillDetail,supplyView} from './bottling.js'
+import {feeders,feedStock,supplyPose} from './supply.js'
+import {installCurtain} from './curtain.js'
+import {waterTank} from './water.js'
+import {tankRoute} from './experiments.js'
+import {installCables} from './cables.js'
+import {cncArm} from './cnc-arm.js'
 import {lamp,studio} from './lighting.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,pi=Math.PI,zup=new V(0,0,1)
-const frames=480
+const frames=1200
+// Each line starts with nine cartons. The last three complete one 12-case
+// pallet. A second pallet enters through the other branch of the fork lane.
+const stations=[
+ {id:'R03',x:9.924,y:-1.768,start:0,gate:-3.64,dock:'D03'},
+ {id:'R02',x:10.322,y:1.758,start:60,gate:3.96,dock:'D02'}
+]
+const restartPick=1010,openFrom=446,openTo=486,closeFrom=954,closeTo=994
+const limit=t=>Math.max(0,Math.min(1,t))
+const ease=t=>limit(t)**2*(3-2*limit(t))
+const ramp=(t,a,b)=>ease((t-a)/(b-a))
+const dropPoint=5.22,parkPoint=6.38,laneOffset=2.06,turnStart=2.79
+const gateOpen=t=>ramp(t,openFrom,openTo)-ramp(t,closeFrom,closeTo)
+function truckRoute(station,f,inbound){
+ const t=f-station.start,sign=Math.sign(station.y)
+ // Two tangent circular arcs, with the carrier centreline and forks always
+ // tangent to the lane. The incoming vehicle follows the mirrored arcs.
+ const rise=dropPoint-turnStart,arc=2*Math.atan(laneOffset/rise)
+ const radius=rise/(2*Math.sin(arc))
+ const length=2*arc*radius,straight=turnStart-Math.abs(station.y)
+ const move=inbound?1-ramp(t,734,850):ramp(t,606,722)
+ const distance=(length+straight)*move
+ const u=limit((distance-straight)/length),a=2*Math.min(u,1-u)*arc
+ const x=radius*(1-Math.cos(a)),d=radius*Math.sin(a)
+ const dx=(inbound?-1:1)*(u<.5?x:laneOffset-x)
+ const y=distance<straight?Math.abs(station.y)+distance:u<.5?turnStart+d:dropPoint-d
+ const yaw=sign*(inbound?1:-1)*a
+ const heading=(sign<0?pi:0)+yaw
+ const offset=inbound?(parkPoint-dropPoint)*(1-ramp(t,636,676))+(dropPoint-Math.abs(station.y))*ramp(t,882,950):
+  (dropPoint-Math.abs(station.y))*(1-ramp(t,490,578))+(parkPoint-dropPoint)*ramp(t,760,792)
+ const lift=inbound?ramp(t,676,700)-ramp(t,852,876):ramp(t,578,604)-ramp(t,728,752)
+ const floor=sign<0?.012:.005
+ const base=sign<0?.005+.007*ramp(y,3.83,4.27):.005
+ const truckY=sign*(y+offset),deck=sign<0?.005+.007*ramp(y+offset,3.83,4.27):floor
+ const forkZ=lift*.111
+ const z=base+Math.max(0,forkZ-.019)
+ // The SimReady fork tines face -Y. Their load centre is 0.25 m ahead
+ // of the model's origin. The 19 mm slack closes before the deck rises.
+ return {pallet:[station.x+dx,y*sign,z,yaw],forkZ,
+  truck:[station.x+dx-.25*Math.sin(heading),truckY+.25*Math.cos(heading),deck,heading]}
+}
+function palletStatus(frame){
+ const pallets=[],phases=[]
+ for(const {id,dock,start} of stations){
+  const t=frame-start,boxes=9+[84,244,404].filter(f=>t>=f).length
+  const phase=t<404?'Paletizando':t<openFrom?'Retirada del brazo':t<openTo?'Abriendo resguardo':t<578?'Entrada de carretilla':
+   t<606?'Elevando carga':t<728?'Traslado al muelle':t<752?'Descargando':t<850?'Entra palé vacío':
+   t<876?'Depositando palé':t<closeFrom?'Salida de carretilla':t<closeTo?'Cerrando resguardo':'Producción reanudada'
+  phases.push(id+' · '+phase)
+  pallets.push({id:id+'-01',station:t<606?id:t<728?'Vía '+dock:dock,state:t<404?'Cargando':t<606?'Completo':t<752?'Traslado':'Expedición',boxes})
+  pallets.push({id:id+'-02',station:t<676?'Reserva '+id:t<850?'Vía '+id:id,state:t<676?'Reserva':t<876?'Reposición':t<closeTo?'En puesto':'Cargando',boxes:t>=restartPick+84?1:0})
+  for(let n=3;n<=6;n++)pallets.push({id:id+'-0'+n,station:'Reserva '+id,state:'Disponible',boxes:0})
+ }
+ return {phase:phases.join('   /   '),pallets,full:pallets.filter(p=>p.boxes===12).length,empty:pallets.filter(p=>!p.boxes).length}
+}
 const mats={
  concrete:['#9ca8af',.09,.55],joint:['#626e75',.2,.7],wall:['#d4d7d2',.08,.72],panel:['#526877',.38,.42],
  floor:['#4b696d',.18,.54],lane:['#3d4c56',.12,.62],walk:['#367f79',.08,.5],wood:['#bb8556',.06,.75],
@@ -19,27 +81,38 @@ const mats={
 }
 export const views=[
  ['Vista general',[16,-33,22],[0,.1,1.7],40],
- ['Llenado',[-.7,-6.8,3.8],[-4.8,.2,1.65],49],
+ fillView,
  ['Embalaje',[6,-5.7,3.2],[1.45,.25,1.4],47],
  ['Robots',[6.47,-.91,3.08],[8.99,1.09,1.14],48],
- ['CNC',[-.8,2.1,2.3],[-3.2,6.1,1.65],56],
+ cncView,
  ['Depósitos',[-6.3,-4.8,5.3],[-11.3,3.3,2.5],47],
  ['Logística',[1.9,-9.6,2.4],[-3.3,-5.7,.85],54],
  ['Almacén',[9.5,-1.7,3.8],[11.3,6,2],55],
- ['Impacto · MiR 100',[-.91,-10.07,1.75],[.98,-6.83,.49],47]
+ ['Impacto · MiR 100',[-.91,-10.07,1.75],[.98,-6.83,.49],47],
+ ['Cambio de palés',[14.79,-9.6,7.6],[9.88,-3.95,.60],52],
+ cncDetail,
+ ['Cambio de pieza',[-4.78,2.41,2.54],[-6.5,4.76,1.20],49],
+ ['Cableado · FANUC',[6.85,-.97,3.17],[8.83,1.03,1.78],39],
+ ['Agua · MiR 100',[-4.67,-7.26,1.32],[-5.41,-5.83,.58],40],
+ ['Cortina flexible',[-6.15,-9.62,1.66],[-8.55,-6.832,1.08],45],
+ fillDetail,
+ supplyView,
+ ['Carga de preformas',[-13.53,-5.12,3.11],[-11.47,-2.14,1.20],46],
+ ['Cartón · Formadora',[.72,5.92,3.64],[2.98,2.06,1.43],47]
 ]
 export function factoryCamera(view,id=0,slide=0){
  const c=view.camera,[,eye,aim,fov]=views[id]||views[0]
  if(!c.isPerspectiveCamera)return
  const dir=new V(...eye).sub(new V(...aim))
  if(!id)dir.multiplyScalar(Math.max(1,1.46/(c.aspect||1)))
- if(id===3||id===8)dir.multiplyScalar(Math.max(1,.86/(c.aspect||1)))
+ if([3,8,10,11,12,13,14,15,16,17,18].includes(id))dir.multiplyScalar(Math.max(1,.86/(c.aspect||1)))
+ if(id===9)dir.multiplyScalar(Math.max(1,1.18/(c.aspect||1)))
  dir.applyAxisAngle(zup,slide*.17).multiplyScalar(1-.055*slide)
  view.orbit.target.fromArray(aim);c.position.copy(view.orbit.target).add(dir)
  c.near=.04;c.far=350;c.fov=fov;c.zoom=1;c.updateProjectionMatrix();view.orbit.update();view.invalidate()
 }
 export async function factory(){
- const res=await fetch('./plant.bin?v=1.0.0')
+ const res=await fetch('./plant.bin?v=1.0.0-final')
  if(!res.ok)throw Error('Falta el paquete de la planta.')
  return buildPlant(new Uint8Array(await res.arrayBuffer()))
 }
@@ -65,7 +138,7 @@ export function factoryShadows(view){
   mesh.visible=view.shade!=='wire'&&view.doc.lighting.shadows
   if(!mesh.visible)return
   let count=0
-  view.root.traverseVisible(o=>{
+  for(const subtree of view.trialRoot?[view.root,view.trialRoot]:[view.root])subtree.traverseVisible(o=>{
    const points=o.userData.contactShadows
    if(!points)return
    o.updateWorldMatrix(true,false)
@@ -96,6 +169,8 @@ export function buildPlant(data){
   if(glow){m.emissive.set(color);m.emissiveIntensity=glow}
   m.name='NOVA_'+name
  }
+ paint.aluminum=new T.MeshStandardMaterial({name:'Aluminio_6061',color:'#c6d0da',metalness:.74,roughness:.27})
+ paint.cncGlass=new T.MeshStandardMaterial({name:'CNC_Resguardo',color:'#8dcee8',metalness:0,roughness:.1,transparent:true,opacity:.105,side:T.DoubleSide,depthWrite:false})
  const cell=(n,x=0,y=0,z=0,p=world,a=0)=>{const o=group(n,p,[x,y,z]);o.rotation.z=a;o.userData.part=true;return o}
  const cache=(key,f)=>{if(!templates.has(key))templates.set(key,f());return templates.get(key)}
  let owner
@@ -211,11 +286,12 @@ export function buildPlant(data){
   for(let i=0;i<4;i++)cyl(['red','mint','white','yellow'][i],x+(i-1.5)*w*.19,y-.11,z-.172,.032,.04,'y',10)
  }
  let lineNo=0
- function fence(x,y,length,side=false,height=1.7){
-  const parent=owner,line=cell('Resguardo_'+(++lineNo),x,y,0,parent,side?pi/2:0)
+ function fence(x,y,length,side=false,height=1.7,shutter=null){
+  const parent=owner,line=cell(shutter?'Puerta_vertical_'+shutter.id:'Resguardo_'+(++lineNo),x,y,0,parent,side?pi/2:0)
+  if(shutter)animate(line,Array.from({length:frames/2+1},(_,i)=>[i*2,x,y,gateOpen(i*2-shutter.start)*2.245]))
   const count=Math.ceil(length/2.2),pitch=length/count,half=pitch/2
   for(let i=0;i<count;i++){
-   const gate=count>1&&i===0&&height>=1.55
+   const gate=!shutter&&count>1&&i===0&&height>=1.55
    owner=cell((gate?'Puerta_':'Panel_')+(i+1),pitch*(i+.5),0,0,line)
    // The SimReady guard includes a right-hand post, clamps and a welded mesh.
    // Matching the post pitch avoids doubled uprights between adjacent panels.
@@ -235,7 +311,7 @@ export function buildPlant(data){
    }
    shadow(0,0,0,pitch*1.31,.27)
    // Only the narrow barrier has volume. The interior of each work cell is free.
-   collider(owner,'fixed',28,'box',[half,.034,height*.5],[0,0,height*.5])
+   collider(owner,shutter?'kinematic':'fixed',28,'box',[half,.034,height*.5],[0,0,height*.5])
    if(!gate)continue
    for(const a of [-1,1]){
     box('yellow',a*(half-.054),0,height*.54,.043,.049,height*.91)
@@ -319,9 +395,9 @@ export function buildPlant(data){
  box('lane',0,-5.94,.004,29.9,3.98,.006)
  box('walk',0,-8.93,.004,29.9,1.1,.006)
  for(const y of [-9.52,-8.33,-7.85,-4.04])box(y< -8?'white':'yellow',0,y,.01,29.9,.072,.012)
- for(let x=-14.4;x<=14.4;x+=1.3)box('stripe',x,-5.94,.009,.68,.054,.009)
- for(let x of [-10.05,9.3])for(let i=0;i<11;i++)box('white',x,-7.64+i*.34,.014,1.36,.16,.012)
- for(let x of [-13,-5,4,12.2])for(let i of [-1,1]){
+ for(let x=-14.4;x<=5.4;x+=1.3)box('stripe',x,-5.94,.009,.68,.054,.009)
+ for(let x of [-10.05,3.8])for(let i=0;i<11;i++)box('white',x,-7.64+i*.34,.014,1.36,.16,.012)
+ for(let x of [-13,-5,2.1])for(let i of [-1,1]){
   const y=-5.94+i*.92
   box('yellow',x,y,.016,.78,.087,.014)
   for(const j of [-1,1])box('yellow',x+.325*i,y+j*.123,.016,.43,.09,.014,-i*j*.68)
@@ -367,7 +443,7 @@ export function buildPlant(data){
   for(let x=-14;x<15;x+=2)cyl('dark',x,y,5.03,.108,.095,'x',12)
  }
  for(let j=0;j<2;j++){
-  const x=1.72+j*4.38
+  const x=1.31+j*4.27
   box('dark',x,9.58,2.28,4.05,.28,4.56)
   box('steel',x,9.4,2.12,3.65,.14,4.24)
   for(let i=0;i<25;i++)box('zinc',x,9.32,.1+i*.167,3.58,.03,.021)
@@ -472,106 +548,8 @@ export function buildPlant(data){
    cyl('zinc',i*(length/2-.23),-r-.36,-.224,.104,.04,'y',12)
   }
  }
- belt('Cinta_envases',-4.72,0,17.92,.76,1.02,bottling)
- belt('Cinta_paquetes',8.51,0,9.22,1.02,1.025,packing,true)
- function bottle(x,y,z,filled=true,marked=true,cap=true){
-  const k=filled?'soda':'clear'
-  cyl(k,x,y,z+.155,.086,.306,'z',10)
-  cyl(k,x,y,z+.342,.086,.073,'z',10,.45)
-  cyl(k,x,y,z+.399,.038,.057,'z',10)
-  if(marked){
-   cyl('red',x,y,z+.192,.088,.129,'z',10)
-   box('white',x,y-.085,z+.196,.082,.01,.024,-.1)
-  }
-  if(cap)cyl('red',x,y,z+.44,.045,.045,'z',10)
- }
- function sections(x,len,amount,fn,prefix,parent){
-  const step=len/amount
-  for(let i=0;i<amount;i++){
-   const o=owner=cell(prefix+(i+1),0,0,0,parent)
-   fn(i)
-   const start=x+step*i
-   const samples=[]
-   for(let n=0;n<8;n++){samples.push([60*n,start,0,0],[60*n+59.995,start+step,0,0])}
-   samples.push([frames,start,0,0]);animate(o,samples)
-  }
- }
- const bottles=cell('Flujo_Botellas',0,0,0,bottling)
- for(const [id,x,l,count] of [[1,-13.6,6.48,6],[2,-7.12,5.4,5],[3,-1.72,3.24,3],[4,1.52,2.16,2]])sections(x,l,count,()=>{
-  for(let j=0;j<5;j++)for(const y of [-.114,.114])bottle(j*.216,y,1.026,id>=3,id===4,id>=3)
- },'Lote_'+id+'_',bottles)
- for(const [idx,x,title] of [[1,-7.03,'RINSE'],[2,-2.36,'FILL']]){
-  const y=.5
-  const head=cell('Carrusel_0'+idx, x,y,0,bottling)
-  owner=head
-  collider(head,'fixed',620,'box',[1.58,1.465,.45],[0,0,.51])
-  shadow(0,0,0,5.4,5.2)
-  soft('white',0,0,.51,3.16,2.93,.89,.081)
-  box('red',0,-1.48,.65,3,.035,.18)
-  for(const u of [-1.23,-.47,.34,1.17]){
-   box('zinc',u,-1.48,.42,.015,.04,.62);box('dark',u+.126,-1.515,.421,.15,.045,.035)
-  }
-  for(let a of [-1,1])for(let b of [-1,1]){
-   box('steel',a*1.46,b*1.32,1.57,.097,.097,3.05)
-   box('tire',a*1.46,b*1.32,.048,.22,.22,.095)
-  }
-  cyl('zinc',0,0,1.59,.48,1.14,'z',28)
-  cyl('steel',0,0,2.64,1.41,.296,'z',42)
-  for(let z of [2.41,2.86])ring('polish',0,0,z,1.33,.038)
-  soft('white',0,0,3.07,3.1,2.88,.42,.064)
-  box('wine',0,-1.45,3.07,3.045,.04,.29)
-  lettering('0'+idx+'  /  '+title,0,-1.48,3.075,1.79,.187)
-  cyl('zinc',0,0,3.43,.54,.34)
-  cyl('blue',0,0,3.75,.26,.45)
-  for(let j=0;j<8;j++)box('steel',0,0,3.72,.561,.025,.32,j*pi/8)
-  for(let i=-1;i<=1;i++)box('lamp',i*.99,-1.21,2.834,.79,.064,.036)
-  beacon(-1.35,-1.22,3.27)
-  hmi(1.23,-1.5,1.5)
-  box('steel',1.23,-1.5,1.12,.08,.08,.86)
-  const carousel=owner=cell('Rotor_0'+idx,0,0,0,head)
-  cyl('steel',0,0,1,.95,.084,'z',36)
-  cyl('polish',0,0,2.235,1.04,.158,'z',36)
-  for(let i=0;i<18;i++){
-   const a=i/18*pi*2,u=1.074*Math.cos(a),v=1.074*Math.sin(a)
-   const k=idx===1?'teal':'red'
-   cyl('steel',u,v,1.024,.117,.058,'z',10)
-   bottle(u,v,1.055,idx===2,false,false)
-   cyl('zinc',u,v,1.916,.061,.752,'z',10)
-   cyl(k,u,v,1.707,.088,.255,'z',10)
-   cyl('polish',u,v,1.514,.046,.117,'z',10)
-   pipe('steel',[u,v,2.294],[u*.43,v*.43,2.49],.036,8)
-  }
-  rotate(carousel,idx===1?2:-2)
- }
- for(const [n,x,w,txt] of [[3,1.1,2.06,'LABEL'],[4,4.35,2.19,'PACK']]){
-  owner=cell('Maquina_'+txt,x,0,0,packing)
-  shadow(0,0,0,w*1.73,3.1)
-  soft('steel',0,0,.54,w,1.66,.86,.036)
-  for(const s of [-1,1]){
-   for(const a of [-1,1])box('white',s*w*.42,a*.728,1.65,.24,.155,1.44)
-   box('white',s*w*.42,0,2.214,.24,1.61,.312)
-   box('red',s*w*.42,-.836,1.545,.177,.085,1.67)
-   cyl('steel',s*.412,.497,1.623,.205,1.123)
-   cyl('red',s*.412,.497,1.456,.213,.28)
-   box('dark',s*.44,-.837,.54,.78,.045,.548)
-   for(let j=-2;j<3;j++)box('zinc',s*.44,-.873,.53+j*.065,.56,.035,.02)
-  }
-  box('glass',0,.688,1.634,w-.32,.087,1.24)
-  if(n===4){
-   box('panel',0,-.674,1.342,w-.45,.046,.739)
-   box('glass',0,-.706,1.365,w-.549,.025,.59)
-   for(const s of [-1,1])box('steel',s*.081,-.756,1.375,.027,.049,.334)
-  }
-  box('lamp',0,-.69,2.113,w*.59,.067,.042)
-  soft('white',0,0,2.43,w+.064,1.77,.57,.055)
-  box('red',0,-.901,2.47,w,.038,.31);lettering('0'+n+' / '+txt,0,-.925,2.477,w*.69,.165)
-  for(let i=0;i<3;i++)box('panel',0,-.3+i*.3,2.74,w*.71,.194,.064)
-  hmi(.76,-.915,1.75,.44);beacon(-.72,-.55,2.71)
- }
- owner=cell('Control_calidad',-4.72,0,0,bottling)
- for(const y of [-.59,.59])box('dark',0,y,1.63,.092,.09,1.38)
- box('dark',0,0,2.32,.25,1.33,.1);box('cyan',0,0,2.24,.15,.91,.05)
- box('blue',0,0,2.476,.26,.35,.22);hmi(0,-.655,1.85,.44)
+ const line=buildBottling({bottling,packing,cell,own:o=>{owner=o},box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,paint,put,fitted})
+ belt('Cinta_paquetes',8.57,0,9.1,1.02,1.025,packing,true)
 
  // Inspection station with actual SimReady glassware and a returnable crate.
  const desk=owner=cell('Muestreo_de_calidad',-4.82,-2.36,0,bottling)
@@ -605,7 +583,10 @@ export function buildPlant(data){
  sample(.527,-.043,1.044);sample(.036,-.205,.941);sample(.047,.004,.941)
 
 // Machining and maintenance for replacement tooling and rotary change parts.
- for(const [i,x] of [-6.5,-2.62].entries()){
+ const workshop={shop,cell,own:o=>{owner=o},library,parts,box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,drawBillet,rotate}
+ const machining=buildCNC(workshop)
+ {
+  const i=1,x=-2.62
   const cnc=cell('Centro_CNC_'+(i+1),x,6.78,0,shop)
   owner=cnc
   shadow(0,0,0,6.19,4.8)
@@ -629,23 +610,12 @@ export function buildPlant(data){
   cyl('yellow',1.23,-1.688,1.051,.105,.115,'y')
   cyl('red',1.23,-1.772,1.051,.068,.071,'y')
   for(let j=0;j<7;j++)box('zinc',1.24,-1.663,.58+j*.044,.4,.024,.02)
-  box('steel',-.32,-1.64,1.17,.57,.23,.139)
-  cyl('polish',-.32,-1.692,1.32,.17,.1,'z',14)
   box('lamp',-.32,-1.648,2.45,.47,.044,.036)
   soft('zinc',-.4,.31,3.45,1.23,1.48,.53,.07)
   for(let j=0;j<6;j++)box('grate',-.4,.064+j*.122,3.72,.89,.053,.034)
   beacon(1.38,-1.03,3.3)
   lettering('CNC  /  0'+(i+1),-.434,-1.413,3.108,1.52,.184)
-  owner=cell('Husillo_'+(i+1),0,0,0,cnc)
-  cyl('steel',-.32,-1.66,2.119,.136,.48);cyl('zinc',-.32,-1.66,1.82,.096,.15);cyl('polish',-.32,-1.66,1.631,.044,.231)
-  animate(owner,Array.from({length:17},(_,j)=>[j*30,0,0,j%2?-.154:.044]))
  }
- owner=cell('Banco_mantenimiento',-5.01,3.775,0,shop)
- shadow(0,0,0,4.3,1.56)
- box('zinc',0,0,.95,3.15,.84,.105);box('dark',0,0,.28,2.98,.61,.09)
- for(let x of [-1.4,1.4])for(let s of [-1,1])box('blue',x,s*.31,.47,.062,.075,.94)
- for(let i=0;i<5;i++){cyl('steel',-.43+.255*i,-.063,1.075,.115,.14,'z',14);cyl('tire',-.43+.255*i,-.063,1.148,.06,.008,'z',14)}
- source('crate','SimReady_Caja_CNC',-1,0,1.005,0,1,owner)
  owner=cell('Torno_de_frenos',-2.28,3.49,0,shop,pi)
  fitted('lathe',0,0,0,1.286,1.598,1.50)
  collider(owner,'fixed',270)
@@ -653,7 +623,8 @@ export function buildPlant(data){
  for(const x of [-7.8,-1.3])source('safety','SimReady_Extintor_'+(x<-2?'A':'B'),x,4.81,.004,0,1.74,shop)
  for(let x of [-8.52,-.65]){owner=shop;box('yellow',x,5.51,.02,.079,6.21,.02)}
  // Pick-and-place stations. Each FANUC has six UsdPhysics revolute joints.
- function arm(name,x,y,r,side,phase,transfer=null){
+ function arm(name,x,y,r,transfer=null){
+  const feeder=feeders[name.slice(0,3)]
   const outer=cell(name,x,y,.245,robots,r)
   owner=outer
   shadow(0,0,-.245,2.71,2.71)
@@ -688,17 +659,12 @@ export function buildPlant(data){
   const local=new Map();outer.traverse(o=>local.set(o.uuid,o))
   const rig=makeRobot({root:outer,axis:'Z',unit:1},local)
   for(const edge of rig.axes)edge.b.userData.keys=[]
-  const pose=(t,az,shoulder,elbow)=>[t,az,shoulder,elbow,90,90+elbow-shoulder,-az]
-  const keys=[pose(0,0,34,52),pose(.12,0,34,52),pose(.27,0,29,60),pose(.54,side,29,60),pose(.66,side,45,43),pose(.76,side,32,54),pose(.96,0,34,52),pose(1,0,34,52)]
   const tips=[]
   for(let f=0;f<=frames;f+=2){
-   const t=((f+phase)%160)/160
-   let i=1;while(t>keys[i][0])i++
-   const a=keys[i-1],b=keys[i],u=(t-a[0])/(b[0]-a[0]),mix=u*u*(3-2*u)
-   const values=transfer?stackPose(f,transfer,x,y,r):a.slice(1).map((v,j)=>v+(b[j+1]-v)*mix)
+   const values=transfer?stackPose(f,transfer,x,y,r):vertical(...supplyPose(f,feeder,x,y,r))
    for(let j=0;j<6;j++)rig.axes[j].value=values[j]
    const tcp=rig.forward()
-   if(transfer)tips.push([f,...tcp.toArray()])
+   tips.push([f,...tcp.toArray()])
    for(const e of rig.axes){
     const o=e.b
     o.userData.keys.push({frame:f,p:o.position.toArray(),q:o.quaternion.toArray(),s:[1,1,1]})
@@ -710,12 +676,17 @@ export function buildPlant(data){
    e.b.position.fromArray(k.p);e.b.quaternion.fromArray(k.q)
   }
   if(transfer)cartonFlow(name,tips,transfer)
+  else feedStock({...workshop,packing,bottling},feeder,tips)
  }
  // Invert the M-710iC/50E shoulder and elbow triangle for a vertical vacuum
  // tool. The actual TCP from the USD joint frames drives the attached load.
  const deck=1.029,caseH=.319,release=84
  function stackPose(frame,config,x,y,r){
-  const [start,X,Y]=config,t=(frame+160-start)%160,level=(Math.floor((frame-start)/160)+3)%3
+  const [start,X,Y]=config,physical=frame-start
+  // Park the robot on the belt side during the guarded exchange, with its
+  // end-effector high and the arm swept away from the vehicle aisle.
+  const clock=physical<448?physical:Math.min(596,Math.max(448,physical-(restartPick-480)))
+  const t=(clock+160)%160,level=(Math.floor(clock/160)+3)%3
   const radial=Math.sqrt((X-x)**2+(Y-y)**2-.16**2)
   const az=(Math.atan2(Y-y,X-x)-Math.atan2(.16,radial)-r)*180/pi
   const at=(time,a,radius,z)=>[time,a,radius,z]
@@ -728,6 +699,9 @@ export function buildPlant(data){
   let i=1;while(t>keys[i][0])i++
   const a=keys[i-1],b=keys[i],u=(t-a[0])/(b[0]-a[0]),mix=u*u*(3-2*u)
   const [yaw,range,height]=a.slice(1).map((v,j)=>v+(b[j+1]-v)*mix)
+  return vertical(yaw,range,height)
+ }
+ function vertical(yaw,range,height){
   const upper=.87,lower=Math.hypot(1.016,.17),U=range-.15,W=height-(.245+.565-.383)
   const angle=Math.acos(T.MathUtils.clamp((U*U+W*W-upper**2-lower**2)/(2*upper*lower),-1,1))
   const j2=90-(Math.atan2(W,U)+Math.atan2(lower*Math.sin(angle),upper+lower*Math.cos(angle)))*180/pi
@@ -736,34 +710,36 @@ export function buildPlant(data){
  }
  function cartonFlow(name,tips,[start]){
   const speed=.065,feedStart=4.25,pickX=tips[start/2][1],carry=cell('Envases_'+name,0,0,0,packing)
+  const lane=stations.find(s=>s.start===start)
   for(let i=0;i<4;i++){
-   const pickup=start+160*i,feed=pickup-(pickX-feedStart)/speed
+   const pickup=start+(i===3?restartPick:160*i),feed=pickup-(pickX-feedStart)/speed
    const o=owner=cell('Paquete_'+name+'_'+(i+1),0,0,0,carry)
    carton(0,0,-caseH,.548,.357,caseH,true,true)
-   collider(o,'kinematic',7,'box',[.274,.1785,caseH/2],[0,0,-caseH/2])
-   const magazineX=feedStart+(i-2)*.566,magazineY=start ? .187 : -.187
+   collider(o,'kinematic',10,'box',[.274,.1785,caseH/2],[0,0,-caseH/2])
    const keys=[]
    for(const [f,...tcp] of tips){
-    if(f<feed-18)keys.push([f,magazineX,magazineY,.529])
-    else if(f<feed-10){
-     const t=(feed-f-10)/8
-     keys.push([f,T.MathUtils.lerp(feedStart,magazineX,t),magazineY*t,.529])
-    }
-    else if(f<feed)keys.push([f,feedStart,0,T.MathUtils.lerp(.529,deck+caseH,(f-feed+10)/10)])
-    else if(f<pickup)keys.push([f,pickX-(pickup-f)*speed,0,deck+caseH])
+    if(f<pickup)keys.push([f,Math.max(feedStart,pickX-(pickup-f)*speed),0,deck+caseH])
     else if(f<=pickup+release)keys.push([f,...tcp])
-    else keys.push([f,...tips[(pickup+release)/2].slice(1)])
+    else{
+     const [x,y,z,angle]=truckRoute(lane,f,i===3).pallet
+     const [,px,py,pz]=tips[(pickup+release)/2]
+     const u=px-lane.x,v=py-lane.y,c=Math.cos(angle),s=Math.sin(angle)
+     keys.push([f,x+c*u-s*v,y+s*u+c*v,z+pz-.005,angle])
+    }
    }
    animate(o,keys)
+   for(const key of o.userData.keys)if(key.frame<feed-2)key.s=[.0001,.0001,.0001]
+   o.scale.fromArray(o.userData.keys[0].s)
   }
  }
- arm('R01_Carga',2.93,1.95,-pi/2,82,0)
- arm('R02_Paletizado',8.4,1.62,-pi/2,0,0,[60,10.036,1.57])
- arm('R03_Descarga',11.92,-1.62,pi/2,0,0,[0,10.21,-1.58])
- arm('R04_Retorno',-10.31,-2.8,pi,-75,70)
+ arm('R01_Carga',2.93,2.72,-pi/2)
+ arm('R02_Paletizado',8.4,1.62,-pi/2,[60,10.036,1.57])
+ arm('R03_Descarga',11.92,-1.62,pi/2,[0,10.21,-1.58])
+ arm('R04_Preformas',-10.31,-2.8,pi)
+ cncArm(workshop)
  owner=cell('Celda_seguridad',0,0,0,robots)
- fence(6.34,1.05,2.91,true);fence(6.34,3.96,6.74);fence(13.08,.94,3.02,true)
- fence(10.27,-3.64,3.43);fence(13.7,-3.64,2.77,true)
+ fence(6.34,1.05,2.91,true);fence(6.34,3.96,1.302);fence(13.08,.94,3.02,true)
+ fence(7.244,-3.64,2.75,true);fence(12.604,-3.64,1.096);fence(13.7,-3.64,2.77,true)
  fence(-13.96,-3.814,4.86);fence(-9.1,-3.814,2.52,true)
  for(const x of [6.34,13.1,-9.1]){
   const y=x<0?-1.27:1.04
@@ -788,7 +764,7 @@ export function buildPlant(data){
   owner=before
  }
  // Pallet racking with staggered full, partly filled and empty bays.
- owner=cell('Estanterias',10.98,7.44,0,store)
+ owner=cell('Estanterias',10.98,8.56,0,store)
  shadow(0,0,0,9.78,3.14)
  const racks=owner
  for(let i=0;i<3;i++){
@@ -822,28 +798,100 @@ export function buildPlant(data){
   const previous=owner,a=owner=cell(name,x,y,z,p)
   shadow(0,0,0,2.18,1.57)
   const pallet=source('pallet','SimReady_Pale',0,0,0,pi/2,1,a)
-  if(slot)collider(pallet,'fixed',12)
+  if(slot)collider(pallet,'kinematic',12)
   for(let i of [-1,1])for(let j of [-1,1]){
    if(i===slot&&j===slot)continue
    if(slot){
     owner=cell('Columna_'+(i+1+j*.5+.5),i*.286,j*.188,.144,a)
-    collider(owner,'fixed',n*7)
+    collider(owner,'kinematic',n*10)
    }
    for(let k=0;k<n;k++)carton(slot?0:i*.286,slot?0:j*.188,(slot?0:.144)+k*.321,.548,.357,.319,brand)
   }
   if(!slot)collider(a,'fixed',60)
   owner=previous;return a
  }
- loadedPallet('Carga_R02',10.322,1.758,.005,3,store,true,-1)
- loadedPallet('Carga_R03',9.924,-1.768,.005,3,store,true,1)
+ for(const station of stations){
+  const {id,x,y,gate,dock}=station,sign=Math.sign(y)
+  const warehouse=cell('Muelle_'+dock,0,0,0,logistics)
+  owner=warehouse
+  // Retractable physical guard. The truck never enters the robot's work
+  // envelope until the arm is at its parked pose and this door is up.
+  fence(x-2.68,gate,5.36,false,1.55,station)
+  owner=warehouse
+  for(const s of [-1,1]){
+   const u=x+s*2.68
+   box('dark',u,gate,1.977,.13,.222,3.954)
+   box('yellow',u,gate,1.088,.151,.239,2.176)
+   for(let j=0;j<4;j++)box('tire',u,gate,.225+.238*j,.154,.242,.085)
+   box('steel',u-s*.074,gate,2.014,.028,.052,3.877)
+   shadow(u,gate,0,.52,.57)
+   cyl('blue',u,gate,3.976,.144,.233,'x')
+   const post=cell('Guia_'+(s<0?'A':'B'),u,gate,0,warehouse)
+   collider(post,'fixed',75,'box',[.075,.12,1.975],[0,0,1.975])
+  }
+  box('yellow',x,gate,3.97,5.42,.13,.127)
+  box('panel',x,gate,3.984,.923,.148,.247)
+  lettering(id+' / 07',x,gate-.079,3.985,.749,.135)
+  // Dock markings and supply buffers are on the outside of the enclosure.
+  for(let i of [-1,1]){
+   const u=x+laneOffset*i,v=sign*dropPoint
+   for(const a of [-1,1])for(const b of [-1,1]){
+    box(i>0?'yellow':'white',u+.531*a,v+.49*b,.018,.34,.048,.009)
+    box(i>0?'yellow':'white',u+.695*a,v+.384*b,.018,.052,.26,.009)
+   }
+   lettering(i>0?dock+'  OUT':'IN   /   '+id,u,v-sign*.736,.023,1.07,.226,'white','floor')
+   for(const a of [-1,1])box('stripe',u+.695*a,v+sign*1.418,.018,.042,1.68,.008)
+  }
+  const supplyX=x-laneOffset-1.566
+  lettering('BUF 04',supplyX,sign*(dropPoint-.736),.023,1.073,.201,'white','floor')
+  const buffer=cell('Reserva_'+id,supplyX,sign*dropPoint,.014,warehouse)
+  for(let i=0;i<4;i++)source('pallet',id+'_0'+(6-i),0,0,i*.142,pi/2,1,buffer)
+  collider(buffer,'fixed',48)
+  owner=buffer;shadow(0,0,0,2.15,1.54)
+  const full=loadedPallet('Carga_'+id,x,y,.005,3,store,true,-sign)
+  const empty=source('pallet','Nuevo_'+id,0,0,0,0,1,warehouse)
+  collider(empty,'kinematic',12)
+  owner=empty;shadow(0,0,0,1.53,2.11)
+  for(const incoming of [false,true]){
+   const vehicle=owner=cell('Carretilla_'+id+(incoming?'_entrada':'_salida'),0,0,0,warehouse)
+   const carriage=cell('Horquillas',0,0,0,vehicle)
+   const model=library.fork
+   vehicle.userData.provenance={url:model.meta.url,license:model.meta.license,author:'NVIDIA'}
+   // The asset's seventh submesh is the fork carriage. Wheel outriggers,
+   // vertical guides and the drive stay with the chassis during the lift.
+   const tint=c=>incoming&&c==='orange'?'teal':c
+   const base=model.result.filter((_,i)=>i!==6)
+   parts('truck_base',{result:base},0,0,0,tint)
+   shadow(0,.554,0,1.43,1.14)
+   for(const a of [-1,1])shadow(a*.205,-.13,0,.25,1.85)
+   collider(vehicle,'kinematic',800,'box',[.412,.324,.979],[0,.622,.979])
+   box('label',0,.921,.469,.293,.015,.096)
+   owner=carriage
+   parts('truck_fork',{result:[model.result[6]]},0,0,0,tint)
+   for(const a of [-1,1]){
+    const tine=cell(a>0?'Diente_A':'Diente_B',.206*a,-.318,.05,carriage)
+    collider(tine,'kinematic',24,'box',[.071,.617,.031],[0,0,0])
+   }
+   const truckKeys=[],liftKeys=[],palletKeys=[]
+   for(let f=0;f<=frames;f+=2){
+    const {truck,forkZ,pallet}=truckRoute(station,f,incoming)
+    if(incoming)pallet[3]+=pi/2
+    truckKeys.push([f,...truck])
+    liftKeys.push([f,0,0,forkZ])
+    palletKeys.push([f,...pallet])
+   }
+   animate(vehicle,truckKeys);animate(carriage,liftKeys);animate(incoming?empty:full,palletKeys)
+  }
+ }
  loadedPallet('Expedicion_1',4.68,6.18,.005,4)
- loadedPallet('Expedicion_2',6.25,6.18,.005,3)
- loadedPallet('Expedicion_3',6.16,4.92,.005,4,store,false)
- loadedPallet('Vacios_01',-12.4,-2.81,.005,2,store,false)
- for(let i=0;i<3;i++)source('crate','SimReady_Caja_'+i,-10.73+i*.69,-.968,.025,0,1.05,store)
+ loadedPallet('Expedicion_2',6.25,6.71,.005,3)
+ loadedPallet('Expedicion_3',4.68,4.92,.005,4,store,false)
+ loadedPallet('Vacios_01',-13.25,-2.87,.005,2,store,false)
+ for(let i=0;i<3;i++)source('crate','SimReady_Caja_'+i,-10.53+i*.69,-.731,.025,0,1.05,store)
  source('fork','SimReady_Carretilla',2.32,6.285,.01,-.33,1.23,logistics)
- source('jack','SimReady_Transpaleta',13.28,3.91,.013,.21,1.13,logistics)
- for(let i=0;i<4;i++)source('cone','SimReady_Cono_'+i,[-8.26,5.76,13.63,9.98][i],[-3.4,4.12,-3.44,-3.42][i],.008,0,2.21,logistics)
+ source('jack','SimReady_Transpaleta',14.036,3.21,.013,.21,1.13,logistics)
+ for(let i=0;i<4;i++)source('cone','SimReady_Cono_'+i,[-8.26,5.76,13.63,6.473][i],[-3.4,4.12,-3.44,-3.42][i],.008,0,2.21,logistics)
+ let tank
  for(let i=0;i<3;i++){
   const bot=owner=cell('MiR_100_0'+(i+1),0,0,0,logistics)
   shadow(0,0,0,1.7,1.05)
@@ -863,15 +911,21 @@ export function buildPlant(data){
    box('blue',0,a*.291,.258,.682,.008,.075)
    box('mint',0,a*.296,.258,.526,.005,.009)
   }
-  if(i<2){
+  if(i===1){
+   const path=Array.from({length:frames+1},(_,f)=>{const {x,y,yaw}=tankRoute(f);return [f,x,y,0,yaw]})
+   animate(bot,path);tank=waterTank(bot,tankRoute)
+   collider(tank.root,'kinematic',76,'box',[.258,.258,.295],[0,0,.295])
+   continue
+  }
+  if(i===0){
    const cargo=owner=cell('Carga_MiR',0,0,.355,bot)
    box('rubber',0,0,.011,.758,.523,.022)
    for(let j=0;j<2;j++)carton(0,0,.023+j*.281,.63,.422,.273,i===0,true)
    collider(cargo,'kinematic',14)
   }
-  const y=i===1?-5.04:-6.832,x=i===0?-12:i===1?11:-1,u=i===1?-21:10.24
-  animate(bot,i===2?[[0,x,y,0],[40,1.17,y,0],[42,1.218,y,0],[111,1.218,y,0],[167,x,y,0],[480,x,y,0]]:
-   [[0,x,y,0],[212,x+u,y,0],[242,x+u,y,0],[452,x,y,0],[480,x,y,0]])
+  const y=-6.832,x=i===0?-12:-1,u=9.57
+  animate(bot,i===2?[[0,x,y,0],[40,1.17,y,0],[42,1.218,y,0],[111,1.218,y,0],[167,x,y,0],[frames,x,y,0]]:
+   [0,600].flatMap(t=>[[t,x,y,0],[t+265,x+u,y,0],[t+302,x+u,y,0],[t+565,x,y,0]]).concat([[frames,x,y,0]]))
  }
  for(let i=0;i<4;i++){
   const name='Luz_nave_'+(i+1),o=cell(name,(i%2?1:-1)*7,i<2?-2:5,7.2,illum)
@@ -887,6 +941,8 @@ export function buildPlant(data){
  }
  const l=studio('studio');Object.assign(l,{key:2.06,fill:.75,rim:1.83,environment:.58,ev:-.28,background:'#253644'})
  finish()
- return {root,axis:'Z',unit:1,start:0,end:frames,fps:24,gravity:9.81,ground:true,factory:true,name:'Nova_Cola_Linea_07.usda',lighting:l,selected:null}
+ const cables=installCables(root),curtain=installCurtain(root)
+ const schedule={camera:9,start:362,at:palletStatus}
+ return {root,axis:'Z',unit:1,start:0,end:frames,fps:24,gravity:9.81,ground:true,factory:true,name:'Nova_Cola_Linea_07.usda',lighting:l,selected:null,logistics:schedule,cnc:machining,cables,tank,line,curtain}
 }
 

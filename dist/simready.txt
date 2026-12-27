@@ -50,6 +50,9 @@ https://huggingface.co/datasets/nvidia/simready-assets/blob/653d91e182011f357cf1
 FANUC M-710iC/50E
 https://huggingface.co/datasets/nvidia/isaacsim-assets/tree/c74182d26508a5dcc5fffe8c0915d95f01a19947/fanuc_m710ic_50e
 
+Addverb Syncro10
+https://huggingface.co/datasets/nvidia/isaacsim-assets/tree/c74182d26508a5dcc5fffe8c0915d95f01a19947/addverb_syncro10
+
 Attribution 4.0 International
 
 =======================================================================

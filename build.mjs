@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {readFileSync as read, writeFileSync as write,copyFileSync as copy,mkdirSync,readdirSync,unlinkSync} from 'node:fs'
 import * as icons from 'lucide'
 mkdirSync('dist',{recursive:true})
-const src=['main.js','index.html','trace.js','flow.js','pilot.js','commands.js','lighting.js','factory.js','signals.js'].map(x=>read('src/'+x,'utf8')).join('\n')
+const src=['main.js','index.html','trace.js','flow.js','pilot.js','commands.js','lighting.js','factory.js','signals.js','dispatch.js','cnc-panel.js','experiments.js'].map(x=>read('src/'+x,'utf8')).join('\n')
 const glyphs=Object.fromEntries([...new Set(src.match(/\b[A-Z][A-Za-z0-9]*\b/g))].filter(k=>Array.isArray(icons[k])).map(k=>[k,icons[k]]))
 write('src/icons.json',JSON.stringify(glyphs))
 const copypaths=['index.html','axis.svg','style.css','plant.bin','simready.txt','isolation.js','start.js']

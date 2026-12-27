@@ -24,7 +24,7 @@ export function createMCP(run){
   switch(m.method){
    case 'initialize':{
     const v=m.params?.protocolVersion
-    result={protocolVersion:['2025-03-26','2025-06-18','2025-11-25'].includes(v)?v:'2025-11-25',serverInfo:{name:'axis-openusd',version:'2.0.0'},capabilities:{tools:{listChanged:false}},instructions:'Usa axis_commands para consultar el lenguaje de la escena abierta.'};break
+    result={protocolVersion:['2025-03-26','2025-06-18','2025-11-25'].includes(v)?v:'2025-11-25',serverInfo:{name:'axis-openusd',version:'1.0.0'},capabilities:{tools:{listChanged:false}},instructions:'Usa axis_commands para consultar el lenguaje de la escena abierta.'};break
    }
    case 'ping':result={};break
    case 'tools/list':result={tools:mcpTools};break

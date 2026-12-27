@@ -1,4 +1,10 @@
 import * as T from 'three'
+import {processIndex,processName,processPanel,processData,materialEditor} from './process-panel.js'
+import {compareWalls,modes} from './experiments.js'
+import {curtainPresets} from './curtain.js'
+import {applyAt} from './animation.js'
+import {machiningPanel} from './cnc-panel.js'
+import {dispatchPanel} from './dispatch.js'
 import {mountSignals} from './signals.js'
 import {geometryInfo,fromTriangles,editGeometry} from './mesh.js'
 import {lights,studios,studio,lamp} from './lighting.js'
@@ -56,7 +62,7 @@ function menus(a){
  Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Añadir:[['catalog','SimReady Central','Boxes'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
- Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2']],
+ Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
  Vista:[['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
@@ -103,24 +109,38 @@ function setup(){
   const seek=t=>{const r=ticks.getBoundingClientRect();setFrame(Math.round(doc.start+(doc.end-doc.start)*(t.clientX-r.left)/r.width))}
   ticks.onpointermove=seek;ticks.onpointerup=ticks.onpointercancel=()=>ticks.onpointermove=null;seek(e)
  }
- $('#frame').onchange=e=>setFrame(+e.target.value)
+ $('#frame').onchange=e=>{pause();setFrame(+e.target.value)}
  $('#end').onchange=e=>edit(()=>{doc.end=Math.max(doc.start+1,Math.min(1e6,Math.round(+e.target.value)));frame=Math.min(frame,doc.end)})
  new ResizeObserver(()=>{if(doc)timeline()}).observe(ticks)
  if(view.software)$('#gpu').textContent='Visor CPU'
  view.lighting.warn=notice
- install(assembly())
+ const options=new URLSearchParams(location.search)
+ const welcome=!options.has('demo')&&!options.has('program')
+ const factoryRequested=welcome||options.get('demo')==='factory'
+ if(factoryRequested){
+  const root=group('');group('World',root)
+  install({name:'Nova_Cola_Linea_07.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
+ }else install(assembly())
+ machineUI=machiningPanel({$,icon,esc,state:cncState,openCycle:step=>replayCNC(step).catch(error),focus:index=>station(index)})
+ dispatchUI=dispatchPanel({$,esc,icon,state:dispatchState,replay:()=>replayPallets().catch(error)})
+ processUI=processPanel({$,icon,esc,view,config:curtainEditor,replay:key=>processReplay(key).catch(error)})
+ $('#waterButton').onclick=()=>processReplay('tank').catch(error)
  $('#impact').onclick=()=>impact().catch(error)
  $('#tourPlay').onclick=()=>setTour(!visiting)
- $('#station').onchange=e=>{setTour(false);station(+e.target.value)}
- view.renderer.domElement.addEventListener('pointerdown',()=>{if(visiting)setTour(false)})
- const options=new URLSearchParams(location.search)
- const welcome=!options.has('demo')&&!options.has('program')&&!view.software
- if(welcome||options.get('demo')==='factory')loadFactory(welcome||options.get('play')==='1',options.get('tour')==='1').then(()=>options.get('impact')==='1'&&impact()).catch(error)
+ $('#station').onchange=e=>{
+  changeStation(+e.target.value)
+ }
+ view.renderer.domElement.addEventListener('pointerdown',()=>{machineUI.manual();processUI.manual();if(visiting)setTour(false)})
+ if(factoryRequested)loadFactory(welcome&&!view.software&&options.get('play')!=='0'||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1').then(()=>processIndex(options.get('process'))?processReplay(options.get('process')):options.get('cables')==='1'?station(12):options.has('cnc')?replayCNC(options.get('cnc')):options.get('pallets')==='1'?replayPallets():options.has('impact')&&impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})).catch(error)
  requestAnimationFrame(animate)
 }
 function install(data){
  stopSim();pause();doc=data
+ dispatchUI?.open(false);processUI?.close();$('#waterButton').hidden=!data.tank
+ machineUI?.show(false);$('#cncButton').hidden=!data.cnc
+ $('#palletButton').hidden=!data.logistics
  $('#tour').hidden=!data.factory;visiting=false;camIndex=0
+ if(data.factory)contacts()
  doc.gravity??=9.81/doc.unit;doc.ground??=true;doc.root.traverse(o=>{o.userData.initial??=pose(o)})
  frame=doc.start;plantAO?.dispose();view.load(doc)
  plantAO=doc.factory?plantModule.factoryShadows?.(view):null
@@ -145,10 +165,16 @@ function install(data){
  $('#engine').textContent=doc.engine||(canNative()?'OpenUSD':'USD · Compatible')
  $('#units').textContent='Eje '+doc.axis+' · '+(doc.unit===1?'Metros':doc.unit===.01?'Centímetros':doc.unit===.001?'Milímetros':doc.unit+' m/ud')
 }
+// Key sets are immutable between edits. History can share factory tracks.
+function cloneMetadata({keys,...rest}){
+ const copy=structuredClone(rest)
+ if(keys)copy.keys=keys
+ return copy
+}
 function snapshot(){
- const rows=arr(doc.root).map(o=>[o,o.parent,o.name,o.visible,pose(o),structuredClone(o.userData),o.realMat||o.material,o.isLight?[o.intensity,o.color.getHex()]:null,o.geometry])
+ const rows=arr(doc.root).map(o=>[o,o.parent,o.name,o.visible,pose(o),cloneMetadata(o.userData),o.realMat||o.material,o.isLight?[o.intensity,o.color.getHex()]:null,o.geometry])
  const {end,fps,gravity,ground,gravityEdit}=doc
- return {rows,sel,rev:revision,settings:{end,fps,gravity,ground,gravityEdit,lighting:structuredClone(doc.lighting)},removed:[...(doc.removed||[])]}
+ return {rows,sel,curtain:curtainConfig(),rev:revision,settings:{end,fps,gravity,ground,gravityEdit,lighting:structuredClone(doc.lighting)},removed:[...(doc.removed||[])]}
 }
 function restore(src,dst){
  if(!src.length||sim)return
@@ -159,6 +185,7 @@ function restore(src,dst){
   if(o.isMesh){delete o.realMat;o.material=m;o.geometry=geometry}
   if(light){o.intensity=light[0];o.color.set(light[1])}
  }
+ if(a.curtain&&doc.curtain){doc.curtain.configure(a.curtain);doc.curtain.reset()}
  revision=a.rev;doc.removed=a.removed;Object.assign(doc,a.settings);sel=a.sel;view.setShading(view.shade);refresh()
 }
 function commit(s,fast=false){
@@ -251,7 +278,7 @@ function markTransform(o=sel){
  if(!o)return
  o.userData.transformed=true
  const key=o.userData.keys?.find(k=>k.frame===frame)
- if(key)Object.assign(key,pose(o))
+ if(key)o.userData.keys=o.userData.keys.map(k=>k===key?{...key,...pose(o)}:k)
 }
 function paint(m){
  const old=groupMat(sel)
@@ -292,7 +319,9 @@ function inspector(){
  }
  if(u.catalog)html+=block('source','SimReady Central','<div class="info">'+esc(u.catalog.dataset)+' · '+esc(u.catalog.license)+'</div><a target="_blank" rel="noopener noreferrer" href="'+esc(u.catalog.url)+'">Origen en Hugging Face</a>')
  if(u.orig)html+=block('usd','OpenUSD','<div class="info">'+esc(u.orig)+'</div>'+act('source','Editar capa USDA','FileCode2','wide'))
- if(o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&(!u.orig||kind(o)==='Mesh')){
+ if(u.flexible)html+=block('flex','Material flexible',act('flexSettings','Ajustar cortina','SlidersHorizontal','wide'))
+ if(u.cable)html+=block('cable','Cableado','<div class="info">Flexión automática entre abrazaderas. Mueve los ejes del robot para cambiar el recorrido.</div>')
+ if(o.isMesh&&!u.cable&&!u.flexible&&!o.isSkinnedMesh&&!o.isInstancedMesh&&(!u.orig||kind(o)==='Mesh')){
   const tri=view.pickedFace?.object===o?view.pickedFace.faceIndex:0
   html+=block('geo','Geometría',field('Triángulo',num('geoFace',tri,1,0,geometryInfo(o,{limit:0}).faces-1))+field('Distancia',num('geoDist',.1,.01))+'<button id="geoPush">Extruir región</button>'+field('Vértice',num('geoVertex',0,1,0))+field('Δ XYZ','<div class="triple">'+[0,1,2].map(i=>num('geo'+i,i===2?.1:0)).join('')+'</div>')+'<button id="geoMove">Mover vértice</button><div class="info">Alt + clic elige la cara de una malla. Índices desde cero.</div>')
  }
@@ -421,27 +450,29 @@ function timeline(){
  const step=([1,2,2.5,5,10].find(a=>a*x>=raw)||10)*x
  let html=''
  for(let i=0;i*step<=len*5+.01;i++)html+=`<div class="tick ${i%5?'':'big'}" style="left:${i*step*20/len}%">${i%5?'':'<span>'+fmt(doc.start+i*step/5)+'</span>'}</div>`
- for(const o of moving)for(const k of o.userData.keys)if(k.frame>=doc.start&&k.frame<=doc.end)html+=`<b class="diamond ${o===sel?'mine':''}" style="left:${(k.frame-doc.start)*100/len}%"></b>`
+ // Multiple tracks at the same pixel only need one marker.
+ const markers=new Map()
+ for(const o of moving)for(const k of o.userData.keys)if(k.frame>=doc.start&&k.frame<=doc.end){
+  const px=(k.frame-doc.start)/len,bucket=Math.round(px*width)
+  if(o===sel||!markers.has(bucket))markers.set(bucket,{px,mine:o===sel})
+ }
+ for(const {px,mine} of markers.values())html+='<b class="diamond '+(mine?'mine':'')+'" style="left:'+px*100+'%"></b>'
  el.innerHTML=html
  $('#end').value=doc.end;$('#fps').innerHTML=fmt(doc.fps)+' fps'+icon('ChevronDown',13)
  updateFrame()
 }
 function updateFrame(){
+ dispatchUI?.update();machineUI?.update();processUI?.update(doc,frame)
  $('#frame').value=Math.round(frame);$('#playhead span').textContent=Math.round(frame)
  $('#playhead').style.left=((frame-doc.start)*100/(doc.end-doc.start))+'%'
  control('key').classList.toggle('active',!!sel?.userData.keys?.some(k=>k.frame===frame))
 }
 function setFrame(n){
+ const jump=Math.abs(frame-n)>doc.fps*.3
  frame=T.MathUtils.clamp(n,doc.start,doc.end)
  if(mixer){for(const a of playingClips){a.paused=false;a.enabled=true}mixer.setTime((frame-doc.start)/doc.fps)}
- for(const o of moving){
-  const keys=o.userData.keys
-  let i=keys.findIndex(k=>k.frame>=frame);if(i<0)i=keys.length-1
-  const a=keys[Math.max(0,i-1)],b=keys[i]
-  const t=a===b?0:T.MathUtils.clamp((frame-a.frame)/(b.frame-a.frame),0,1)
-  applyPose(o,a)
-  o.position.lerp(vec(b.p),t);o.scale.lerp(vec(b.s),t);o.quaternion.slerp(new T.Quaternion().fromArray(b.q),t)
- }
+ for(const o of moving)applyAt(o,frame)
+ if(jump){doc.cables?.reset();doc.curtain?.reset(frame)}
  updateFrame();updateTF();view.invalidate()
 }
 let preview=null,previewID=0
@@ -451,9 +482,10 @@ function contacts(){
  const hit=s?.driven||0
  const msg=s?(hit?'Impactos · '+hit:(play||sim?'Física activa':'Pausa')):''
  if(el.textContent!==msg){el.textContent=msg;el.classList.toggle('hit',!!hit)}
- el.title=s?.last.length?'Último contacto · '+s.last.join(' / '):'Contactos de cuerpos cinemáticos con carga dinámica'
+ el.title=s?.last.length?'Último contacto · '+s.last.join(' / '):'Contactos del vehículo con la carga'
 }
 async function playback(){
+ if(preview?.trial&&preview.read().done){preview.reset();setFrame(doc.start)}
  if(frame>=doc.end){pause();setFrame(doc.start)}
  if(doc.factory&&!preview){
   const n=++previewID
@@ -463,10 +495,54 @@ async function playback(){
  }
  play=true;view.lock(true);control('play').innerHTML=icon('Pause');contacts()
 }
-async function impact(){
+function cncState(){
+ return doc?.cnc?{frame,seconds:frame/doc.fps,...doc.cnc.at(frame)}:null
+}
+async function replayCNC(step='auto'){
+ if(!doc.cnc||sim||busy||trace)throw Error('Abre la fábrica fuera de la simulación manual.')
+ pause();dispatchUI.open(false);machineUI.show(false)
+ const [start,index]=step==='cut'?[112,10]:step==='exchange'?[562,11]:[0,4]
+ setFrame(start);station(index);machineUI.show(true,!['cut','exchange'].includes(step))
+ await playback()
+ return cncState()
+}
+function dispatchState(){
+ if(!doc?.logistics)return null
+ return {seconds:(frame-doc.start)/doc.fps,frame,...doc.logistics.at(frame)}
+}
+async function replayPallets(){
+ if(!doc.logistics||sim||busy||trace)throw Error('Abre la fábrica fuera de la simulación manual.')
+ machineUI?.show(false);pause();setFrame(doc.logistics.start);station(doc.logistics.camera)
+ dispatchUI.open(true)
+ await playback();return dispatchState()
+}
+async function impact(p={}){
  if(!doc.factory||sim||busy||trace)throw Error('Abre la fábrica fuera de la simulación manual.')
- pause();setFrame(0);station(8);await playback()
- return {camera:plantModule.views[8][0],physics:!!preview}
+ const old=preview?.read?.()
+ const mode=p.mode||old?.mode||'all',slow=p.slow??old?.slow??false
+ if(old&&p.replay===false){
+  if(p.mode)preview.focus(modes.indexOf(mode)-1)
+  if(p.slow!=null)preview.slowMotion(slow)
+  return preview.read()
+ }
+ machineUI?.show(false);dispatchUI?.open(false);pause();setFrame(0);station(8)
+ const id=++previewID
+ busy=true
+ try{
+  const w=await compareWalls({doc,view,$,icon,mode,slow,onClose:()=>{pause();station(6)}})
+  if(id!==previewID){w.stop();return}
+  preview=w
+ }finally{busy=false}
+ await playback()
+ return {camera:plantModule.views[8][0],physics:true,...preview.read()}
+}
+function changeStation(i){
+ setTour(false)
+ if(i===8)return impact().catch(error)
+ if(preview?.trial)pause()
+ dispatchUI.open(i===doc.logistics?.camera)
+ machineUI.show([4,10,11].includes(i))
+ station(i)
 }
 function pause(hold=false){
  previewID++
@@ -480,19 +556,22 @@ function animate(now){
  requestAnimationFrame(animate)
  const dt=Math.min(.1,(now-last)/1000);last=now
  if(play){
-  let n=frame+doc.fps*dt
+  const elapsed=dt*(preview?.rate||1)
+  let n=frame+doc.fps*elapsed
   const wrap=n>doc.end&&loop
   if(n>doc.end){if(loop)n=doc.start;else pause(true)}
   setFrame(n)
-  if(preview){if(wrap)preview.reset();preview.step(dt);contacts()}
+  if(preview){if(wrap)preview.reset();const done=preview.step(elapsed);contacts();if(done&&preview.trial)pause(true)}
  }
  if(sim){sim.step(dt);if(doc.factory)contacts();updateTF();view.invalidate()}
  if(visiting&&play&&doc.factory&&!sim){
-  visitTime=(visitTime+dt)%48
-  const i=Math.floor(visitTime/6),t=visitTime/6-i
-  const id=[0,5,1,2,3,7,4,6][i]
+  visitTime=(visitTime+dt)%50
+  const i=Math.floor(visitTime/5),t=visitTime/5-i
+  const id=[0,17,15,13,3,9,7,11,14,0][i]
   station(id,t*2-1)
  }
+ if(!trace&&doc?.curtain?.step(dt)){view.invalidate();if(camIndex===14)processUI?.update(doc,frame)}
+ if(!trace&&doc?.cables?.step(dt))view.invalidate()
  if(!trace){if(view.dirty&&plantAO)plantAO.update();view.draw()}
 }
 function stopSim(keep=false){
@@ -596,6 +675,11 @@ function route(a,b){
  if(a==='keep'){stopSim(true);return}
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
  if(sim&&!['simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
+ if(a==='tankTest')return processReplay('tank').catch(error)
+ if(a==='fillTest')return processReplay('fill').catch(error)
+ if(a==='wallTest')return impact().catch(error)
+ if(a==='flexTest')return processReplay('curtain').catch(error)
+ if(a==='flexSettings')return curtainEditor()
  if(a==='lighting')return setSide($('#mixer').hidden?'lights':'props')
  if(a.startsWith('light-'))return createLamp(a.slice(6))
  if(a==='aim')return edit(()=>orientLamp(sel,view.orbit.target))
@@ -640,7 +724,7 @@ function route(a,b){
   case 'play':if(play)pause(true);else return playback().catch(error);break
   case 'loop':loop=!loop;control('loop').classList.toggle('active',loop);break
   case 'prev':case 'next':case 'start':case 'end':pause();setFrame(a==='prev'?frame-1:a==='next'?frame+1:doc[a]);break
-  case 'key':if(sel&&!sel.userData.joint)edit(()=>{let k=sel.userData.keys??=[],i=k.findIndex(x=>x.frame===frame);if(i>=0)k.splice(i,1);else k.push({...pose(sel),frame});k.sort((a,b)=>a.frame-b.frame);markTransform()});break
+  case 'key':if(sel&&!sel.userData.joint)edit(()=>{let k=sel.userData.keys=[...sel.userData.keys||[]],i=k.findIndex(x=>x.frame===frame);if(i>=0)k.splice(i,1);else k.push({...pose(sel),frame});k.sort((a,b)=>a.frame-b.frame);markTransform()});break
   case 'grid':view.grid.visible=!view.grid.visible;view.invalidate();toolState();break
   case 'snap':view.setSnap(!view.snap);toolState();break
   case 'expand':document.body.classList.toggle('full');break
@@ -798,29 +882,112 @@ catHandle.onkeydown=e=>{
  catalogSize(e.key==='Home'?1:e.key==='End'?Infinity:cat.offsetHeight+(e.key==='ArrowUp'?1:-1)*(e.shiftKey?64:16),true)
 }
 new ResizeObserver(()=>{if(!cat.hidden&&!dragHeight)catalogSize()}).observe(catPanel)
-function renderCategories(){
+const catOpen=new Set(),catPath=$('#catPath'),catNav=$('#catNav'),catToggle=$('#catToggle')
+let catCursor='',catPrefix='',catPrefixTime=0
+// Keep the editor's viewport shortcuts out of keyboard navigation in the dock.
+cat.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation()})
+function catFocus(row,move=true){
+ if(!row)return
+ const old=catPath.querySelector('[tabindex="0"]')
+ if(old&&old!==row)old.tabIndex=-1
+ row.tabIndex=0;catCursor=row.dataset.category
+ if(move)row.focus({preventScroll:true})
+ const offset=row.getBoundingClientRect().top-catPath.getBoundingClientRect().top
+ if(offset<0)catPath.scrollTop+=offset
+ else if(offset+row.offsetHeight>catPath.clientHeight)catPath.scrollTop+=offset+row.offsetHeight-catPath.clientHeight
+}
+function renderCategories(reveal=false,focus=false){
  if(!catTree)return
- const el=$('#catPath'),{nodes,root,stale}=catTree
+ const {nodes,root,stale}=catTree
  const here=nodes.get(catGroup)||root
- catGroup=here.id;el.replaceChildren()
- const trail=[root,...here.path.map(id=>nodes.get(id))]
- for(const [i,n] of trail.entries()){
-  if(!n.children.length)break
-  const chooser=document.createElement('select')
-  chooser.setAttribute('aria-label',i?'Subcategorías de '+n.name:'Categoría de SimReady')
-  chooser.add(new Option((i?'Todo en '+n.name:'Todas las categorías')+' · '+n.count,n.id))
-  for(const entry of n.children)chooser.add(new Option(entry.name+' · '+entry.count,entry.id))
-  chooser.value=trail[i+1]?.id||n.id
-  chooser.title=chooser.selectedOptions[0].text
-  chooser.classList.toggle('active',!!trail[i+1])
-  chooser.onchange=()=>{catGroup=chooser.value;renderCategories();lookup(0)}
-  if(i)el.insertAdjacentHTML('beforeend',icon('ChevronRight',13))
-  el.append(chooser)
+ catGroup=here.id
+ if(reveal){
+  for(const id of here.path.slice(0,-1))catOpen.add(id)
+  catCursor=here.id
  }
- el.scrollLeft=el.scrollWidth
+ const oldTop=catPath.scrollTop
+ const itemHTML=(entry,index,list)=>{
+  const expandable=!!entry.children.length,opened=expandable&&catOpen.has(entry.id)
+  const selected=entry===here,depth=entry.path.length
+  const marker=expandable?icon(opened?'ChevronDown':'ChevronRight',13):''
+  const glyph=icon(expandable?(opened?'FolderOpen':'Folder'):'Box',14)
+  const label=entry.path.map(id=>nodes.get(id).name).join(' / ')
+  const row=`<button type="button" role="treeitem" tabindex="-1" data-category="${esc(entry.id)}"
+   aria-level="${depth}" aria-posinset="${index+1}" aria-setsize="${list.length}" aria-selected="${selected}"${expandable?' aria-expanded="'+opened+'"':''}
+   title="${esc(label)} · ${entry.count}" style="--level:${depth-1}" class="${!opened&&!selected&&here.path.includes(entry.id)?'containsSelection':''}">
+   <span class="catChevron" aria-hidden="true">${marker}</span>${glyph}<span class="catName">${esc(entry.name)}</span><small>${entry.count}</small></button>`
+  return row+(opened?entry.children.map(itemHTML).join(''):'')
+ }
+ catPath.innerHTML=root.children.map(itemHTML).join('')
+ catPath.scrollTop=oldTop
+ const rows=[...catPath.children]
+ const target=rows.find(b=>b.dataset.category===catCursor)||catPath.querySelector('[aria-selected="true"]')||rows[0]
+ if(target){
+  target.tabIndex=0;catCursor=target.dataset.category
+  if(focus||reveal)catFocus(target,focus)
+ }
+ $('#catHome small').textContent=root.count
+ $('#catHome').setAttribute('aria-pressed',String(!catGroup))
+ $('#catScope').hidden=!catGroup
+ $('#catShortcuts').hidden=!!catGroup
+ $('#catScope span').textContent=here.name
+ $('#catScope').title=here.path.map(id=>nodes.get(id).name).join(' / ')
  $('#catRefresh').title='Categorías de NVIDIA · '+new Date(catTree.date).toLocaleString('es-ES')+' · Actualizar'
  $('#catRefresh').classList.toggle('orange',stale)
- if(stale)el.insertAdjacentHTML('beforeend','<small>Copia local</small>')
+ if(stale)$('#catRefresh').title+=' · Copia local'
+}
+function catExpand(node,opened){
+ if(opened)catOpen.add(node.id);else catOpen.delete(node.id)
+ catCursor=node.id;renderCategories(false,true)
+}
+function catChoose(node){
+ if(node.children.length)catOpen.add(node.id)
+ catGroup=node.id;renderCategories(true,true);lookup(0)
+}
+catToggle.onclick=()=>{
+ catNav.hidden=!catNav.hidden
+ catToggle.setAttribute('aria-expanded',String(!catNav.hidden))
+ if(!catNav.hidden)renderCategories(true)
+}
+catPath.onclick=e=>{
+ const button=e.target.closest('[data-category]')
+ if(!button)return
+ const n=catTree.nodes.get(button.dataset.category)
+ if(n.children.length&&e.target.closest('.catChevron'))catExpand(n,!catOpen.has(n.id))
+ else catChoose(n)
+}
+catPath.onkeydown=e=>{
+ const button=e.target.closest('[data-category]')
+ if(!button)return
+ const node=catTree.nodes.get(button.dataset.category)
+ let next
+ switch(e.key){
+  case 'ArrowDown':next=button.nextElementSibling;break
+  case 'ArrowUp':next=button.previousElementSibling;break
+  case 'Home':next=catPath.firstElementChild;break
+  case 'End':next=catPath.lastElementChild;break
+  case 'ArrowRight':
+   if(node.children.length){
+    if(catOpen.has(node.id))next=button.nextElementSibling
+    else catExpand(node,true)
+   }
+   break
+  case 'ArrowLeft':
+   if(catOpen.has(node.id))catExpand(node,false)
+   else next=[...catPath.children].find(el=>el.dataset.category===node.path.at(-2))
+   break
+  case 'Enter':case ' ':catChoose(node);break
+  default:{
+   if(e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1)return
+   const now=performance.now(),letter=e.key.toLowerCase()
+   catPrefix=(now-catPrefixTime>700?'':catPrefix)+letter;catPrefixTime=now
+   const rows=[...catPath.children],i=rows.indexOf(button)+1
+   const find=term=>rows.slice(i).concat(rows.slice(0,i)).find(b=>catTree.nodes.get(b.dataset.category).name.toLowerCase().startsWith(term))
+   next=find(catPrefix)
+   if(!next){catPrefix=letter;next=find(letter)}
+  }
+ }
+ e.preventDefault();catFocus(next)
 }
 async function categoryIndex(refresh=false){
  if(catTree&&!refresh)return catTree
@@ -828,7 +995,7 @@ async function categoryIndex(refresh=false){
  const el=$('#catPath')
  el.textContent='Cargando categorías de NVIDIA…';$('#catRefresh').disabled=true
  navLoading=loadCategories(refresh).then(tree=>{
-  catTree=tree;renderCategories();return tree
+  catTree=tree;renderCategories(true);return tree
  }).catch(e=>{el.textContent='Categorías no disponibles. Pulsa actualizar.';throw e})
  .finally(()=>{navLoading=null;$('#catRefresh').disabled=false})
  return navLoading
@@ -838,7 +1005,8 @@ async function listCategory(id=''){
  if(!n)throw Error('Categoría desconocida. Consulta catalog.categories.')
  return {id:n.id,name:n.name,count:n.count,stale:tree.stale,children:n.children.map(x=>({id:x.id,name:x.name,count:x.count,hasChildren:!!x.children.length}))}
 }
-$('#catHome').onclick=()=>{catGroup='';$('#query').value='';renderCategories();lookup(0)}
+$('#catHome').onclick=()=>{catGroup='';$('#query').value='';renderCategories(true);lookup(0)}
+$('#catReset').onclick=()=>{catGroup='';renderCategories(true);lookup(0);$('#query').focus()}
 $('#catRefresh').onclick=()=>categoryIndex(true).then(()=>lookup(0)).catch(e=>notice(e.message))
 function openCatalog(){
  if(cat.hidden&&flowUI)flowUI.open(false)
@@ -847,7 +1015,7 @@ function openCatalog(){
  $('.catalogBtn').setAttribute('aria-expanded',String(!cat.hidden))
  if(cat.hidden)return
  if(innerWidth<=950)$('#left').classList.remove('mobile')
- catalogSize();categoryIndex().then(renderCategories).catch(()=>{})
+ catalogSize();categoryIndex().then(()=>renderCategories(true)).catch(()=>{})
  if(!results.length)lookup(0)
  $('#query').select()
 }
@@ -855,7 +1023,7 @@ async function lookup(n,strict=false,category=catGroup){
  clearTimeout(queryTimer)
  searchAbort?.abort()
  const q=$('#query').value.trim(),info=$('#searchInfo')
- for(const c of $$('.quick button'))c.classList.toggle('active',c.textContent===q)
+ for(const c of $$('#catShortcuts button'))c.classList.toggle('active',c.textContent===q)
  if(!cat.hidden){catalogSize();categoryIndex().catch(()=>{})}
  searchAbort=new AbortController();const {signal}=searchAbort
  results=[];$('#results').innerHTML='';info.textContent='Buscando en Hugging Face…'
@@ -868,7 +1036,7 @@ async function lookup(n,strict=false,category=catGroup){
    if(signal.aborted)return
    if(!node)throw Error('Categoría desconocida. Consulta catalog.categories.')
   }
-  if(category!==catGroup){catGroup=category;renderCategories()}
+  if(category!==catGroup){catGroup=category;renderCategories(true)}
   const found=await search(q,page,signal,node)
   if(signal.aborted)return
   results=found
@@ -890,7 +1058,7 @@ $('#query').onkeydown=e=>{if(e.key==='Enter')lookup(0)}
 $('#submitQuery').onclick=()=>lookup(0)
 $('#backPage').onclick=()=>lookup(page-1)
 $('#nextPage').onclick=()=>lookup(page+1)
-for(const el of $$('.quick button'))el.onclick=()=>{$('#query').value=el.textContent;lookup(0)}
+for(const el of $$('#catShortcuts button'))el.onclick=()=>{$('#query').value=el.textContent;lookup(0)}
 function dropPosition(e){
  const b=$('#view').getBoundingClientRect(),r=new T.Raycaster(),p=new T.Vector3()
  r.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-2*(e.clientY-b.top)/b.height),view.camera)
@@ -1057,18 +1225,22 @@ function renderLights(){
 import {catalog,check,interpolate} from './commands.js'
 import {mountFlow} from './flow.js'
 import {mountPilot} from './pilot.js'
-let signalsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
+let processUI,machineUI,dispatchUI,signalsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
 function station(i,slide=0){
  if(!doc.factory)return
  if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
+ const changed=i!==camIndex
  camIndex=i;$('#station').value=String(i)
- plantModule.factoryCamera(view,i,slide)
+ if(!visiting||changed||i!==13)plantModule.factoryCamera(view,i,slide)
+ $('#waterButton').classList.toggle('active',i===13)
+ if(changed||!visiting){processUI?.open(i);processUI?.update(doc,frame)}
 }
 function setTour(value){
+ if(value&&preview?.trial)pause()
  visiting=value
  $('#tourPlay').innerHTML=icon(value?'Square':'Clapperboard')+(value?'Salir':'Visita')
  $('#tourPlay').title=value?'Salir de la visita':'Iniciar visita'
- if(value){visitTime=0;if(!play&&!sim&&!trace)route('play')}
+ if(value){dispatchUI?.open(false);machineUI?.show(false);visitTime=0;if(!sim&&!trace){setFrame(doc.start);preview?.reset()}if(!play&&!sim&&!trace)route('play')}
 }
 async function loadFactory(playing=false,tour=false){
  if(busy||sim||trace)throw Error('Detén antes la simulación o el render.')
@@ -1102,7 +1274,7 @@ function rigInfo(){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
 }
 function sceneInfo(){
- return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
+ return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,walls:preview?.read?.(),playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
 }
 function transformObject(o,p){
  if(p.name?.trim()){o.userData.label=p.name.trim();if(!o.userData.orig)o.name=clean(p.name,o.parent,o)}
@@ -1146,8 +1318,32 @@ async function execute(name,p={},signal){
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
  if(name.startsWith('signal.'))return signalsUI.action(name,p)
- if(name==='factory.impact')return impact()
- if(name==='factory.camera'){if(!doc.factory)throw Error('Abre la demo de fábrica.');if(p.index!=null&&p.index>=plantModule.views.length)throw Error('Cámara fuera de rango.');setTour(!!p.tour);if(p.index!=null)station(p.index);return {camera:plantModule.views[camIndex][0],tour:visiting}}
+ if(name==='factory.process'){
+  if(!doc.factory)throw Error('Abre la fábrica.')
+  if(p.play)return processReplay(p.type)
+  return processData(doc,frame,p.type)
+ }
+ if(name==='factory.curtain'){
+  const {play,...props}=p
+  if(Object.keys(props).length)updateCurtain(props)
+  if(play)return processReplay('curtain')
+  if(!doc.curtain)throw Error('Abre la fábrica.')
+  return doc.curtain.read()
+ }
+ if(name==='factory.cnc'){
+  if(!doc.cnc)throw Error('Abre la fábrica para consultar la máquina.')
+  if(p.play)return replayCNC(p.play)
+  if(p.show!=null)machineUI.show(p.show)
+  return cncState()
+ }
+ if(name==='factory.pallets'){
+  if(!doc.logistics)throw Error('Abre la fábrica para consultar los palés.')
+  if(p.replay)return replayPallets()
+  if(p.show!=null)dispatchUI.open(p.show)
+  return dispatchState()
+ }
+ if(name==='factory.impact')return impact(p)
+ if(name==='factory.camera'){if(!doc.factory)throw Error('Abre la demo de fábrica.');if(p.index!=null&&p.index>=plantModule.views.length)throw Error('Cámara fuera de rango.');if(p.index===8)return impact();if(p.index!=null)changeStation(p.index);setTour(!!p.tour);return {camera:plantModule.views[camIndex][0],tour:visiting}}
  if(name==='scene.list'){
   const all=[...map.values()].filter(o=>(!p.kind||kind(o)===p.kind)&&(!p.query||(pathOf(o)+' '+label(o)).toLowerCase().includes(p.query.toLowerCase())))
   return {total:all.length,items:all.slice(p.offset||0,(p.offset||0)+Math.min(p.limit||50,200)).map(brief)}
@@ -1292,7 +1488,7 @@ async function execute(name,p={},signal){
   if(p.fps===0||p.fps>240||p.end!=null&&p.end<=doc.start)throw Error('Revisa la duración o los fps.')
   if(p.id)select(objectBy(p.id))
   if(p.end!=null||p.fps)edit(()=>{doc.end=p.end??doc.end;doc.fps=p.fps??doc.fps})
-  if(p.frame!=null||frame>doc.end)setFrame(p.frame??doc.end)
+  if(p.frame!=null||frame>doc.end){setFrame(p.frame??doc.end);preview?.reset();if(preview?.trial){preview.step(frame/doc.fps);contacts()}}
   if(p.loop!=null&&p.loop!==loop)route('loop')
   if(p.key!=null&&Boolean(sel?.userData.keys?.some(k=>k.frame===frame))!==p.key)route('key')
   if(p.playing!=null&&p.playing!==play)await route('play')
@@ -1350,3 +1546,29 @@ try{
  if(new URLSearchParams(location.search).get('program')==='line')flowUI.action('line',{})
 }catch(e){error(e)}
 
+async function processReplay(key){
+ if(!doc.factory||sim||busy||trace||!processIndex(key))throw Error('Abre la fábrica fuera de la simulación manual.')
+ pause();machineUI?.show(false);dispatchUI?.open(false)
+ setFrame(key==='curtain'?55:0);station(processIndex(key))
+ doc.curtain?.reset(frame)
+ await playback()
+ return processData(doc,frame,key)
+}
+function curtainConfig(){
+ const s=doc.curtain?.read()
+ if(!s)return null
+ return Object.fromEntries(['material','stiffness','elasticity','damping','opacity','color','thickness','enabled'].map(k=>[k,s[k]]))
+}
+function updateCurtain(p){
+ if(!doc.curtain||sim||trace||busy)throw Error('Abre la fábrica fuera de la simulación manual.')
+ if(p.opacity<.2||p.thickness<.5||p.thickness>6)throw Error('Usa opacidad de 0,2 a 1 y espesor de 0,5 a 6 mm.')
+ const undo=snapshot()
+ doc.curtain.configure(p)
+ commit(undo,true)
+ processUI.update(doc,frame)
+ return doc.curtain.read()
+}
+function curtainEditor(){
+ if(!doc.curtain)return notice('Abre la fábrica para configurar la cortina.')
+ materialEditor({$,dialog,read:m=>m?curtainPresets[m]:curtainConfig(),apply:p=>execute('factory.curtain',{...p,play:!!doc.factory})})
+}

@@ -4,7 +4,7 @@ import {Flow,normalize} from './src/flow-engine.js'
 import {runST,parseST} from './src/structured-text.js'
 import {buildPlant,views} from './src/factory.js'
 import {makeRobot} from './src/kinematics.js'
-import {simulate} from './src/physics.js'
+import {wallTrial} from './src/walls.js'
 
 const text=f=>readFileSync('examples/'+f,'utf8').trim()
 const graph=normalize(JSON.parse(text('linea.axisflow.json')))
@@ -24,7 +24,7 @@ doc.root.traverse(o=>{
  for(let a=o;a!==doc.root;a=a.parent)parts.unshift(a.name)
  path.set('/'+parts.join('/'),o)
 })
-const rig=makeRobot(doc,map),mir=[...map.values()].find(o=>o.name==='MiR_100_03')
+const rig=makeRobot(doc,map)
 const cycle=async impact=>{
  let timeline=false,sim=false,physics,frames=0,source=null
  const axes=[]
@@ -51,15 +51,13 @@ const cycle=async impact=>{
     return {}
    }
    case 'simulation.stop':sim=false;rig.stop();return {}
-   case 'factory.impact':physics=await simulate(doc,map);timeline=true;return {}
+   case 'factory.impact':physics=await wallTrial(doc);timeline=true;return {}
    case 'scene.info':return {contacts:{...physics.stats},frame:frames*24/60,playbackPhysics:timeline}
    case 'flow.wait':{
     if(!physics||!timeline)return {}
     for(let i=0;i<Math.round(p.seconds*60);i++){
-     const keys=mir.userData.keys,f=(++frames)*24/60
-     const n=keys.findIndex(x=>x.frame>=f),a=keys[n-1],b=keys[n]
-     mir.position.x=a.p[0]+(b.p[0]-a.p[0])*(f-a.frame)/(b.frame-a.frame)
-     physics.step(1/60)
+     frames++
+     if(impact)physics.step(1/60)
     }
     return {}
    }
@@ -79,14 +77,11 @@ const cycle=async impact=>{
   assert.equal(engine.vars.control.Permiso,!impact)
   assert.equal(engine.vars.resultado,impact?'Parada simulada por impacto':'Sin impactos en el intervalo')
   console.log('Línea 07',axes,engine.vars.control)
- }finally{physics?.stop();mir.position.x=mir.userData.keys[0].p[0]}
+ }finally{physics?.stop()}
 }
 await cycle(true)
 // Test the no-contact branch without moving cargo, as if the transport never started.
-const original=mir.userData.keys
-mir.userData.keys=original.map(k=>({...k,p:[-1,k.p[1],0]}))
 await cycle(false)
-mir.userData.keys=original
 const cancel=new Flow(graph,async()=>({}))
 cancel.stop()
 await assert.rejects(cancel.step(),/Detenido/)

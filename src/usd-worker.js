@@ -39,6 +39,11 @@ export async function processUSD({files,path,op,variants=[]}){
   if(obj.IsValid()){
    if(obj.HasAuthoredMetadata('displayName'))p.label=obj.GetMetadata('displayName')
    p.apis=obj.GetAppliedSchemas()
+   if(p.name==='Cortina_flexible'){
+    const prop=obj.GetAttribute('easyTwin:curtain')
+    if(prop.IsValid())p.curtain=prop.Get(pxr.Usd.TimeCode.Default())
+    prop.delete()
+   }
   }
   obj.delete()
  }

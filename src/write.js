@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {deformationClip,pointSamples} from './animation.js'
 import {writeLight} from './lighting.js'
 import {zipSync,strToU8} from 'fflate'
 const num=n=>Number.isFinite(n)?Number(n.toPrecision(8)):0
@@ -16,12 +17,13 @@ function attr(name,a){
  for(let i=0;i<a.count;i++)parts.push(a.itemSize===2?tuple([a.getX(i),a.getY(i)]):tuple([a.getX(i),a.getY(i),a.getZ(i)]))
  return name+' = ['+parts.join(', ')+']'
 }
-function mesh(g){
+function mesh(g,clip){
  const index=g.index?g.index.array:null,v=g.attributes.position
  const len=index?.length||v.count
  if(len%3)throw Error('La malla no está triangulada.')
  const parts=[attr('point3f[] points',v),'int[] faceVertexCounts = ['+Array(len/3).fill(3).join(', ')+']','int[] faceVertexIndices = ['+(index||Array.from({length:len},(_,i)=>i)).join(', ')+']','uniform token subdivisionScheme = "none"','uniform bool doubleSided = true']
- if(g.attributes.normal)parts.push(attr('normal3f[] normals',g.attributes.normal)+' (\n    interpolation = "vertex"\n)')
+ if(clip?.length)parts.push(pointSamples(clip))
+ else if(g.attributes.normal)parts.push(attr('normal3f[] normals',g.attributes.normal)+' (\n    interpolation = "vertex"\n)')
  if(g.attributes.uv)parts.push(attr('texCoord2f[] primvars:st',g.attributes.uv)+' (\n    interpolation = "vertex"\n)')
  return parts
 }
@@ -44,7 +46,7 @@ function jointFields(j,paths){
 }
 export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
  const paths=new Map(),materials=new Map(),phys=new Map(),names=new Map(),defs=[]
- const root=doc.root
+ const root=doc.root,clips=doc.source?new Map():deformationClip(doc)
  const defsName=unique('AxisLooks'),sceneName=unique('AxisPhysics')
  function unique(n){while(root.children.some(o=>o.name===n)||doc.reserved?.includes(n))n+='_';return n}
  function assign(o,path){
@@ -64,6 +66,8 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
   const u=o.userData,j=u.joint,b=u.body,orig=overlay&&u.orig
   const path=paths.get(o.uuid),n=names.get(o),pad='    '.repeat(depth),ii=pad+'    '
   const attributes=[],meta=[],apis=[],del=[]
+  if(u.curtain)attributes.push('custom string easyTwin:curtain = '+str(JSON.stringify(u.curtain)))
+  if(u.cable&&!orig)attributes.push('custom string easyTwin:cableId = '+str(o.uuid))
   let type=j||u.light?u.kind:o.isMesh?'Mesh':o.isLight?u.kind||'SphereLight':u.kind==='Camera'?'Camera':'Xform'
   if(overlay&&u.ref)meta.push('prepend references = @./'+u.ref.path+'@<'+u.ref.prim+'>')
   if(u.provenance)attributes.push('custom string axis:source = '+str(u.provenance.url),'custom string axis:author = '+str(u.provenance.author||'NVIDIA'),'custom string axis:license = '+str(u.provenance.license||'CC-BY-4.0'),'custom string axis:changes = "Simplified geometry, remapped materials and scene placement"')
@@ -101,8 +105,8 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
     }else if(orig)attributes.push('bool physics:rigidBodyEnabled = false')
    }else if(orig&&u.bodyEdit&&!b)attributes.push('bool physics:rigidBodyEnabled = false','bool physics:collisionEnabled = false')
    if(o.isMesh){
-    if(!orig||u.geometryEdit)attributes.push(...mesh(o.geometry))
-    if(body&&authorBody){
+    if(!orig||u.geometryEdit)attributes.push(...mesh(o.geometry,clips.get(o)))
+    if(body&&authorBody&&!u.cable&&!u.cableAnchor){
      apis.push('PhysicsCollisionAPI','MaterialBindingAPI')
      if(!orig||u.kind==='Mesh'){
       apis.push('PhysicsMeshCollisionAPI')

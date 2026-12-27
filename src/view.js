@@ -189,7 +189,7 @@ export class Viewer{
    if(!o.isMesh)return
    if(o.realMat){o.material=o.realMat;delete o.realMat}
    if(mode!=='material'){o.realMat=o.material;o.material=mode==='wire'?this.wire:this.neutral}
-   o.castShadow=mode!=='wire';o.receiveShadow=true
+   o.castShadow=mode!=='wire'&&!(o.material?.transparent&&o.material.opacity<.2);o.receiveShadow=true
   })
   this.invalidate()
  }

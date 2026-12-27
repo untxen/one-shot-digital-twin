@@ -30,8 +30,9 @@ export class SoftwareViewer{
   const am=scene.environmentIntensity*.43
   const pos=new T.Vector3(),normal=new T.Vector3(),sun=new T.Vector3(),p1=new T.Vector3(),p2=new T.Vector3()
   const set=(a,i)=>p1.fromBufferAttribute(a,i)
-  v.root.traverseVisible(o=>{
+  for(const subtree of v.trialRoot?[v.root,v.trialRoot]:[v.root])subtree.traverseVisible(o=>{
    if(!o.isMesh||!o.geometry.attributes.position)return
+   if(o.material?.transparent&&o.material.opacity<.21&&!o.userData.flexible)return
    const g=o.geometry,geo=g.attributes.position,indices=g.index?.array,N=geo.count
    let out=this.cache.get(g);if(!out||out.length!==3*N){out=new Float64Array(N*3);this.cache.set(g,out)}
    const m=new T.Matrix4().multiplyMatrices(vp,o.matrixWorld),nm=new T.Matrix3().getNormalMatrix(o.matrixWorld)

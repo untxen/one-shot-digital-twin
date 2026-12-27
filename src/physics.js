@@ -28,7 +28,7 @@ export async function simulate(doc,map,robot=null){
  await (ready??=R.init())
  const up=doc.axis.toLowerCase(),gravity=new V()
  gravity[up]=-doc.gravity
- const world=new R.World(gravity),bodies=new Map(),moving=[],drivers=[],owners=new Map()
+ const world=new R.World(gravity),bodies=new Map(),moving=[],drivers=[],owners=new Map(),gated=[]
  const events=new R.EventQueue(true),stats={contacts:0,last:[],driven:0}
  function contact(a,b,start){
   const A=owners.get(a),B=owners.get(b)
@@ -58,13 +58,20 @@ export async function simulate(doc,map,robot=null){
    bodies.set(id,body)
    if(b.mode==='dynamic'&&!controlled)moving.push([o,body,o.position.clone(),o.quaternion.clone()])
    const {size,center,points}=bounds(o,b.shape==='hull')
+   const gatedBody=b.mode==='kinematic'&&b.half&&o.userData.keys?.some(k=>k.s[0]<.001)
    if(b.half){size.fromArray(b.half).multiply(o.getWorldScale(new V()));size.set(Math.abs(size.x),Math.abs(size.y),Math.abs(size.z))}
-   if(b.offset)center.fromArray(b.offset).multiply(o.getWorldScale(new V()))
+   if(gatedBody)size.fromArray(b.half).multiply(o.parent.getWorldScale(new V()))
+   if(b.offset)center.fromArray(b.offset).multiply((gatedBody?o.parent:o).getWorldScale(new V()))
    let shape=b.shape==='hull'&&points.length>=12?R.ColliderDesc.convexHull(new Float32Array(points)):null
    if(!shape)shape=(b.shape==='ball'?R.ColliderDesc.ball(Math.max(...size.toArray())):R.ColliderDesc.cuboid(...size.toArray())).setTranslation(...center.toArray())
    shape.setMass(Math.max(.001,b.mass)).setFriction(b.friction).setRestitution(b.bounce)
    shape.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS)
-   owners.set(world.createCollider(shape,body).handle,o)
+   const c=world.createCollider(shape,body)
+   owners.set(c.handle,o)
+   if(gatedBody){
+    const show=()=>{const enabled=o.scale.x>=.99;if(enabled!==c.isEnabled())c.setEnabled(enabled)}
+    show();gated.push(show)
+   }
   }
   for(const o of map.values()){
    const j=o.userData.joint;if(!j?.enabled)continue
@@ -102,6 +109,7 @@ export async function simulate(doc,map,robot=null){
    acc+=Math.min(.1,dt)
    const count=Math.floor(acc/world.timestep)
    if(!count)return
+   for(const update of gated)update()
    for(const d of drivers){
     const p=d.body.translation(),r=d.body.rotation()
     d.p.copy(p);d.r.set(r.x,r.y,r.z,r.w)

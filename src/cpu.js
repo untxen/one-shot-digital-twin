@@ -17,6 +17,7 @@ export function collect(view,width=640,quality='normal'){
  let count=0,total=0
  function include(o){
   if(!o.isMesh||!o.geometry.attributes.position)return
+  if(o.material?.transparent&&o.material.opacity<.21&&!o.userData.flexible)return
   const g=o.geometry
   count+=g.attributes.position.count;total+=g.index?.count||g.attributes.position.count;meshes.push(o)
  }
