@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {captureBackground,refractScreen} from './water-optics.js'
 
 // First horizontal free-surface mode of a circular cylinder, in SI units.
 // NASA SP-106 and F.T. Dodge, The New Dynamic Behavior of Liquids in Moving
@@ -98,9 +99,87 @@ const dark=finish('EPDM','#263641',1,.6)
 const metal=finish('Acero_satinado','#bdccd3',1,.28,.74)
 const paint=finish('Grado_alimentario','#06649d',1,.35,.15)
 const markings=finish('Escala_volumetrica','#f6fbff',1,.4)
+
+// Two shared PBR variants, a cylindrical volume and thin interfaces. The
+// coefficients are art-directed for the short optical path of a PET bottle.
+// Each material controls frontal opacity, rim opacity, deflection and the
+// amount of the single opaque-frame capture that is mixed back in.
+const opticalResponse={
+ pet:[.44,2.38,.003,.065],body:[.61,1.11,.62,.56],
+ wave:[.68,1.18,.024,.29],jet:[.53,1.28,.012,.17],
+ crown:[.38,1.14,.005,.075],drop:[.54,1.18,.003,.09],
+ air:[.22,1.26,-.004,.065]
+}
+const pathVertex=`
+ vec3 bottleAxis = modelViewMatrix[2].xyz;
+ float bottleHeight = length(bottleAxis);
+ vBottleAxis = bottleAxis/max(.000001,bottleHeight);
+ vBottlePath = vec3(length(modelViewMatrix[0].xyz),position.z,bottleHeight);
+`
+const attenuation=`
+ // Cylinder chord in world metres, clipped to the fill height. For an
+ // almost axial ray the cap, not the opposite wall, limits the path.
+ float slope = dot(bottleRay,vBottleAxis);
+ float chord = 2.*vBottlePath.x*max(0.,-dot(normal,bottleRay))/max(.002,1.-slope*slope);
+ float endPlane = slope<0. ? vBottlePath.y : 1.-vBottlePath.y;
+ float axialPath = vBottlePath.z * endPlane / max(.0001,abs(slope));
+ float pathLength = clamp(min(chord,axialPath),0.,.26);
+ transmittance = exp(-vec3(6.7,2.35,.96)*pathLength);
+ bend *= pathLength;
+ diffuseColor.a *= .38+.74*(1.-transmittance.r);
+`
+export function bottleFinish(material,kind){
+ const volume=kind==='body'
+ const values=new T.Vector4(...opticalResponse[kind])
+ material.userData.bottleOptics=kind
+ material.depthWrite=false
+ material.forceSinglePass=true
+ material.customProgramCacheKey=()=>volume?'PET_volume_v1':'PET_interface_v1'
+ material.onBeforeCompile=(shader,renderer)=>{
+  const path=volume?'varying vec3 vBottlePath;\nvarying vec3 vBottleAxis;\n':''
+  shader.uniforms.bottleResponse={value:values}
+  if(volume)shader.vertexShader=path+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+pathVertex)
+  shader.fragmentShader=path+'uniform vec4 bottleResponse;\n'+shader.fragmentShader
+   .replace('#include <opaque_fragment>',`
+    float incidence = clamp(abs(dot(normal,geometryViewDir)),0.,1.);
+    vec3 bottleRay = refract(-geometryViewDir,normal,1./1.333);
+    float edgeFactor = 1.-incidence;
+    float fresnelRim = edgeFactor*edgeFactor*(.38+.62*edgeFactor*edgeFactor*edgeFactor);
+    vec3 transmittance = vec3(1.);
+    float bend = bottleResponse.z;
+    ${volume?attenuation:''}
+    // Keep the environment reflections, with a soft limit on tiny glints.
+    float highlight = max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
+    vec3 reflection = totalSpecular / (1.+.68*highlight);
+    diffuseColor.a = clamp(diffuseColor.a*mix(bottleResponse.x,bottleResponse.y,fresnelRim)
+      + .055*min(highlight,1.),0.,.88);
+    outgoingLight = totalDiffuse * mix(vec3(1.),transmittance,.62)*(1.-.32*fresnelRim)
+      + totalEmissiveRadiance + reflection*(1.55+.72*fresnelRim);
+    #include <opaque_fragment>
+   `)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',`
+    #include <colorspace_fragment>
+    if(twinReady>.5){
+     float viewScale = isOrthographic ? 1. : 1./max(.47,length(vViewPosition));
+     vec2 offset = (bottleRay.xy+geometryViewDir.xy)*bend*viewScale*vec2(twinPixel.x/twinPixel.y,1.);
+     vec3 under = twinBend(clamp(offset,vec2(-.024),vec2(.024)));
+     float weight = bottleResponse.w*(1.-fresnelRim)*(.72+.28*incidence);
+     gl_FragColor.rgb = mix(gl_FragColor.rgb,under*transmittance,weight);
+     gl_FragColor.a += (1.-gl_FragColor.a)*weight;
+    }
+   `)
+  refractScreen(shader,renderer)
+ }
+ return material
+}
+const pet=bottleFinish(finish('PET_transparente','#a9e3f2',.165,.074,.025,false),'pet')
+const drink=bottleFinish(finish('Agua_potable','#54abc2',.66,.111,.022,false),'body')
+const meniscus=bottleFinish(finish('Superficie_del_agua','#68c5d3',.66,.09,.028,false),'wave')
+const pour=bottleFinish(finish('Agua_en_caida','#94d2df',.56,.082,.026,false),'jet')
 function mesh(parent,name,geometry,material,order=0){
  const o=new T.Mesh(geometry,material)
  o.name=name;o.userData.kind='Mesh';o.renderOrder=order
+ if(material.userData.bottleOptics)o.onBeforeRender=captureBackground
  parent.add(o)
  return o
 }
@@ -151,8 +230,8 @@ const key=(frame,z,r,h,a=0)=>({frame,p:[0,0,z],s:[r,r,h],q:[0,0,Math.sin(a/2),Ma
 function liquid(node,states,spec,nozzle,scale=1){
  const {base,radius,sides}=spec,eps=.000001
  if(states.some(s=>s.h>0)){
-  const body=mesh(node,'Agua',template('bulk'+sides,()=>new T.CylinderGeometry(1,1,1,sides,1,true).rotateX(turn).translate(0,0,.5)),bulk,3)
-  const cap=mesh(node,'Ola',template('surface'+sides,()=>surface(sides)),upper,4)
+  const body=mesh(node,'Agua',template('bulk'+sides,()=>new T.CylinderGeometry(1,1,1,sides,1,true).rotateX(turn).translate(0,0,.5)),spec===bottle?drink:bulk,3)
+  const cap=mesh(node,'Ola',template('surface'+sides,()=>surface(sides)),spec===bottle?meniscus:upper,4)
   const indices=reduce(states,['h','x','y','d'],spec===tank?.00009:.00115),low=[],high=[]
   function push(frame,h,x,y,angle=Math.atan2(y,x)){
    const d=Math.max(eps,Math.hypot(x,y)),r=h>eps?radius:eps
@@ -175,9 +254,9 @@ function liquid(node,states,spec,nozzle,scale=1){
   track(body,low);track(cap,high)
  }
  if(nozzle&&states.some(s=>s.jet>0)){
-  const pour=mesh(node,'Chorro',template('jet',()=>new T.CylinderGeometry(.85,1,1,10).rotateX(turn).translate(0,0,.5)),stream,5)
+  const jetMesh=mesh(node,'Chorro',template('jet',()=>new T.CylinderGeometry(.85,1,1,10).rotateX(turn).translate(0,0,.5)),spec===bottle?pour:stream,5)
   const samples=states.map(({h,jet})=>({jet,bottom:jet?base+h:nozzle}))
-  track(pour,reduce(samples,['jet','bottom'],.0003).map(i=>{
+  track(jetMesh,reduce(samples,['jet','bottom'],.0003).map(i=>{
    const {jet,bottom}=samples[i]
    return key(i,bottom,Math.max(eps,.012*jet),Math.max(eps,nozzle-bottom))
   }))
@@ -187,15 +266,16 @@ function liquid(node,states,spec,nozzle,scale=1){
 
 export function waterBottle(node,at,{end=1200,fps=24,nozzle=.485,scale=1}={}){
  if(!(scale>0&&Number.isFinite(scale)))throw Error('Escala de botella no válida')
- mesh(node,'Envase_PET',template('shell',shell),glass,6)
+ mesh(node,'Envase_PET',template('shell',shell),pet,6)
  return liquid(node,sample(at,bottle,end,fps,scale),bottle,nozzle,scale)
 }
 
-export function waterTank(bot,at,{end=1200,fps=24}={}){
+export function waterTank(bot,at,{end=1200,fps=24,solver}={}){
  const root=new T.Group()
  root.name='Cuba_de_agua';root.userData.part=true
  root.position.z=.355;bot.add(root)
  tankHardware(root)
+ if(solver)return solver(root,at)
  return liquid(root,sample(at,tank,end,fps),tank)
 }
 
@@ -209,9 +289,20 @@ function tankHardware(root){
  const ring=(m,z,r,d)=>add(m,new T.TorusGeometry(r,d,6,56),0,0,z)
  box(dark,0,0,.009,.59,.524,.018)
  box(metal,0,0,.028,.59,.521,.02)
- add(paint,cylinder(.253,.024,52),0,0,.05)
- add(metal,cylinder(.242,.004,52),0,0,.06)
- mesh(root,'Pared_de_la_cuba',lathe(64,[[.243,.061],[.243,.537],[.24,.544],[.085,.544],[.085,.55]]),glass,6)
+ add(paint,cylinder(.253,.021,64),0,0,.0485)
+ add(metal,cylinder(.242,.004,72),0,0,.06)
+ for(const r of [.207,.216,.224])ring(metal,.0618,r,.0015)
+ for(let i=0;i<8;i++){
+  const angle=i*Math.PI/4
+  add(dark,cylinder(.006,.0013,6),.2115,0,.0624,angle)
+  add(metal,cylinder(.0045,.0014,6),.2115,0,.0631,angle)
+ }
+ ring(metal,.063,.056,.003)
+ add(metal,cylinder(.054,.002,48),0,0,.063)
+ for(let j=-4;j<=4;j++)box(dark,0,j*.009,.0642,.084-.0027*j*j,.0026,.00055)
+ const window=glass.clone()
+ window.name='Visor_policarbonato';window.opacity=.092;window.roughness=.065
+ mesh(root,'Pared_de_la_cuba',lathe(96,[[.243,.061],[.243,.537],[.24,.544],[.085,.544],[.085,.55]]),window,7)
  for(const z of [.069,.53]){
   ring(metal,z,.245,.008)
   ring(dark,z+.011,.244,.004)

@@ -6,7 +6,7 @@ const V=T.Vector3,up=new V(0,0,1)
 // to the next clip. The wrist end terminates at the tool's inlet.
 const fanuc={
  names:['J1_link','J2_link','J3_link','J4_link','J5_link','J6_link'],
- radius:.021,
+ radius:.011,air:.004,stand:.021,
  mounts:[
   [0,[-.276,-.067,-.015],[-1,0,0],[-.11,-.07,.06],7],
   [1,[-.15,.087,.18],[-1,0,0],[-.074,-.028,0],5],
@@ -29,7 +29,7 @@ const fanuc={
 }
 const syncro={
  names:['L1','L2','L3','L4','L5','L6'],
- radius:.011,
+ radius:.006,air:.0025,stand:.011,
  mounts:[
   [0,[0,-.12,.111],[0,-1,0],[-.075,-.15,.011],7],
   [1,[-.159,-.103,.139],[0,-1,0],[0,-.042,.016],5],
@@ -58,6 +58,9 @@ function hose(parent,name,material,count,sides,radius,offset){
  const g=new T.BufferGeometry(),indices=[],circle=[]
  const attr=()=>new T.BufferAttribute(new Float32Array(count*sides*3),3).setUsage(T.DynamicDrawUsage)
  const p=attr(),n=attr()
+ const uv=new T.BufferAttribute(new Float32Array(count*sides*2),2).setUsage(T.DynamicDrawUsage)
+ for(let i=0;i<count;i++)for(let j=0;j<sides;j++)uv.setXY(i*sides+j,i/(count-1),j/sides)
+ g.setAttribute('uv',uv)
  for(let j=0;j<sides;j++){
   const a=2*Math.PI*j/sides
   circle.push([Math.cos(a),Math.sin(a)])
@@ -79,6 +82,7 @@ function hose(parent,name,material,count,sides,radius,offset){
   existing.geometry=g
  }else parent.add(mesh)
  mesh.name=name;mesh.userData.kind='Mesh';mesh.userData.cable=true
+ mesh.userData.diameterMM=radius*2000
  function ring(i,c,u,v){
   for(let j=0;j<sides;j++){
    const [a,b]=circle[j],k=i*sides+j
@@ -99,7 +103,13 @@ function harness(parent,config,materials){
  const links=config.names.map(name=>parent.children.find(o=>o.name===name))
  if(links.some(o=>!o))return
  const r=config.radius,points=[],pins=[],spans=[]
- const mount=new T.CylinderGeometry(.98*r,1.28*r,2.7*r,10)
+ // Low-profile cable glands with a shoulder, retaining nut and socket.
+ // Keep the original standoff length, even when reducing the tube diameter.
+ const base=-config.stand*2.35+.89*r
+ const profile=[[0,base],[1.11,base],[1.11,-.80*r],[1.38,-.74*r],[1.38,-.30*r],
+  [1.01,-.26*r],[1.01,-.11*r],[1.14,-.07*r],[1.14,.11*r],[1.55,.14*r],
+  [1.55,.44*r],[1.29,.50*r],[1.29,.69*r],[.86,.75*r],[0,.75*r]]
+ const mount=new T.LatheGeometry(profile.map(([rho,y])=>new T.Vector2(rho*r,y)),10)
  for(const [link,pos,dir,bow,count] of config.mounts){
   const node=links[link],axis=new V(...dir).normalize(),local=new V(...pos)
   const name='Racor_'+(pins.length+1)
@@ -121,22 +131,41 @@ function harness(parent,config,materials){
   }
  }
  const guards=config.guards.map(([link,a,b,radius])=>({
-  node:links[link],a:new V(...a),b:new V(...b),origin:new V(),delta:new V(),radius:radius+r
+  node:links[link],a:new V(...a),b:new V(...b),origin:new V(),delta:new V(),radius:radius+config.stand
  }))
+ // Interpolate the simulated chain at twice its physical resolution.
+ // Every old point, including every clip, lies exactly on a rendered ring.
+ const count=points.length*2-1,curve=Array.from({length:count},(_,i)=>i%2?new V():points[i/2].p)
  const hoses=[
-  hose(parent,'Manguera_protectora',materials.rubber,points.length,7,r,0),
-  hose(parent,'Linea_neumatica',materials.air,points.length,4,.365*r,1.28*r)
+  hose(parent,'Manguera_protectora',materials.rubber,count,7,r,0),
+  hose(parent,'Linea_neumatica',materials.air,count,5,config.air,r+config.air+r*.28)
  ]
  const tangent=new V(),u=new V(),v=new V(),delta=new V(),before=new V(),velocity=new V()
+ const dirs=points.map(()=>new V()),previousDir=new V(),spin=new T.Quaternion(),left=new V(),right=new V()
  function draw(){
-  u.set(0,1,0).applyQuaternion(links[0].quaternion)
+  // Unit bisectors prevent overshoot when a short wrist run meets a long span.
   for(let i=0;i<points.length;i++){
    const c=points[i].p
-   tangent.subVectors(points[i+1]?.p||c,points[i-1]?.p||c).normalize()
+   left.subVectors(c,points[i-1]?.p||c).normalize()
+   right.subVectors(points[i+1]?.p||c,c).normalize()
+   dirs[i].addVectors(left,right).normalize()
+   if(!dirs[i].lengthSq())dirs[i].copy(up)
+  }
+  for(let i=0;i<points.length-1;i++){
+   const a=points[i].p,b=points[i+1].p,k=a.distanceTo(b)*.145
+   curve[i*2+1].lerpVectors(a,b,.5).addScaledVector(dirs[i],k).addScaledVector(dirs[i+1],-k)
+  }
+  u.set(0,1,0).applyQuaternion(links[0].quaternion)
+  for(let i=0;i<curve.length;i++){
+   const c=curve[i]
+   if(i%2)tangent.subVectors(curve[i+1],curve[i-1]).normalize()
+   else tangent.copy(dirs[i/2])
    if(!tangent.lengthSq())tangent.copy(up)
+   if(i)u.applyQuaternion(spin.setFromUnitVectors(previousDir,tangent))
    v.crossVectors(tangent,u)
    if(v.lengthSq()<1e-8)v.set(Math.abs(tangent.x)>.8?0:1,Math.abs(tangent.x)>.8?1:0,0).cross(tangent)
    v.normalize();u.crossVectors(v,tangent)
+   previousDir.copy(tangent)
    for(const h of hoses)h.ring(i,c,u,v)
   }
   for(const h of hoses)h.finish()
@@ -224,11 +253,27 @@ function harness(parent,config,materials){
  return {step,meshes:hoses.map(h=>h.mesh)}
 }
 
+// Fine braided jacket in a mipmapped height field, avoiding extra triangles.
+function braid(){
+ const size=64,pixels=new Uint8Array(size*size*4)
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const a=Math.PI*2*x/size,b=Math.PI*2*y/size
+  const shade=115+48*Math.cos(a*4+b*2)+42*Math.cos(a*4-b*2)
+  pixels.set([shade,shade,shade,255],(y*size+x)*4)
+ }
+ const map=new T.DataTexture(pixels,size,size)
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.repeat.set(78,3)
+ map.generateMipmaps=true
+ map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+ map.needsUpdate=true
+ return map
+}
 export function installCables(root,{reuse=false}={}){
  const materials={
-  rubber:new T.MeshStandardMaterial({name:'Poliuretano_grafito',color:0x202633,roughness:.43}),
-  air:new T.MeshStandardMaterial({name:'Neumatica_azul',color:0x0d96cd,roughness:.38}),
-  steel:new T.MeshStandardMaterial({name:'Racores_acero',color:0xadb9c4,metalness:.73,roughness:.31})
+  rubber:new T.MeshStandardMaterial({name:'Poliuretano_grafito',color:0x272d36,roughness:.45,bumpMap:braid(),bumpScale:.0018}),
+  air:new T.MeshStandardMaterial({name:'Neumatica_azul',color:0x1682ac,roughness:.30}),
+  steel:new T.MeshStandardMaterial({name:'Racores_acero',color:0x95a3b2,metalness:.68,roughness:.32})
  }
  const packs=[]
  root.traverse(o=>{

@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {SoftwareViewer} from './software.js'
 import {Lighting} from './lighting.js'
+import {disposeWaterBuffer} from './water-optics.js'
 import {LiveRays} from './live-rays.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 const V=T.Vector3, tmp=new V(), rad=Math.PI/180
@@ -119,6 +120,7 @@ export class Viewer{
   c.updateProjectionMatrix();this.outline.uniforms.res.value.set(w,h);this.invalidate()
  }
  load(doc){
+  disposeWaterBuffer(this.renderer)
   this.livePass?.clearMaterials()
   this.select(null)
   if(this.root){

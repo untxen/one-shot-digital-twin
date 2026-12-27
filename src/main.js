@@ -62,7 +62,7 @@ function menus(a){
  Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Añadir:[['catalog','SimReady Central','Boxes'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
- Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
+ Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
  Vista:[['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
@@ -123,7 +123,7 @@ function setup(){
  }else install(assembly())
  machineUI=machiningPanel({$,icon,esc,state:cncState,openCycle:step=>replayCNC(step).catch(error),focus:index=>station(index)})
  dispatchUI=dispatchPanel({$,esc,icon,state:dispatchState,replay:()=>replayPallets().catch(error)})
- processUI=processPanel({$,icon,esc,view,config:curtainEditor,replay:key=>processReplay(key).catch(error)})
+ processUI=processPanel({$,icon,esc,view,config:curtainEditor,ride:f=>plantModule.followCase(view,f),replay:(key,slow,detail)=>processReplay(key,slow,detail).catch(error)})
  $('#waterButton').onclick=()=>processReplay('tank').catch(error)
  $('#impact').onclick=()=>impact().catch(error)
  $('#tourPlay').onclick=()=>setTour(!visiting)
@@ -131,7 +131,7 @@ function setup(){
   changeStation(+e.target.value)
  }
  view.renderer.domElement.addEventListener('pointerdown',()=>{machineUI.manual();processUI.manual();if(visiting)setTour(false)})
- if(factoryRequested)loadFactory(welcome&&!view.software&&options.get('play')!=='0'||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1').then(()=>processIndex(options.get('process'))?processReplay(options.get('process')):options.get('cables')==='1'?station(12):options.has('cnc')?replayCNC(options.get('cnc')):options.get('pallets')==='1'?replayPallets():options.has('impact')&&impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})).catch(error)
+ if(factoryRequested)loadFactory(welcome&&!view.software&&options.get('play')!=='0'||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1').then(()=>processIndex(options.get('process'))?processReplay(options.get('process'),options.get('slow')==='1',options.get('detail')==='1'):options.get('cables')==='1'?station(12):options.has('cnc')?replayCNC(options.get('cnc')):options.get('pallets')==='1'?replayPallets():options.has('impact')&&impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})).catch(error)
  requestAnimationFrame(animate)
 }
 function install(data){
@@ -319,9 +319,10 @@ function inspector(){
  }
  if(u.catalog)html+=block('source','SimReady Central','<div class="info">'+esc(u.catalog.dataset)+' · '+esc(u.catalog.license)+'</div><a target="_blank" rel="noopener noreferrer" href="'+esc(u.catalog.url)+'">Origen en Hugging Face</a>')
  if(u.orig)html+=block('usd','OpenUSD','<div class="info">'+esc(u.orig)+'</div>'+act('source','Editar capa USDA','FileCode2','wide'))
+ if(u.liquid)html+=block('water','Agua','<div class="info">La forma depende del fotograma y del movimiento del recipiente.</div>')
  if(u.flexible)html+=block('flex','Material flexible',act('flexSettings','Ajustar cortina','SlidersHorizontal','wide'))
- if(u.cable)html+=block('cable','Cableado','<div class="info">Flexión automática entre abrazaderas. Mueve los ejes del robot para cambiar el recorrido.</div>')
- if(o.isMesh&&!u.cable&&!u.flexible&&!o.isSkinnedMesh&&!o.isInstancedMesh&&(!u.orig||kind(o)==='Mesh')){
+ if(u.cable)html+=block('cable','Cableado','<div class="info">Ø '+fmt(u.diameterMM)+' mm · Flexión automática entre abrazaderas. Mueve los ejes del robot para cambiar el recorrido.</div>')
+ if(o.isMesh&&!u.cable&&!u.flexible&&!u.liquid&&!o.isSkinnedMesh&&!o.isInstancedMesh&&(!u.orig||kind(o)==='Mesh')){
   const tri=view.pickedFace?.object===o?view.pickedFace.faceIndex:0
   html+=block('geo','Geometría',field('Triángulo',num('geoFace',tri,1,0,geometryInfo(o,{limit:0}).faces-1))+field('Distancia',num('geoDist',.1,.01))+'<button id="geoPush">Extruir región</button>'+field('Vértice',num('geoVertex',0,1,0))+field('Δ XYZ','<div class="triple">'+[0,1,2].map(i=>num('geo'+i,i===2?.1:0)).join('')+'</div>')+'<button id="geoMove">Mover vértice</button><div class="info">Alt + clic elige la cara de una malla. Índices desde cero.</div>')
  }
@@ -472,6 +473,7 @@ function setFrame(n){
  frame=T.MathUtils.clamp(n,doc.start,doc.end)
  if(mixer){for(const a of playingClips){a.paused=false;a.enabled=true}mixer.setTime((frame-doc.start)/doc.fps)}
  for(const o of moving)applyAt(o,frame)
+ doc.liquid?.setFrame(frame)
  if(jump){doc.cables?.reset();doc.curtain?.reset(frame)}
  updateFrame();updateTF();view.invalidate()
 }
@@ -556,7 +558,7 @@ function animate(now){
  requestAnimationFrame(animate)
  const dt=Math.min(.1,(now-last)/1000);last=now
  if(play){
-  const elapsed=dt*(preview?.rate||1)
+  const elapsed=dt*((preview?.trial?preview.rate:processUI?.rate)||1)
   let n=frame+doc.fps*elapsed
   const wrap=n>doc.end&&loop
   if(n>doc.end){if(loop)n=doc.start;else pause(true)}
@@ -567,7 +569,7 @@ function animate(now){
  if(visiting&&play&&doc.factory&&!sim){
   visitTime=(visitTime+dt)%50
   const i=Math.floor(visitTime/5),t=visitTime/5-i
-  const id=[0,17,15,13,3,9,7,11,14,0][i]
+  const id=[0,17,15,13,19,20,9,11,14,0][i]
   station(id,t*2-1)
  }
  if(!trace&&doc?.curtain?.step(dt)){view.invalidate();if(camIndex===14)processUI?.update(doc,frame)}
@@ -676,6 +678,8 @@ function route(a,b){
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
  if(sim&&!['simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
  if(a==='tankTest')return processReplay('tank').catch(error)
+ if(a==='packTest')return processReplay('pack').catch(error)
+ if(a==='strapTest')return processReplay('strap').catch(error)
  if(a==='fillTest')return processReplay('fill').catch(error)
  if(a==='wallTest')return impact().catch(error)
  if(a==='flexTest')return processReplay('curtain').catch(error)
@@ -1268,7 +1272,7 @@ const brief=o=>o&&({id:o.uuid,name:label(o),path:pathOf(o),kind:kind(o),visible:
 function describe(o){
  if(!o)return null
  const m=groupMat(o),u=o.userData
- return {...brief(o),position:o.position.toArray(),world:o.getWorldPosition(new T.Vector3()).toArray(),rotation:o.rotation.toArray().slice(0,3).map(T.MathUtils.radToDeg),scale:o.scale.toArray(),body:u.body,joint:u.joint,light:u.light&&{...u.light,color:colorHex(u.light.color)},material:m?.color&&{name:m.name,color:'#'+m.color.getHexString(),metalness:m.metalness,roughness:m.roughness},keys:u.keys?.map(k=>k.frame)}
+ return {...brief(o),position:o.position.toArray(),world:o.getWorldPosition(new T.Vector3()).toArray(),rotation:o.rotation.toArray().slice(0,3).map(T.MathUtils.radToDeg),scale:o.scale.toArray(),diameterMM:u.diameterMM,body:u.body,joint:u.joint,light:u.light&&{...u.light,color:colorHex(u.light.color)},material:m?.color&&{name:m.name,color:'#'+m.color.getHexString(),metalness:m.metalness,roughness:m.roughness},keys:u.keys?.map(k=>k.frame)}
 }
 function rigInfo(){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
@@ -1320,8 +1324,9 @@ async function execute(name,p={},signal){
  if(name.startsWith('signal.'))return signalsUI.action(name,p)
  if(name==='factory.process'){
   if(!doc.factory)throw Error('Abre la fábrica.')
-  if(p.play)return processReplay(p.type)
-  return processData(doc,frame,p.type)
+  if(p.refraction!=null)processUI.optics(p.refraction)
+  const data=p.play?await processReplay(p.type,p.slow,p.detail):processData(doc,frame,p.type)
+  return {...data,refraction:!view.software&&view.renderer.twinRefraction!==false}
  }
  if(name==='factory.curtain'){
   const {play,...props}=p
@@ -1546,10 +1551,11 @@ try{
  if(new URLSearchParams(location.search).get('program')==='line')flowUI.action('line',{})
 }catch(e){error(e)}
 
-async function processReplay(key){
+async function processReplay(key,slow=false,detail=false){
  if(!doc.factory||sim||busy||trace||!processIndex(key))throw Error('Abre la fábrica fuera de la simulación manual.')
  pause();machineUI?.show(false);dispatchUI?.open(false)
- setFrame(key==='curtain'?55:0);station(processIndex(key))
+ setFrame(({curtain:55,close:104,strap:138,tank:detail?73:0})[key]||0);station(processIndex(key));processUI.slow(slow);processUI.auto()
+ if(key==='tank'&&detail)processUI.zoom(true)
  doc.curtain?.reset(frame)
  await playback()
  return processData(doc,frame,key)

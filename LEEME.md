@@ -1,6 +1,6 @@
 # Easy Twin · Guía del editor Axis
 
-[Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descarga v1.0.0](https://github.com/untxen/one-shot-digital-twin/releases/tag/v1.0.0)
+[Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descarga de la aplicación](https://github.com/untxen/one-shot-digital-twin/releases/latest)
 
 Empieza por la fábrica para ver una instalación completa o por el [brazo de aprendizaje](https://untxen.github.io/one-shot-digital-twin/?demo=arm) para practicar con cinco ejes. Si quieres crear un proyecto vacío, elige **Archivo → Nueva escena**. Los cambios de escena se mantienen en la memoria de cada pestaña. **Guarda antes de recargar o cerrar.**
 
@@ -21,22 +21,40 @@ La aplicación necesita HTTP local o HTTPS con aislamiento de origen para usar e
 
 La planta ficticia Nova Cola usa metros y eje Z vertical. Cada ciclo dura 50 segundos a 24 fotogramas por segundo. Cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 suman 30 ejes articulados. Tres vehículos MiR 100 recorren la planta. Las [fuentes de los modelos](src/simready.txt) identifican las adaptaciones de 16 activos de NVIDIA y del MiR de DFKI.
 
-Pulsa **Visita** para hacer un recorrido. Elige un puesto en el selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
+Pulsa **Visita** para hacer un recorrido. Elige una de las 22 vistas en el selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
 
-La [escena USDZ](examples/Nova_Cola_07.usdz) conserva geometría, materiales, cámaras, luces, juntas y pistas de animación. Las mangueras y las tiras flexibles se exportan con muestras de posición de los vértices. El agua se representa mediante claves de transformación. La comparación interactiva de muros, las lecturas en pantalla y los cálculos de Rapier se ejecutan en Easy Twin. El [programa de Línea 07](examples/linea.axisflow.json) se distribuye por separado.
+La [escena USDZ](examples/Nova_Cola_07.usdz) conserva geometría, materiales, cámaras, luces, juntas y pistas de animación. El agua, las mangueras y las tiras flexibles se exportan con muestras de posición de los vértices. También hay claves de transformación, por ejemplo para la inclinación del líquido en las botellas. La comparación interactiva de muros, las lecturas en pantalla y los cálculos de Rapier se ejecutan en Easy Twin. El [programa de Línea 07](examples/linea.axisflow.json) se distribuye por separado.
 
 ### Del PET al embalaje
 
-1. En [Carga de preformas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms), R04 recoge un lote con las ventosas y lo deposita en la alimentación de la [sopladora PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source). Los envases vacíos salen del recinto de soplado hacia el enjuague.
-2. En [Dosificación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill), la cinta avanza por pasos y se detiene bajo tres cabezales. Observa el chorro y la subida de nivel. El panel indica la fase, el avance, el nivel del lote y cuántas botellas se han llenado. Se completan 16 lotes de tres botellas por ciclo.
-3. Las botellas pasan al taponado, etiquetado y empaquetado. En [Cartón · Formadora](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton), R01 recoge planchas del elevador y las entrega a la cinta lateral. La transformación de las preformas y el plegado de cartón se representan dentro de máquinas cerradas.
-4. En **Robots**, R02 y R03 toman paquetes de la cinta de rodillos y los colocan en los palés. La carga sigue a las ventosas mediante trayectorias sincronizadas.
+Para seguir una operación, usa los enlaces de esta guía con la fábrica fuera de la simulación manual. En todos los paneles de proceso, pulsa **¼×** para ver el movimiento a un cuarto de velocidad. Vuelve a pulsarlo para recuperar el ritmo normal. **Repetir** reinicia la vista de la operación y conserva la velocidad elegida.
 
-En Copilot, `/factory.process {"type":"fill","play":true}` inicia el llenado en primer plano. Repite la orden sin `play` para leer el estado actual. Los tipos disponibles son `preforms`, `source`, `fill`, `carton`, `tank` y `curtain`. También se pueden usar como nodos en Flujos.
+1. En [Carga de preformas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms), R04 recoge un lote con las ventosas y lo deposita en la alimentación de la [sopladora PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source). Los envases vacíos salen del recinto de soplado hacia el enjuague.
+2. En [Dosificación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill), la cinta avanza por pasos y se detiene bajo tres cabezales. El panel muestra la fase, el avance, el nivel, los litros por envase y el número de gotas y burbujas. Cada ciclo procesa 16 lotes de tres botellas. Tras el llenado se colocan los tapones y las etiquetas.
+3. En [Alimentación de cajas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton), R01 recoge planchas del elevador y las entrega a la cinta lateral. Una caja abierta sale de la formadora hacia el pórtico de encajonado. En el selector de vistas, esta estación figura como **Cartón · Formadora**.
+4. En **Robots**, R02 y R03 toman las cajas flejadas de los rodillos y las colocan en los palés. Las cargas siguen a las ventosas mediante trayectorias sincronizadas.
+
+### Encajonado y flejado
+
+Abre **Física → Encajonado y flejado** o entra en la [vista de encajonado a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=pack&slow=1). La cámara de la secuencia sigue la caja desde la entrada hasta la salida del arco. Arrastra en la vista para tomar el control o pulsa **Repetir** para retomar el seguimiento. La cámara sigue la caja desde la carga hasta la flejadora y vuelve al puesto de entrada. Arrastra la vista para tomar el control. Con **Cerrar**, **Flejar** y **Cargar** puedes saltar entre las tres fases conservando la cámara lenta.
+
+| Vista | Qué observar |
+| --- | --- |
+| [Encajonado · 3 + 3](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=pack) | La pinza del pórtico recoge tres botellas PET, deposita la primera fila y vuelve por la segunda. El contador pasa de 0 a 3 y luego a 6. Las 48 botellas del ciclo equivalen a ocho cajas. |
+| [Cierre de solapas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=close) | Una vez retirada la pinza, los plegadores abaten primero las dos solapas cortas y luego las largas. El indicador de cierre combina ambos movimientos. |
+| [Flejadora doble](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=strap) | Una zapata sujeta la caja. Dos flejes de PET de 14 mm pasan por las ranuras de la cinta, se tensan y se sueldan. Tras el corte se libera la caja y el arco recibe los siguientes flejes. **Física → Detalle de flejadora** abre esta vista. |
+
+El **pulmón de acumulación** almacena hasta seis cajas entre la flejadora y el paletizado. El indicador **Acumulador** y las luces de la máquina reflejan las entradas y salidas. En el interior se conserva el recuento de existencias, sin seguimiento individual de las cajas. Los palés de R02 y R03 empiezan con nueve cajas cada uno. Durante el ciclo salen ocho cajas del pulmón. Seis completan los dos palés y las otras dos inician el siguiente par.
+
+El plegado, la presión y el flejado siguen una secuencia programada. El porcentaje de tensado indica el progreso de esa fase. La demo omite las fuerzas sobre el cartón, la respuesta elástica de las bandas y la temperatura de soldadura.
+
+Las referencias de diseño son el manejo de botellas con cabezales de [Krones Smartpac](https://www.krones.com/en/products/machines/packers-and-unpackers-with-swivel-support.php), el plegado de cuatro solapas de [Signode LD16](https://www.signode.com/en-gb/productslist/ld16-e/) y el doble flejado de [Signode SGP 5330](https://www.signode.com/getmedia/6ba110e9-fa94-4a6a-a399-d85df3058a0e/SGP-5330_SIGNODE_O-241016_EN-US-ID-XX_BRO-%28002%29.pdf#page=2). La geometría, los tiempos y la elección de bandas PET son propios de la demostración. Las máquinas de Nova Cola son ilustrativas y carecen de aval de esos fabricantes.
+
+Consulta los [ejemplos de control por Copilot, flujos y MCP](LINEA.md#inspeccionar-procesos) para iniciar o consultar cada puesto.
 
 ### Cableado de los brazos
 
-Abre [Cableado · FANUC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1) o usa `/factory.camera {"index":12}`. Sigue la manguera protectora y la línea neumática hasta la herramienta. Cada uno de los cinco brazos lleva dos conducciones sujetas a los eslabones. Prueba a mover un eje en **Simular** para comprobar cómo cambia la curva.
+Abre [Cableado · FANUC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1) o usa `/factory.camera {"index":12}`. Sigue la funda protectora y el latiguillo neumático azul, más fino, hasta la herramienta. Cada uno de los cinco brazos lleva dos conducciones sujetas a los eslabones. En la demo, la funda y el latiguillo miden respectivamente 22 y 8 mm de diámetro en los FANUC y 12 y 5 mm en el Syncro10. La funda tiene un relieve fino de trenzado y los racores se apoyan sobre los eslabones. Prueba a mover un eje en **Simular** para comprobar cómo cambia la curva.
 
 Los anclajes siguen las articulaciones. La parte libre responde a gravedad, inercia, flexión y contactos aproximados con el brazo. Al saltar entre dos fotogramas alejados se recalcula la forma de reposo. El cableado no ejerce fuerzas sobre el resto de la escena. Su geometría se recalcula durante el movimiento y queda fuera de las herramientas de extrusión y edición de vértices.
 
@@ -52,11 +70,33 @@ El recorrido, el arranque de material, las virutas, las transferencias y los enc
 
 ### Agua en movimiento
 
-Pulsa **Agua** o abre la [cuba de 62 L](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank). El panel muestra velocidad, aceleración, inclinación y niveles mínimo y máximo en las paredes. Fíjate en la superficie al salir de una curva y al frenar. La oscilación continúa brevemente con el vehículo parado. Si apartas la cámara, **Seguir** vuelve a centrarla. **Repetir** reinicia la ruta.
+**Cuba sobre un MiR.** Pulsa **Agua** o abre la [cuba de 62 L en cámara lenta](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&slow=1). Observa qué pared alcanza primero la cresta al acelerar y cómo cambia al girar y frenar. La onda se refleja y sigue moviéndose con el vehículo parado. Si apartas la cámara, **Seguir** vuelve a centrarla.
 
-Con `/factory.process {"type":"tank"}` consulta el volumen en litros (`litres`), la velocidad en m/s (`speed`), las aceleraciones locales en m/s² (`ax`, `ay`), la inclinación en grados (`angle`) y las alturas en milímetros (`trough`, `crest`).
+Pulsa **Detalle** para acercarte a la cuba y **MiR** para recuperar el plano del vehículo. El enlace al [giro del MiR en primer plano a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&detail=1&slow=1) arranca en el fotograma 73 y sigue la cuba de cerca. En este plano, **Repetir** vuelve al inicio del giro. Mira la lámina de agua que sube por la pared, la espuma que queda en la cresta y las burbujas que ascienden bajo la superficie.
 
-El modelo calcula el primer modo horizontal de oscilación del líquido a partir del radio, la profundidad y la aceleración de la trayectoria programada. Consulta el [modelo de depósitos cilíndricos de F. T. Dodge, tabla 3.2](https://www2.swri.org/www2/fluid-slosh/dodge-sp-106-update.pdf#page=54). La aproximación de Easy Twin usa amortiguación ajustada para la demo y limita la superficie al recipiente. Quedan fuera del modelo las salpicaduras, los derrames, el cálculo completo de dinámica de fluidos y las fuerzas que ejercería el agua sobre el vehículo.
+Con `/factory.process {"type":"tank"}` consulta el volumen en litros (`litres`), la velocidad en m/s (`speed`), las aceleraciones locales en m/s² (`ax`, `ay`), las alturas mínima y máxima en mm (`trough`, `crest`) y las gotas en vuelo (`droplets`). La inclinación en grados (`angle`) se estima a partir de la diferencia de alturas y del diámetro. Una misma lectura puede corresponder a olas de formas distintas.
+
+- [Oleaje](src/wave-tank.js) calcula la altura y el movimiento horizontal del agua en una cuadrícula de 31 × 31 celdas que contiene la sección circular. Usa la aceleración de la ruta programada, conserva volumen e incluye reflexión en las paredes y amortiguación. La profundidad efectiva se ajusta a la frecuencia del primer modo de una cuba cilíndrica según [F. T. Dodge, ecuación 1.41 y tabla 3.2](https://www2.swri.org/www2/fluid-slosh/dodge-sp-106-update.pdf#page=54).
+- [Superficie y gotas](src/tank-surface.js) transforma esas alturas en una malla ondulada. Las gotas siguen trayectorias bajo gravedad, con contactos en la pared y en la tapa. El volumen en vuelo se descuenta de la superficie hasta que vuelve al agua.
+- [Espuma y burbujas](src/spray-fx.js) usa la velocidad ascendente del agua junto a la pared para animar la lámina de impacto, la espuma y el aire arrastrado. La espuma se disipa al bajar la ola. Estas capas visuales no añaden volumen a los 62 L.
+
+**Llenado de envases.** Abre **Física → Llenado de botellas** o la [dosificación a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1). Fíjate en cómo el chorro se estrecha al caer y en las ondas bajo cada boquilla. El [modelo de llenado](src/pouring.js) integra el caudal de la válvula para determinar el nivel. Alrededor del impacto aparecen espuma, gotas que pueden rebotar y burbujas que ascienden. Al avanzar la botella, su superficie conserva una oscilación amortiguada.
+
+Consulta `/factory.process {"type":"fill"}` para leer el lote (`cycle`), la fracción de llenado (`fill`), los litros por envase (`litres`), el caudal por boquilla en L/s (`flowLps`) y los recuentos visuales conjuntos de gotas (`drops`) y burbujas (`bubbles`).
+
+**Alcance del modelo.** Las ondas de la cuba se precalculan para el recorrido del MiR. La superficie admite una altura por punto y las partículas aproximan las salpicaduras. La demo no resuelve dinámica de fluidos tridimensional (CFD 3D), oleaje rompiente, derrames, mezcla de aire y líquido ni las fuerzas del agua sobre el vehículo.
+
+### Refracción del agua
+
+1. Abre el [detalle de la cuba](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&detail=1&slow=1) en un navegador con WebGL 2. Pulsa **Espacio** para congelar el giro o usa `/timeline.set {"frame":80,"playing":false}` en Copilot.
+2. Desmarca y vuelve a marcar **Refracción**. Compara los contornos del fondo vistos a través del agua. El nivel, la forma de la ola y el número de gotas permanecen iguales en el mismo fotograma.
+3. Repite la comparación en [Dosificación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1) en el fotograma 24. Observa cómo cambia el fondo bajo el nivel del líquido en cada botella.
+
+**Refracción** está activada al inicio en WebGL 2. Los paneles de la cuba, la dosificación y la sopladora comparten el ajuste. En el visor por CPU se conserva el movimiento con sombreado simplificado y se oculta la casilla. Para cambiar el ajuste desde Copilot o MCP, consulta la [prueba de refracción](LINEA.md#comparar-la-refracci%C3%B3n).
+
+El [sombreador del visor](src/water-optics.js) estima el recorrido de la luz en la cuba con un índice de refracción de 1,333. El color depende de la distancia recorrida en el agua y el reflejo depende del ángulo de visión. Las ondulaciones pequeñas, los anillos donde vuelven las gotas y los destellos del fondo son aproximaciones visuales. Los [envases PET](src/water.js) usan una aproximación adaptada al tamaño de la botella y a su nivel de llenado.
+
+Para mostrar el fondo desviado, la GPU copia la imagen visible como máximo una vez por fotograma y comparte esa copia entre los materiales. El efecto puede perder detalle en los bordes y en objetos ocultos o fuera de cuadro. La copia se omite si los objetos ocupan muy poco espacio en pantalla o si la imagen supera los 8,4 millones de píxeles. **RT** añade reflejos y oclusión de contacto de forma independiente. La refracción funciona con **RT** apagado.
 
 ### Cortina de tiras
 
@@ -116,6 +156,10 @@ En Copilot, `/factory.pallets {}` consulta el inventario del fotograma actual y 
 | USDA | Para leer y editar el texto. El motor de OpenUSD combina las capas de una escena importada. Las texturas pueden seguir siendo externas. |
 | USD y USDC binarios | Para compartir una escena binaria aplanada con el motor OpenUSD activo. Conserva las texturas externas junto al archivo. |
 | USDA · Solo capa de edición | Para superponer cambios al original en sus rutas relativas. Se ofrece al abrir una escena de origen sin paquetes adicionales de catálogo. |
+
+La fábrica incluye **21 mallas animadas de líquido**. Seis corresponden a la cuba y quince a los tres cabezales de dosificación. El USDZ conserva la geometría animada, incluidas las gotas, la espuma y las burbujas. Los materiales de agua de la cuba incluyen el índice de refracción en `UsdPreviewSurface`. El sombreador de pantalla de WebGL 2 queda fuera del archivo. Al reconocer la superficie y la pared de su propia cuba, Easy Twin vuelve a aplicar el efecto en el visor. Otros visores USD pueden representar el agua de manera distinta.
+
+Al exportar la fábrica a 24 fotogramas por segundo, las mallas deformables se muestrean hasta 12 veces por segundo en `points.timeSamples`. Al reabrir el archivo con OpenUSD, Easy Twin lee las pistas de líquido marcadas con `easyTwin:liquid` que mantienen el número de puntos y la topología. El lector reserva hasta 45 MiB para esas muestras. Si una pista excede el presupuesto o es incompatible, se avisa y su malla queda estática.
 
 Los esquemas USD Physics describen cuerpos, colisiones, materiales físicos, motores y articulaciones. **Aplicar pose** guarda los resultados de la pose activa. Los flujos, las conexiones y el estado interno del solucionador de cinemática se gestionan por separado.
 
@@ -221,6 +265,7 @@ Las luces de escena se escriben con esquemas UsdLux. Los preajustes de estudio c
 | Objetivo | Opción |
 | --- | --- |
 | Editar en un equipo modesto | **Vista → Calidad del visor → Rendimiento** reduce la resolución y desactiva las sombras del visor. El [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) usa profundidad y sombreado sencillo. |
+| Comparar el agua con y sin refracción | En WebGL 2 alterna **Refracción** en el panel de [agua](LEEME.md#refracci%C3%B3n-del-agua). El ajuste solo afecta al visor. |
 | Ver reflejos durante la simulación | Pulsa **RT** o **Vista → Rayos en vivo · pantalla**. En WebGL 2 se trazan rayos sobre la profundidad visible para estimar reflejos y oclusión de contacto. La resolución se adapta y la barra inferior muestra FPS durante el movimiento. |
 | Guardar lo que ves | **Vista → Captura PNG** descarga una imagen del visor. |
 | Calcular una imagen fija | Pausa la reproducción, detén la simulación manual y abre **Vista → Render CPU o GPU**. Elige motor, anchura y calidad. Cierra el cálculo con la X o Esc. |
@@ -230,6 +275,8 @@ El modo RT pierde información de los objetos ocultos o fuera de cuadro. Es norm
 La resolución, el dispositivo, la carga de la escena y el navegador influyen en la fluidez. Si el visor pierde velocidad, desactiva **RT** y selecciona **Rendimiento** antes de continuar. El [estudio sobre RTX nativo](RTX.md) explica una posible integración mediante Omniverse Kit y WebRTC. Esta versión no incluye ese servicio de transmisión.
 
 ### Imagen fija por GPU
+
+En la fábrica, el trazador progresivo usa materiales con transmisión. Para el agua de las botellas y la cuba se ha elegido un índice de refracción de 1,333. Para el PET y la ventana de policarbonato de la cuba se usa 1,54. El resultado depende del número de rebotes y de los materiales atravesados. La casilla **Refracción** del visor no afecta al trazador.
 
 Empieza con **400 px y Vista previa**. El editor conserva una vista rápida mientras prepara la geometría. El trazador reparte el trabajo en zonas, envía resultados progresivos y se pausa al ocultar la pestaña. Puedes **Pausar** y **Continuar**. Al terminar compara **Ruido reducido** y **Original**. El PNG recoge la versión visible.
 
@@ -242,6 +289,8 @@ Empieza con **400 px y Vista previa**. El editor conserva una vista rápida mien
 La anchura efectiva depende de la relación de aspecto y del límite de píxeles, con un máximo de 1280 px. La ruta GPU requiere WebGL 2 con texturas de coma flotante y un lienzo fuera de pantalla compatible. Si se supera el límite de 1,8 millones de triángulos visibles, oculta grupos o usa la CPU. El tiempo depende de la GPU, los materiales y la escena.
 
 ### Imagen fija por CPU
+
+En la fábrica, los tres niveles de calidad del render CPU calculan refracción y absorción en el agua, el PET y la ventana de policarbonato de la cuba. **Borrador** sigue el rayo hasta cuatro superficies ópticas, **Normal** hasta seis y **Alta** hasta ocho. El cálculo aproxima las paredes finas y los reflejos del entorno. No reproduce las concentraciones de luz del fondo de la cuba. Es independiente del visor por CPU y de la casilla **Refracción**.
 
 Prueba primero a 320 o 640 px. **Borrador** calcula sombras, **Normal** añade reflejos metálicos simples y **Alta** usa cuatro muestras por píxel. El render se ejecuta en segundo plano y permite guardar en PNG al llegar al 100 %. Calcula luz directa y una aproximación del entorno. El resultado puede diferir en iluminación indirecta, HDRI y materiales complejos. Las escenas densas requieren memoria y tiempo incluso en CPU.
 
@@ -313,7 +362,7 @@ El Copilot integrado usa el servidor MCP interno. Para conectar otro cliente, ab
 | `axis_commands` | `{"prefix":"light"}` consulta la familia de iluminación. `{}` solicita todas las operaciones. |
 | `axis_run` | `{"command":"object.create","params":"{\"type\":\"cube\",\"name\":\"Caja\"}"}` ejecuta una acción. El campo `params` contiene un objeto JSON serializado como texto. |
 
-Con la fábrica abierta, prueba estas llamadas a `axis_run` de una en una. La primera aplica tejido a la cortina e inicia la reproducción. La segunda mide su respuesta. La tercera enfoca la cuba de agua.
+Con la fábrica abierta, prueba estas llamadas a `axis_run` de una en una. La primera aplica tejido a la cortina e inicia la reproducción. La segunda mide su respuesta. La tercera sigue el giro de la cuba en primer plano a un cuarto de velocidad y activa la refracción en WebGL 2.
 
 ```json
 {"command":"factory.curtain","params":"{\"material\":\"fabric\",\"play\":true}"}
@@ -324,7 +373,7 @@ Con la fábrica abierta, prueba estas llamadas a `axis_run` de una en una. La pr
 ```
 
 ```json
-{"command":"factory.process","params":"{\"type\":\"tank\",\"play\":true}"}
+{"command":"factory.process","params":"{\"type\":\"tank\",\"play\":true,\"detail\":true,\"refraction\":true,\"slow\":true}"}
 ```
 
 Un cliente puede invocar `initialize`, `notifications/initialized`, `tools/list` y `tools/call`. Los navegadores compatibles con WebMCP también ven las tres herramientas directamente en la página. Los selectores de archivo, la autorización de conexiones, la emisión de claves y las confirmaciones de reemplazo siguen bajo control del usuario. La interfaz de comandos no acepta rutas arbitrarias del equipo.
@@ -354,12 +403,21 @@ pnpm test
 | `node testcnc.mjs` y `node testcncarm.mjs` | Posición de la herramienta, secuencia de puertas y mordaza, pasadas, retirada y entrega del bloque por el cobot. |
 | `node testcables.mjs` | Anclajes, inercia, reposo y seguimiento de los ejes de FANUC y Syncro10. |
 | `node testcurtain.mjs` | Contacto con el vehículo en los dos sentidos, recuperación de las tiras y preajustes de material. |
-| `node testwater.mjs` | Chorro, nivel de llenado, oscilación y contención del agua en la cuba y en las botellas. |
+| `node testwater.mjs` | Llenado, inclinación amortiguada, contención y exportación del agua en el modelo simplificado. |
+| `node testcpuwater.mjs` | Desviación del rayo según la ley de Snell en tres calidades, absorción por color y transmisión a través de PET y policarbonato. |
+| `node testoptics.mjs` | Índice de refracción de la cuba, copia compartida del fondo, interruptor, descarte a distancia, cambio de resolución y liberación de la textura con un renderizador de prueba. Verifica el resultado visual en WebGL 2. |
+| `node testfoam.mjs` | Formación y disipación de espuma, ascenso de burbujas, contención y continuidad entre muestras USD. |
+| `node testspray.mjs` | Gotas dentro de la cuba y conservación de los 62 L al sumar el volumen en vuelo y el agua restante. |
+| `node testwaves.mjs` | Conservación de volumen, reflexión de las ondas, amortiguación y reacción al recorrido del MiR. |
+| `node testpouring.mjs` | Chorros, gotas, rebotes y burbujas bajo los tres cabezales de dosificación. |
+| `node --disable-wasm-trap-handler testdeform.mjs` | Reapertura de pistas de líquido, interpolación y detección de topología variable. |
+| `node testpacking.mjs` | Ocho cajas de seis PET, separación de cajas, plegado en dos fases y recuento del acumulador. |
+| `node teststrap.mjs` | Recorrido de las dos bandas, prensado, tensado y corte de la flejadora. |
 | `node testwalls.mjs` | Tres muros de distinta masa, posiciones de los bultos, recuento de caídas y repetición con diferentes intervalos de actualización. |
 | `node testtrace.mjs` | Preparación de buffers GPU, límites de resolución y filtro de ruido. La calidad final y el rendimiento requieren prueba gráfica en el navegador. |
 | `node testlive.mjs` | Resolución adaptativa, medición de fotogramas y activación del modo RT del visor. |
 | `node testbridge.mjs` | Servicio MCP temporal sin llamar al modelo. |
-| `node --disable-wasm-trap-handler testusd.mjs` | Reapertura de la planta USDZ con OpenUSD WASM, cinco brazos, 30 ejes, diez conducciones, nueve tiras y pistas de animación. |
+| `node --disable-wasm-trap-handler testusd.mjs` | Reapertura de la planta USDZ con OpenUSD WASM, cinco brazos, 30 ejes, diez conducciones, nueve tiras y 21 mallas animadas de líquido. |
 | `node testcategories.mjs` | Clasificación del catálogo con datos de prueba. Añade `--live` para consultar el servicio de NVIDIA. |
 | `node testcatalog.mjs "industrial robot arm"` y `node testintegration.mjs` | Búsqueda e importación con conexión a internet. Los resultados cambian según el catálogo. |
 | `python testsignals.py` | Lectura OPC UA, MQTT y Modbus TCP con servicios de prueba en el equipo tras instalar `requirements.txt`. |

@@ -60,8 +60,12 @@ export async function collectGPU(view,plan,cancelled=()=>false){
   if(matIds.has(m))return matIds.get(m)
   const data={maps:{}}
   for(const k of ['color','emissive','attenuationColor','specularColor','normalScale','clearcoatNormalScale','sheenColor'])if(m[k])data[k]=m[k].toArray()
-  for(const k of ['metalness','roughness','opacity','transparent','side','alphaTest','vertexColors','emissiveIntensity','transmission','ior','thickness','attenuationDistance','clearcoat','clearcoatRoughness','sheen','sheenRoughness','specularIntensity','iridescence','iridescenceIOR','iridescenceThicknessRange','flatShading'])if(m[k]!=null)data[k]=m[k]
+  for(const k of ['metalness','roughness','opacity','transparent','side','alphaTest','vertexColors','emissiveIntensity','transmission','ior','thickness','attenuationDistance','clearcoat','clearcoatRoughness','sheen','sheenRoughness','specularIntensity','iridescence','iridescenceIOR','iridescenceThicknessMinimum','iridescenceThicknessMaximum','flatShading'])if(m[k]!=null)data[k]=m[k]
   for(const k of ['map','normalMap','metalnessMap','roughnessMap','emissiveMap','alphaMap','transmissionMap','clearcoatMap','clearcoatNormalMap','clearcoatRoughnessMap','specularColorMap','specularIntensityMap','sheenColorMap','sheenRoughnessMap'])if(m[k]?.isTexture)data.maps[k]=capture(m[k])
+  if(m.userData?.waterIOR)Object.assign(data,{transmission:.97,ior:m.userData.waterIOR,thickness:.31,opacity:1,transparent:false,attenuationDistance:.67,attenuationColor:[.51,.91,.98],color:[.92,.98,1]})
+  const bottle=m.userData?.bottleOptics
+  if(bottle==='body'||bottle==='wave'||bottle==='jet')Object.assign(data,{transmission:.94,ior:1.333,thickness:.07,opacity:1,transparent:false,attenuationDistance:.42,attenuationColor:[.66,.92,.99],color:[.92,.98,1]})
+  if(m.name==='Visor_policarbonato'||bottle==='pet')Object.assign(data,{transmission:.92,ior:1.54,thickness:.002,opacity:1,transparent:false,color:[.98,.99,1]})
   const id=materials.push(data)-1;matIds.set(m,id);return id
  }
  let since=performance.now(),triangles=0

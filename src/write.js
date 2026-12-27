@@ -66,6 +66,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
   const u=o.userData,j=u.joint,b=u.body,orig=overlay&&u.orig
   const path=paths.get(o.uuid),n=names.get(o),pad='    '.repeat(depth),ii=pad+'    '
   const attributes=[],meta=[],apis=[],del=[]
+  if(u.liquid&&!orig)attributes.push('custom bool easyTwin:liquid = true')
   if(u.curtain)attributes.push('custom string easyTwin:curtain = '+str(JSON.stringify(u.curtain)))
   if(u.cable&&!orig)attributes.push('custom string easyTwin:cableId = '+str(o.uuid))
   let type=j||u.light?u.kind:o.isMesh?'Mesh':o.isLight?u.kind||'SphereLight':u.kind==='Camera'?'Camera':'Xform'
@@ -132,7 +133,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
      const m=[].concat(o.realMat||o.material)[0]
      const color=tuple(m.color?.toArray()||[.5,.5,.5])
      const emission=tuple(m.emissive?.clone().multiplyScalar(m.emissiveIntensity||0).toArray()||[0,0,0])
-     const key=[color,m.metalness,m.roughness,m.opacity,emission].join('_')
+     const key=[color,m.metalness,m.roughness,m.opacity,emission,m.userData?.waterIOR].join('_')
      if(!materials.has(key)){
       const name=id(m.name||'Material')+'_'+materials.size
       materials.set(key,name)
@@ -146,7 +147,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
             color3f inputs:emissiveColor = ${emission}
             float inputs:metallic = ${num(m.metalness??0)}
             float inputs:roughness = ${num(m.roughness??.5)}
-            float inputs:opacity = ${num(m.opacity??1)}
+            float inputs:opacity = ${num(m.opacity??1)}${m.userData?.waterIOR?'\n            float inputs:ior = '+num(m.userData.waterIOR):''}
             token outputs:surface
         }
     }`)

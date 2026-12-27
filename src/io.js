@@ -3,6 +3,7 @@ import {buildUSDScene} from '@openusd-wasm/three-loader'
 import {unzipSync,strFromU8} from 'fflate'
 import {readLight} from './lighting.js'
 import {installCurtain} from './curtain.js'
+import {tankOptics} from './water-optics.js'
 import {installCables} from './cables.js'
 import {generate,packageUSD} from './write.js'
 export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
@@ -61,6 +62,65 @@ function joint(j,lookup){
  return {a:lookup(j.body0)?.uuid||'',b:lookup(j.body1)?.uuid||'',type:j.jointType,enabled:j.enabled!==false,axis:j.axis||'X',min:Number.isFinite(j.lowerLimit)?j.lowerLimit:-180,max:Number.isFinite(j.upperLimit)?j.upperLimit:180,pos0:j.localPos0||[0,0,0],pos1:j.localPos1||[0,0,0],rot0:rotation(j.localRot0),rot1:rotation(j.localRot1),drive:!!j.drive,target:j.drive?.targetPosition??0,stiffness:j.drive?.stiffness,damping:j.drive?.damping,contact:!!j.collisionEnabled}
 }
 const textureFiles=/\.(jpg|jpeg|png|webp|avif|bmp)$/i
+function restoreLiquid(data,obj,warnings){
+ if(!data.liquidTracks?.length)return
+ const byPath=new Map(data.elements.map(e=>[e.path,e.geometry.pointIndices]))
+ const tracks=[]
+ for(const {path,frames,samples,stride} of data.liquidTracks){
+  const o=obj(path),g=o?.geometry,ids=byPath.get(path)
+  if(!o?.isMesh||o.isSkinnedMesh||!ids?.length||ids.length!==g.attributes.position.count||
+     ids.some(i=>i<0||i>=stride/3)){
+   warnings.push('Agua estática en '+path+' · índices incompatibles')
+   continue
+  }
+  // Easy Twin writes vertex UVs and a constant topology. Restore the authored
+  // point indices to share normals across the liquid's moving surface.
+  const uv=g.attributes.uv
+  if(uv){
+   const mapped=new T.BufferAttribute(new Float32Array(stride/3*2),2)
+   for(let i=0;i<ids.length;i++)mapped.setXY(ids[i],uv.getX(i),uv.getY(i))
+   g.setAttribute('uv',mapped)
+  }
+  const pos=new T.BufferAttribute(new Float32Array(stride),3).setUsage(T.DynamicDrawUsage)
+  g.setIndex(Array.from(ids));g.setAttribute('position',pos);g.deleteAttribute('normal')
+  o.userData.liquid=true
+  tracks.push({o,g,pos,frames,samples,stride})
+ }
+ if(!tracks.length)return
+ const layer=n=>tracks.find(t=>t.o.name===n&&t.o.parent?.name==='Cuba_de_agua')?.o
+ const surface=layer('Superficie_libre'),wall=layer('Agua_62L')
+ let optical
+ if(surface&&wall&&surface.parent===wall.parent){
+  for(const [o,index] of [[surface,4],[wall,3]]){
+   o.renderOrder=index
+   o.material=o.material.clone()
+   o.material.depthWrite=false;o.material.transparent=true
+  }
+  optical=tankOptics(wall,surface)
+ }
+ function setFrame(frame){
+  if(!Number.isFinite(frame))return
+  for(const t of tracks){
+   const {g,pos,frames,samples,stride}=t
+   const f=Math.min(frames.at(-1),Math.max(frames[0],frame))
+   if(t.last===f)continue
+   t.last=f
+   let lo=0,hi=frames.length-1
+   while(lo<hi){const mid=(lo+hi)>>1;if(frames[mid]<f)lo=mid+1;else hi=mid}
+   const b=lo*stride,a=b-stride
+   if(frames[lo]===f)pos.array.set(samples.subarray(b,b+stride))
+   else{
+    const mix=(f-frames[lo-1])/(frames[lo]-frames[lo-1])
+    for(let i=0;i<stride;i++)pos.array[i]=samples[a+i]+mix*(samples[b+i]-samples[a+i])
+   }
+   pos.needsUpdate=true
+   g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere()
+  }
+  if(optical){const b=surface.geometry.boundingBox;optical(frame%240,(b.max.z-b.min.z)*3.12)}
+ }
+ setFrame(data.stage.startTimeCode??0)
+ return {meshes:tracks.map(t=>t.o),setFrame}
+}
 export function nativeScene(data,source,variants){
  const {files,path}=source,urls=new Map(),warnings=data.missing.map(n=>'Falta la dependencia '+n)
  const tex=Object.keys(files).filter(n=>textureFiles.test(n))
@@ -118,6 +178,8 @@ export function nativeScene(data,source,variants){
  }
  for(const o of [...root.children])if(!o.children.length&&o.name.startsWith('AxisLooks'))o.removeFromParent()
  const st=data.stage
+ warnings.push(...(data.liquidWarnings||[]))
+ const liquid=restoreLiquid(data,obj,warnings)
  const cables=data.view.prims.some(p=>p.name==='Manguera_protectora')?installCables(root,{reuse:true}):undefined
  const gate=data.view.prims.find(p=>p.name==='Cortina_flexible'&&p.curtain)
  let curtain
@@ -125,7 +187,7 @@ export function nativeScene(data,source,variants){
   try{curtain=installCurtain(root);curtain.configure(JSON.parse(gate.curtain))}
   catch{warnings.push('No se pudo restaurar el ajuste de material flexible.')}
  }
- return {root,cables,curtain,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude||undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls}
+ return {root,cables,curtain,liquid,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude||undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls}
 }
 async function basicScene(source){
  const {USDAParser}=await import('three/addons/loaders/usd/USDAParser.js')

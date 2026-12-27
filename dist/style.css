@@ -497,7 +497,13 @@ article.programming #timeline{display:none}
 .curtainEditor input[type=range]{width:100%;margin:0;accent-color:#ff9959}
 .curtainEditor output{color:#ffb985;text-align:right;font-variant-numeric:tabular-nums}
 .curtainEditor input[type=checkbox]{justify-self:start}
-#processPanel .readBtns{gap:2px;padding:4px}
-#processPanel .readBtns button{padding:0 6px}
+#processPanel .readBtns{gap:2px;padding:4px;flex-wrap:wrap}
+#processPanel #processSlow[aria-pressed=true]{color:#10202a;background:#95dafa}
+#processPanel .meter b{text-align:right}
+#processPanel .optical{cursor:pointer}
+#processPanel .optical input{width:26px;height:14px;cursor:pointer;margin:0;accent-color:#83dafb}
+#processPanel .readBtns button{padding:0 5px}
+#processPanel .readBtns:has(#waterDetail) button{padding:0 4px;gap:3px}
+#processPanel #waterDetail[aria-pressed=true]{color:#a7e7ff}
 #tour #waterButton.active{background:#ff985428}
 @container(max-width:620px){#tour #waterButton{display:none}}

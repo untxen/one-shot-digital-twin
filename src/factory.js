@@ -4,9 +4,13 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {group} from './robot.js'
 import {makeRobot} from './kinematics.js'
 import {buildCNC,drawBillet,cncView,cncDetail} from './cnc.js'
-import {buildBottling,fillView,fillDetail,supplyView} from './bottling.js'
+import {buildPackaging,feedStart} from './packaging.js'
+import {strapView} from './strapping.js'
+import {buildBottling,fillView,fillDetail,supplyView,packView} from './bottling.js'
 import {feeders,feedStock,supplyPose} from './supply.js'
 import {installCurtain} from './curtain.js'
+import {installPouring} from './pouring.js'
+import {tankSurface} from './tank-surface.js'
 import {waterTank} from './water.js'
 import {tankRoute} from './experiments.js'
 import {installCables} from './cables.js'
@@ -98,14 +102,30 @@ export const views=[
  fillDetail,
  supplyView,
  ['Carga de preformas',[-13.53,-5.12,3.11],[-11.47,-2.14,1.20],46],
- ['Cartón · Formadora',[.72,5.92,3.64],[2.98,2.06,1.43],47]
+ ['Cartón · Formadora',[.72,5.92,3.64],[2.98,2.06,1.43],47],
+ packView,strapView,['Cierre de solapas',[4.12,-.59,2.82],[4.35,0,1.325],39]
 ]
+// Follow a single case through both machines, then return to the inlet.
+// Interpolate the target and the camera direction separately so the lens
+// does not pass through the tooling as it changes elevation.
+export function followCase(view,frame){
+ const f=frame%300
+ const [from,to,t]=f<138?[19,21,ramp(f,99,120)]:f<211?[21,20,ramp(f,138,164)]:[20,19,ramp(f,221,254)]
+ const a=views[from],b=views[to],c=view.camera
+ if(!c.isPerspectiveCamera)return
+ const dir=shot=>new V(...shot[1]).sub(new V(...shot[2]))
+ const start=dir(a),finish=dir(b),distance=T.MathUtils.lerp(start.length(),finish.length(),t)
+ const target=view.orbit.target.fromArray(a[2]).lerp(new V(...b[2]),t)
+ c.position.copy(start.normalize()).lerp(finish.normalize(),t).setLength(distance*Math.max(1,.86/(c.aspect||1))).add(target)
+ c.fov=T.MathUtils.lerp(a[3],b[3],t)
+ c.updateProjectionMatrix();view.orbit.update()
+}
 export function factoryCamera(view,id=0,slide=0){
  const c=view.camera,[,eye,aim,fov]=views[id]||views[0]
  if(!c.isPerspectiveCamera)return
  const dir=new V(...eye).sub(new V(...aim))
  if(!id)dir.multiplyScalar(Math.max(1,1.46/(c.aspect||1)))
- if([3,8,10,11,12,13,14,15,16,17,18].includes(id))dir.multiplyScalar(Math.max(1,.86/(c.aspect||1)))
+ if([3,8,10,11,12,13,14,15,16,17,18,19,20,21].includes(id))dir.multiplyScalar(Math.max(1,.86/(c.aspect||1)))
  if(id===9)dir.multiplyScalar(Math.max(1,1.18/(c.aspect||1)))
  dir.applyAxisAngle(zup,slide*.17).multiplyScalar(1-.055*slide)
  view.orbit.target.fromArray(aim);c.position.copy(view.orbit.target).add(dir)
@@ -367,6 +387,11 @@ export function buildPlant(data){
    lettering('NOVA',x-w*.198,front-.0013,z+.592*h,w*.33,h*.126,'label')
    sticker('scarlet',x,front,z+.173*h,w*.957,h*.068)
   }
+  if(brand&&w>.54&&w<.55)for(const s of [-1,1]){
+   const X=x+s*.164
+   box('strapPET',X,y,z+h+.0012,.014,d+.004,.0014)
+   for(const j of [-1,1])box('strapPET',X,y+j*(d/2+.002),z+h/2,.014,.0014,h+.002)
+  }
   if(!hero)return
   // Tape overlap, flap seam and side marks for parcels seen at arm's length.
   put(graphic,'flute',x,y,z+h+.0008,w*.975,.0019,1)
@@ -549,7 +574,8 @@ export function buildPlant(data){
   }
  }
  const line=buildBottling({bottling,packing,cell,own:o=>{owner=o},box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,paint,put,fitted})
- belt('Cinta_paquetes',8.57,0,9.1,1.02,1.025,packing,true)
+ const pack=buildPackaging({packing,cell,own:o=>{owner=o},box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,paint})
+ belt('Cinta_paquetes',10.01,0,6.22,1.02,1.025,packing,true)
 
  // Inspection station with actual SimReady glassware and a returnable crate.
  const desk=owner=cell('Muestreo_de_calidad',-4.82,-2.36,0,bottling)
@@ -709,10 +735,11 @@ export function buildPlant(data){
   return [yaw,j2,j3,90,90+j3-j2,-yaw]
  }
  function cartonFlow(name,tips,[start]){
-  const speed=.065,feedStart=4.25,pickX=tips[start/2][1],carry=cell('Envases_'+name,0,0,0,packing)
+  const speed=.065,pickX=tips[start/2][1],carry=cell('Envases_'+name,0,0,0,packing)
   const lane=stations.find(s=>s.start===start)
   for(let i=0;i<4;i++){
    const pickup=start+(i===3?restartPick:160*i),feed=pickup-(pickX-feedStart)/speed
+   pack.register(feed)
    const o=owner=cell('Paquete_'+name+'_'+(i+1),0,0,0,carry)
    carton(0,0,-caseH,.548,.357,caseH,true,true)
    collider(o,'kinematic',10,'box',[.274,.1785,caseH/2],[0,0,-caseH/2])
@@ -736,6 +763,7 @@ export function buildPlant(data){
  arm('R02_Paletizado',8.4,1.62,-pi/2,[60,10.036,1.57])
  arm('R03_Descarga',11.92,-1.62,pi/2,[0,10.21,-1.58])
  arm('R04_Preformas',-10.31,-2.8,pi)
+ pack.indicators()
  cncArm(workshop)
  owner=cell('Celda_seguridad',0,0,0,robots)
  fence(6.34,1.05,2.91,true);fence(6.34,3.96,1.302);fence(13.08,.94,3.02,true)
@@ -913,7 +941,7 @@ export function buildPlant(data){
   }
   if(i===1){
    const path=Array.from({length:frames+1},(_,f)=>{const {x,y,yaw}=tankRoute(f);return [f,x,y,0,yaw]})
-   animate(bot,path);tank=waterTank(bot,tankRoute)
+   animate(bot,path);tank=waterTank(bot,tankRoute,{solver:tankSurface})
    collider(tank.root,'kinematic',76,'box',[.258,.258,.295],[0,0,.295])
    continue
   }
@@ -942,7 +970,12 @@ export function buildPlant(data){
  const l=studio('studio');Object.assign(l,{key:2.06,fill:.75,rim:1.83,environment:.58,ev:-.28,background:'#253644'})
  finish()
  const cables=installCables(root),curtain=installCurtain(root)
+ const pouring=installPouring(root),dose=line.at
+ line.at=f=>({...dose(f),...pouring.at(f)})
+ const liquid={meshes:[...tank.meshes,...pouring.meshes],frame:0,setFrame(f){this.frame=f;tank.setFrame(f);pouring.setFrame(f)}}
+ for(const m of liquid.meshes)m.userData.liquid=true
+ liquid.setFrame(0)
  const schedule={camera:9,start:362,at:palletStatus}
- return {root,axis:'Z',unit:1,start:0,end:frames,fps:24,gravity:9.81,ground:true,factory:true,name:'Nova_Cola_Linea_07.usda',lighting:l,selected:null,logistics:schedule,cnc:machining,cables,tank,line,curtain}
+ return {root,axis:'Z',unit:1,start:0,end:frames,fps:24,gravity:9.81,ground:true,factory:true,name:'Nova_Cola_Linea_07.usda',lighting:l,selected:null,logistics:schedule,cnc:machining,cables,tank,line,curtain,liquid,pack}
 }
 

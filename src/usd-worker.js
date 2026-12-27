@@ -1,6 +1,45 @@
 import {PXR} from '@openusd-wasm/pxr'
 import {extractUSDSceneData} from '@openusd-wasm/three-loader'
 const root='/tmp/axis/'
+// The Three loader expands triangles for per-corner attributes. Store the
+// original, indexed USD points once per key, never one copy per triangle.
+const liquidBudget=45*1024*1024
+function readLiquid(pxr,obj,path,budget){
+ const tag=obj.GetAttribute('easyTwin:liquid')
+ try{
+  if(!tag.IsValid()||tag.GetTypeName()!=='bool')return
+  const time=pxr.Usd.TimeCode.Default()
+  try{if(tag.Get(time)!==true)return}finally{time.delete()}
+ }finally{tag.delete()}
+ const points=obj.GetAttribute('points')
+ try{
+  const times=points.GetTimeSamples()
+  if(!times.length)return
+  for(const name of ['faceVertexIndices','faceVertexCounts']){
+   const topology=obj.GetAttribute(name)
+   try{if(topology.ValueMightBeTimeVarying())throw Error('topología variable')}finally{topology.delete()}
+  }
+  const frames=Float64Array.from(times)
+  let samples,stride
+  for(let i=0;i<frames.length;i++){
+   const time=new pxr.Usd.TimeCode(frames[i])
+   let vertices
+   try{vertices=points.Get(time)}finally{time.delete()}
+   if(!Array.isArray(vertices)||!vertices.length)throw Error('puntos no válidos')
+   if(!samples){
+    stride=3*vertices.length
+    if(stride*frames.length*4+frames.byteLength>budget)throw Error('límite de 45 MiB de muestras')
+    samples=new Float32Array(stride*frames.length)
+   }else if(vertices.length*3!==stride)throw Error('número de vértices variable')
+   let k=i*stride
+   for(const v of vertices){
+    if(!v||v.length!==3||!Number.isFinite(v[0]+v[1]+v[2]))throw Error('coordenadas no válidas')
+    samples[k++]=v[0];samples[k++]=v[1];samples[k++]=v[2]
+   }
+  }
+  return {path,frames,samples,stride}
+ }finally{points.delete()}
+}
 export async function processUSD({files,path,op,variants=[]}){
  const pxr=await new PXR().load()
  pxr.FS.mkdirp(root)
@@ -34,11 +73,22 @@ export async function processUSD({files,path,op,variants=[]}){
    if(!pxr.FS.exists(abs)&&!pxr.FS.exists(root+name))data.missing.push(name)
   }
  }
+ let remaining=liquidBudget
+ data.liquidTracks=[];data.liquidWarnings=[]
  for(const p of data.view.prims){
   const obj=s.GetPrimAtPath(new pxr.Sdf.Path(p.path))
   if(obj.IsValid()){
    if(obj.HasAuthoredMetadata('displayName'))p.label=obj.GetMetadata('displayName')
    p.apis=obj.GetAppliedSchemas()
+   if(p.typeName==='Mesh'){
+    try{
+     const clip=readLiquid(pxr,obj,p.path,remaining)
+     if(clip){
+      remaining-=clip.samples.byteLength+clip.frames.byteLength
+      data.liquidTracks.push(clip)
+     }
+    }catch(e){data.liquidWarnings.push('Agua estática en '+p.path+' · '+e.message)}
+   }
    if(p.name==='Cortina_flexible'){
     const prop=obj.GetAttribute('easyTwin:curtain')
     if(prop.IsValid())p.curtain=prop.Get(pxr.Usd.TimeCode.Default())
@@ -54,6 +104,7 @@ if(typeof self!=='undefined')self.onmessage=async e=>{
   const result=await processUSD(e.data)
   const buffers=new Set()
   for(const item of result.elements||[])for(const v of Object.values(item.geometry))if(ArrayBuffer.isView(v)&&v.buffer instanceof ArrayBuffer)buffers.add(v.buffer)
+  for(const clip of result.liquidTracks||[]){buffers.add(clip.frames.buffer);buffers.add(clip.samples.buffer)}
   self.postMessage({result},Array.from(buffers))
  }catch(err){self.postMessage({error:err?.message||'No se pudo leer esta escena de OpenUSD.'})}
 }

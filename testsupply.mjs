@@ -50,5 +50,6 @@ for(let f=0;f<=1200;f++){
  const vehicles=bots.map(o=>new OBB(o.position.clone(),new Vector3(.478,.326,.55),new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(o.quaternion))))
  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)assert.ok(!vehicles[i].intersectsOBB(vehicles[j]),'MiR clearance '+f)
 }
-assert.ok(max>15&&max<30)
+// Including wall run-up from the spatial wave model at peak braking.
+assert.ok(max>25&&max<32)
 console.log('MiR trajectories · 62 L free surface angle up to',max,'degrees')

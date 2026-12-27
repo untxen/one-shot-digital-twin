@@ -28,6 +28,8 @@ function example(doc){
 const view=example(buildPlant(readFileSync('src/plant.bin')))
 const {data,buffers}=await collectGPU(view,plan)
 const n=data.meshes.length
+assert.ok(data.materials.some(m=>m.ior===1.333&&m.transmission>.9))
+assert.ok(data.materials.some(m=>m.ior===1.54&&m.transmission>.9))
 assert.ok(n>200)
 const copy=structuredClone(data,{transfer:buffers})
 for(const b of buffers)assert.equal(b.byteLength,0)

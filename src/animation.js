@@ -16,11 +16,12 @@ export function applyAt(o,frame){
 
 // Author standard UsdGeomMesh.points samples. Reduce unchanging runs to their
 // two boundaries so a parked arm holds still up to the exact start of motion.
-export function deformationClip({root,cables,curtain,start,end,fps}){
+export function deformationClip({root,cables,curtain,liquid,start,end,fps}){
  const result=new Map()
  const systems=[cables,curtain].filter(v=>v?.meshes.length)
- if(!systems.length||!(end>start)||!(fps>0))return result
- const meshes=new Set(systems.flatMap(sys=>sys.meshes)),keyed=[],poses=[]
+ const savedFrame=liquid?.frame||0
+ if(!(systems.length||liquid?.meshes?.length)||!(end>start)||!(fps>0))return result
+ const meshes=new Set([...systems.flatMap(sys=>sys.meshes),...liquid?.meshes||[]]),keyed=[],poses=[]
  root.traverse(o=>{
   if(meshes.has(o))result.set(o,[])
   if(o.userData.keys?.length){
@@ -39,6 +40,7 @@ export function deformationClip({root,cables,curtain,start,end,fps}){
   for(let f=start,prev=start;;prev=f,f=Math.min(end,f+step)){
    for(const o of keyed)applyAt(o,f)
    for(const s of systems)if(f===start)s.reset();else s.step((f-prev)/fps)
+   liquid?.setFrame(f)
    for(const [mesh,clip] of result){
     const arr=mesh.geometry.attributes.position.array
     const last=clip.at(-1),hold=last&&same(arr,last.points)
@@ -54,6 +56,7 @@ export function deformationClip({root,cables,curtain,start,end,fps}){
   })
   root.updateMatrixWorld(true)
   for(const s of systems)s.reset()
+  liquid?.setFrame(savedFrame)
  }
  return result
 }

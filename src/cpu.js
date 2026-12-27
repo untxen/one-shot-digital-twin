@@ -1,4 +1,14 @@
 import * as T from 'three'
+// Geometry uses metres. Plastic windows are single skins, so represent their
+// two optical interfaces by one thin, parallel slab at the visible surface.
+function dielectric(m){
+ const tag=m?.userData?.bottleOptics
+ if(m?.name==='Visor_policarbonato')return {ior:1.58,sheet:.003,absorption:[2.3,.8,.55]}
+ if(tag==='pet')return {ior:1.57,sheet:.0005,absorption:[5.2,2.1,1.6]}
+ if(tag==='body'||tag==='wave'||tag==='jet')return {ior:1.333,absorption:[6.7,2.35,.96]}
+ const ior=m?.userData?.waterIOR
+ if(Number.isFinite(ior)&&ior>1)return {ior,absorption:[1.65,.58,.31]}
+}
 function mapPixels(map){
  if(!map?.image||typeof document==='undefined')return null
  try{
@@ -17,7 +27,7 @@ export function collect(view,width=640,quality='normal'){
  let count=0,total=0
  function include(o){
   if(!o.isMesh||!o.geometry.attributes.position)return
-  if(o.material?.transparent&&o.material.opacity<.21&&!o.userData.flexible)return
+  if(o.material?.transparent&&o.material.opacity<.21&&!o.userData.flexible&&!dielectric(o.material))return
   const g=o.geometry
   count+=g.attributes.position.count;total+=g.index?.count||g.attributes.position.count;meshes.push(o)
  }
@@ -34,7 +44,7 @@ export function collect(view,width=640,quality='normal'){
  function id(m){
   if(indices.has(m))return indices.get(m)
   const n=materials.length;indices.set(m,n)
-  materials.push({color:m?.color?.toArray()||[.5,.5,.5],metal:m?.metalness??0,rough:m?.roughness??.6,emissive:m?.emissive?.toArray()||[0,0,0],map:mapPixels(m?.map)})
+  materials.push({color:m?.color?.toArray()||[.5,.5,.5],metal:m?.metalness??0,rough:m?.roughness??.6,emissive:m?.emissive?.toArray()||[0,0,0],map:mapPixels(m?.map),optics:dielectric(m)})
   return n
  }
  for(const o of meshes){

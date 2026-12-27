@@ -3,7 +3,7 @@
 const pi=Math.PI
 const ease=t=>t*t*(3-2*t)
 export const feeders={
- R01:{id:'R01',source:[1.49,2.14],target:[4.35,2.14],exit:[4.35,.63],top:1.26,h:.018,deck:1.26,w:.566,d:.418},
+ R01:{id:'R01',source:[1.49,2.14],target:[4.35,2.14],exit:[4.35,1.25],top:1.26,h:.018,deck:1.26,w:.566,d:.418},
  R04:{id:'R04',source:[-11.94,-2.83],target:[-10.69,-1.23],exit:[-12.31,-1.23],top:1.31,h:.122,deck:1.017,w:.51,d:.365}
 }
 export function supplyPose(f,s,x,y,r){
@@ -69,7 +69,7 @@ export function feedStock({cell,own,box,soft,pipe,cyl,shadow,lettering,animate,c
    if(t<0)keys.push([f,x,y,top-h*i+height(f)])
    else if(t<=100)keys.push([f,X,Y,Z])
    else{
-    const p=ease(Math.max(0,Math.min(1,(t-108)/70)))
+    const p=ease(Math.max(0,Math.min(1,(t-108)/(pet?70:26))))
     keys.push([f,u+(m-u)*p,v+(n-v)*p,deck+h])
    }
   }
@@ -77,12 +77,12 @@ export function feedStock({cell,own,box,soft,pipe,cyl,shadow,lettering,animate,c
   animate(item,keys)
   for(const k of item.userData.keys){
    const t=k.frame-i*150
-   if(t>178)k.s=[.0001,.0001,.0001]
+   if(t>(pet?178:134))k.s=[.0001,.0001,.0001]
   }
  }
- const belt=cell('Entrada_'+name,(u+m)/2,(v+n)/2,0,area,pet?pi: -pi/2)
+ const belt=cell('Entrada_'+name,(u+m)/2,(v+n)/2+(pet?0:.15),0,area,pet?pi: -pi/2)
  own(belt)
- const length=Math.hypot(u-m,v-n)+(pet?.68:.60),width=pet?.445:.66
+ const length=Math.hypot(u-m,v-n)+(pet?.68:.30),width=pet?.445:.66
  box('tire',0,0,deck-.038,length,width,.076)
  for(const a of [-1,1]){
   box('steel',0,a*width*.5,deck-.061,length,.038,.112)

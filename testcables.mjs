@@ -47,7 +47,7 @@ const main=cables.meshes.filter(m=>m.name==='Manguera_protectora')
 function check(){
  for(const mesh of cables.meshes){
   assert(mesh.userData.cable)
-  assert(pos(mesh).count<=300)
+  assert(pos(mesh).count<=600)
   assert(Number.isFinite(mesh.geometry.boundingSphere.radius))
   assert(mesh.geometry.boundingSphere.radius<4)
   assert(mesh.geometry.getAttribute('normal').array.every(Number.isFinite))
@@ -56,11 +56,15 @@ function check(){
   const mounts=clips().filter(c=>c.parent.parent===mesh.parent)
   const isFanuc=mesh.parent===arms[0].arm
   const indices=isFanuc?[0,7,12,19,26,31,37,41]:[0,7,12,18,25,30,36,41]
-  const r=isFanuc ? .021 : .011
+  const r=isFanuc ? .011 : .006
+  assert.equal(mesh.userData.diameterMM,r*2000)
+  const air=mesh.parent.getObjectByName("Linea_neumatica")
+  assert.equal(air.userData.diameterMM,isFanuc?8:5)
   for(const [i,index] of indices.entries()){
    const c=mounts[i],p=new Vector3(0,.89*r,0)
    p.applyQuaternion(c.quaternion).add(c.position).applyQuaternion(c.parent.quaternion).add(c.parent.position)
-   assert(center(mesh,index).distanceTo(p)<1e-6,'Detached '+c.name)
+   assert(center(mesh,index*2).distanceTo(p)<1e-6,'Detached '+c.name)
+   assert(Math.abs(new Vector3().fromBufferAttribute(pos(mesh),index*14).distanceTo(p)-r)<1e-6)
   }
   for(let i=1;i<pos(mesh).count/7;i++){
    const length=center(mesh,i).distanceTo(center(mesh,i-1))

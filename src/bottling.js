@@ -13,6 +13,25 @@ const capTop=deck+.455*scale
 export const fillView=['Llenado',[-2.25,-4.65,2.52],[-3.444,0,1.58],45]
 export const fillDetail=['Agua · Dosificación',[-3.36,-1.02,1.294],[-3.444,0,1.228],34]
 export const supplyView=['Sopladora PET',[-9.2,-4.38,2.94],[-12.02,0,1.47],46]
+export const packView=['Encajonado · PET',[3.06,-2.36,2.29],[4.015,.035,1.43],49]
+export const packDetail=['Pinza de botellas',[4.39,-1.47,2.48],[4.05,0,1.416],39]
+const placed=1.034,lift=1.605,arrival=4.35
+const range=(t,start,stop)=>smooth((t-start)/(stop-start))
+const interval=(start,finish)=>Array.from({length:finish-start+1},(_,i)=>i+start)
+
+// Each pair of indexing stops makes one case. The wrist axes and bottle
+// centres are sampled from the same stroke until release in the open case.
+function carriage(t,row){
+ const travel=range(t,14,25)-range(t,46,64)
+ const z=deck+.115*(1-range(t,0,4))+(lift-deck)*range(t,6,14)-
+  (lift-placed)*(range(t,25,34)-range(t,37,45))-(lift-deck-.115)*range(t,64,74)
+ return {x:coord(n)+(arrival-coord(n))*travel,y:(row?.082:-.082)*travel,z,
+  pitch:pitch+(.17-pitch)*travel,closed:range(t,4,6)-range(t,34,36)}
+}
+export function packingPose(frame){
+ const pick=Math.floor(frame/period)
+ return carriage(frame%period,pick%2)
+}
 
 function timing(frame){
  const f=Math.max(0,Math.min(end,frame))
@@ -31,9 +50,14 @@ export function lineStatus(frame){
  return {phase,fill:dose,jet,heads:3,cycle:step+1,bottles:(step+Number(t>=43))*3,speed:6*u*(1-u)*stroke*fps/travel}
 }
 export function bottlePose(group,lane,frame){
+ const pickup=(n-group)*period
+ if(frame>=pickup){
+  const {x,y,z,pitch}=carriage(Math.min(34,Math.max(6,frame-pickup)),(n-group)%2)
+  return {x:x+(lane-1)*pitch,y,z,yaw:0,fill:1,jet:0}
+ }
  const {step,u,jet,dose}=timing(frame),at=group+step
  const progress=Math.max(0,Math.min(n,at+smooth(u)))
- return {x:coord(progress)+ports[lane],y:0,yaw:0,fill:at===9?dose:+(at>9),jet:at===9?jet:0}
+ return {x:coord(progress)+ports[lane],y:0,z:deck,yaw:0,fill:at===9?dose:+(at>9),jet:at===9?jet:0}
 }
 
 // One cohort already on the line and one entering the enclosed blower. Their
@@ -49,30 +73,36 @@ function batches({cell,own,bottling,cyl,animate,paint}){
  const keys=(o,times,pose)=>{
   const frames=[...new Set([0,...times.filter(f=>f>0&&f<end),end])].sort((a,b)=>a-b)
   const data=frames.map(f=>[f,...pose(f)])
-  animate(o,data.map(([f,x,z])=>[f,x,0,z]))
+  animate(o,data.map(([f,x,z,,y=0])=>[f,x,y,z]))
   o.userData.keys.forEach((k,i)=>{k.s=data[i][3]})
   o.scale.fromArray(o.userData.keys[0].s)
  }
- for(let i=1-n;i<n;i++){
+ for(let i=1-n;i<=n;i++){
   const tray=cell('Trio_'+String(n+i).padStart(2,'0'),0,0,0,axis)
-  const enter=-i*period,leave=(n-i)*period
-  const samples=[enter-1,enter,leave-1,leave]
-  for(let f=Math.max(0,enter);f<Math.min(end,leave);f+=period){
+  const enter=-i*period,pickup=(n-i)*period
+  const leave=Math.floor(pickup/150)*150+136
+  const samples=[enter-1,enter,pickup,...interval(pickup+6,pickup+34),leave-1,leave]
+  for(let f=Math.max(0,enter);f<Math.min(end,pickup);f+=period){
    for(let t=hold;t<hold+travel;t+=2)samples.push(f+t)
    samples.push(f+hold+travel)
   }
   keys(tray,samples,f=>{
    const size=f<enter||f>=leave?small:1
-   return [bottlePose(i,1,f).x,deck,[size,size,size]]
+   const {x,y,z}=bottlePose(i,1,f)
+   return [x,z,[size,size,size],y]
   })
   const capTime=(11-i)*period,labelTime=(13-i)*period
-  own(tray)
   for(let j=0;j<3;j++){
    const bottle=cell('PET_'+(j+1),ports[j],0,0,tray)
    bottle.scale.setScalar(scale)
+   if(j!==1&&pickup<end)keys(bottle,interval(pickup+14,pickup+25),f=>{
+    const spread=bottlePose(i,j,f).x-bottlePose(i,1,f).x
+    return [spread,0,[scale,scale,scale]]
+   })
    waterBottle(bottle,f=>bottlePose(i,j,f),{end,fps,nozzle:.485,scale})
    // The neck ring stays on the PET during every processing step.
-   cyl('clear',ports[j],0,.397*scale,.044*scale,.006*scale,'z',16)
+   own(bottle)
+   cyl('clear',0,0,.397,.044,.006,'z',16)
    if(capTime<end){
     const lid=attach(bottle,'Tapon',cap,'red')
     keys(lid,Array.from({length:25},(_,t)=>t+capTime),f=>{
@@ -267,45 +297,105 @@ export function buildBottling(api){
  box('dark',0,0,2.249,.199,.802,.089);box('cyan',0,0,2.193,.153,.456,.022)
  box('blue',0,0,2.411,.247,.318,.24);hmi(0,-.447,1.729,.326)
 
- // The group disappears only inside the opaque first chamber. A partition
- // separates the PET indexing track from the independent carton outfeed.
- const packingLine=part('Empaquetadora_PACK',4.025,0,0,packing)
- shadow(0,0,0,3.75,2.78)
- for(const side of [-1,1]){
-  const y=side*.838
-  for(const x of [-1.233,1.233]){
-   cyl('tire',x,y,.046,.077,.092,'z',12)
-   box('steel',x,y,1.125,.088,.092,2.077)
-  }
-  if(side<0){
-   box('white',0,y,1.135,2.408,.06,2.052)
-   box('panel',0,y-.056,1.531,2.321,.069,1.072)
-   box('glass',-.608,y-.097,1.561,.932,.028,.831)
-   box('glass',.592,y-.097,1.561,.954,.028,.831)
-   for(const a of [-1,1]){
-    box('polish',a*.073,y-.126,1.561,.027,.063,.338)
-    for(let j=0;j<4;j++)box('dark',a*.523,y-.057,.31+j*.061,.776,.057,.027)
-   }
-  }else{
-   box('white',0,y,.618,2.408,.06,1.027)
-   box('panel',0,y,1.788,2.408,.06,.736)
-   box('steel',-.682,y,1.276,1.04,.061,.288)
-   box('steel',.991,y,1.276,.426,.061,.288)
-  }
- }
- for(const s of [-1,1]){
-  box('white',-1.228,s*.519,1.134,.08,.546,2.055)
-  box('white',1.224,s*.721,1.134,.08,.136,2.055)
- }
- box('white',-1.228,0,1.856,.08,.506,.612)
- box('white',-1.228,0,.439,.08,.506,.693)
- box('white',1.224,0,1.836,.08,1.409,.649)
- box('panel',-.112,0,1.491,.014,1.561,1.345)
- soft('white',0,0,2.389,2.609,1.853,.489,.048)
- box('red',0,-.944,2.394,2.536,.047,.287)
- lettering('05 / PACK',0,-.971,2.394,1.389,.171)
- for(let i=0;i<3;i++)box('panel',0,-.426+i*.426,2.657,2.176,.282,.052)
- hmi(.877,-1.041,1.628,.412);beacon(-1.063,-.533,2.628)
+ // A rear-mounted cantilever leaves the carton inlet and discharge clear.
+ gantry(api)
  batches(api)
  return {at:lineStatus}
+}
+
+function gantry({cell,own,packing,box,soft,cyl,pipe,lettering,animate,collider,shadow,beacon}){
+ const frame=cell('Portico_encajonado',0,0,0,packing)
+ const part=(name,parent=frame)=>{
+  const o=cell(name,0,0,0,parent);own(o);return o
+ }
+ const keys=(o,times,pose)=>{
+  const frames=[]
+  for(let n=0;n<16;n++)for(const t of times)frames.push(n*period+t)
+  frames.push(end)
+  const data=frames.map(f=>[f,...pose(packingPose(f))])
+  animate(o,data.map(([f,x,y,z])=>[f,x,y,z]))
+  data.forEach((v,i)=>{if(v[4])o.userData.keys[i].s=[1,1,v[4]]})
+  o.scale.fromArray(o.userData.keys[0].s)
+ }
+ const xy=[0,...interval(14,25),...interval(46,64)]
+ const vertical=[...interval(0,4),...interval(6,14),...interval(25,34),...interval(37,45),...interval(64,74)]
+ for(const [i,x] of [2.67,3.75].entries()){
+  const post=part('Montante_'+(i+1))
+  post.position.set(x,.68,0)
+  shadow(0,0,0,.81,.76)
+  collider(post,'fixed',95,'box',[.07,.08,1.36],[0,0,1.36])
+  box('dark',0,0,.032,.336,.304,.062)
+  box('steel',0,0,1.368,.143,.163,2.675)
+  box('white',0,-.087,1.306,.118,.016,2.382)
+  for(const s of [-1,1]){
+   box('dark',s*.047,-.098,1.306,.006,.008,2.378)
+   for(const a of [-1,1])cyl('zinc',s*.115,a*.099,.073,.018,.023,'z',6)
+  }
+  box('yellow',0,0,.281,.169,.185,.433)
+  box('dark',0,0,2.603,.164,.199,.213)
+  box('steel',0,-.08,2.674,.159,.217,.092)
+  pipe('zinc',[0,-.034,2.216],[0,-.2,2.521],.032)
+ }
+ own(frame)
+ box('white',3.755,.49,2.582,2.422,.183,.263)
+ box('dark',3.755,.385,2.566,2.383,.033,.179)
+ for(const z of [2.519,2.62])cyl('polish',3.755,.365,z,.019,2.379,'x',12)
+ for(const x of [2.587,4.918])box('blue',x,.462,2.568,.098,.254,.296)
+ cyl('zinc',2.535,.468,2.581,.098,.095,'x')
+ cyl('blue',2.355,.468,2.581,.104,.271,'x')
+ box('dark',2.212,.468,2.581,.024,.169,.169)
+ beacon(2.71,.501,2.703)
+ box('teal',3.332,.482,2.801,1.274,.095,.189)
+ lettering('05 / CASE',3.332,.43,2.801,.963,.101)
+ box('steel',3.155,0,.458,.128,.33,.788)
+ box('tire',3.155,0,.037,.234,.457,.072)
+ box('dark',3.886,0,1.063,.036,.332,.084)
+ for(const a of [-1,1]){
+  box('panel',3.838,a*.164,1.086,.081,.061,.291)
+  box('cyan',3.838,a*.132,1.142,.022,.005,.033)
+ }
+ const carriageX=part('Carro_X')
+ box('zinc',0,.318,2.572,.322,.082,.241)
+ box('blue',0,.143,2.581,.307,.324,.104)
+ for(const sign of [-1,1]){
+  cyl('steel',sign*.087,.007,2.497,.023,.559,'y',12)
+  box('dark',0,.011+sign*.229,2.497,.248,.041,.087)
+ }
+ keys(carriageX,xy,p=>[p.x,0,0])
+ const carriageY=part('Carro_Y',carriageX)
+ box('dark',0,0,2.458,.289,.173,.132)
+ box('blue',0,0,2.354,.264,.152,.108)
+ cyl('steel',0,0,2.285,.065,.064)
+ for(const a of [-1,1])cyl('zinc',a*.096,0,2.298,.023,.048)
+ box('mint',.083,-.078,2.356,.059,.006,.017)
+ keys(carriageY,xy,p=>[0,p.y,0])
+ const cylinder=part('Corredera_vertical',carriageY)
+ cyl('polish',0,0,.5,.041,1,'z',14)
+ for(const a of [-1,1])cyl('zinc',a*.096,0,.5,.016,1,'z',10)
+ keys(cylinder,vertical,p=>[0,0,p.z+.635,2.28-p.z-.635])
+ const beam=part('Carro_Z',carriageY)
+ box('zinc',0,0,.605,.831,.109,.081)
+ box('dark',0,0,.661,.244,.124,.038)
+ for(const z of [.566,.616])cyl('polish',0,-.061,z,.009,.796,'x',10)
+ for(const a of [-1,1])box('blue',.409*a,0,.59,.041,.124,.116)
+ keys(beam,vertical,p=>[0,0,p.z])
+ for(let i=0;i<3;i++){
+  const tool=part('Cabezal_'+(i+1),beam)
+  soft('teal',0,0,.552,.123,.14,.088,.011)
+  cyl('zinc',0,0,.487,.043,.059)
+  cyl('polish',0,0,.425,.026,.089)
+  for(const a of [-1,1])cyl('steel',a*.04,0,.438,.008,.153,'z',10)
+  box('dark',0,0,.365,.095,.151,.039)
+  box('yellow',0,-.078,.367,.082,.007,.024)
+  box('mint',0,-.073,.544,.044,.008,.012)
+  for(const a of [-1,1])cyl('dark',a*.038,-.071,.562,.006,.008,'y',6)
+  if(i!==1)keys(tool,xy,p=>[(i-1)*p.pitch,0,0])
+  for(const side of [-1,1]){
+   const claw=part(side<0?'Mordaza_A':'Mordaza_B',tool)
+   box('steel',0,0,.334,.054,.023,.023)
+   box('zinc',0,side*.002,.307,.042,.011,.051)
+   box('rubber',0,-side*.007,.29,.037,.007,.016)
+   keys(claw,[0,...interval(4,6),...interval(34,36)],p=>[0,side*(.0402+.022*(1-p.closed)),0])
+  }
+ }
 }

@@ -26,6 +26,64 @@ Ejecuta `workflow.line` y luego `workflow.run`. Usa `workflow.step` para avanzar
 
 Para comprobar ambos caminos del grafo, las órdenes de los ejes, las colisiones y el intérprete, ejecuta `node testline.mjs` con las dependencias de desarrollo instaladas. La comparación de masas se prueba por separado con `node testwalls.mjs`.
 
+## Inspeccionar procesos
+
+Estos ejemplos son independientes del programa de 27 pasos. Abre Nova Cola y sal de la simulación manual. En el Copilot, usa una orden de la tabla para encuadrar la operación y arrancar la reproducción. El parámetro `slow` activa la cámara lenta a ¼×. Para recuperar la velocidad normal, pulsa **¼×** en el panel o repite la orden con `"slow":false`.
+
+| Vista a ¼× | Orden |
+| --- | --- |
+| [Cuba sobre el MiR](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&slow=1) | `/factory.process {"type":"tank","play":true,"slow":true}` |
+| [Giro del MiR en primer plano](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&detail=1&slow=1) | `/factory.process {"type":"tank","play":true,"detail":true,"refraction":true,"slow":true}` |
+| [Llenado de botellas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1) | `/factory.process {"type":"fill","play":true,"slow":true}` |
+| [Alimentación de cajas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton&slow=1) | `/factory.process {"type":"carton","play":true,"slow":true}` |
+| [Encajonado de dos filas de tres PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=pack&slow=1) | `/factory.process {"type":"pack","play":true,"slow":true}` |
+| [Cierre de solapas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=close&slow=1) | `/factory.process {"type":"close","play":true,"slow":true}` |
+| [Flejado doble](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=strap&slow=1) | `/factory.process {"type":"strap","play":true,"slow":true}` |
+
+Para cambiar solo el encuadre del proceso, usa `factory.camera` con el índice de la vista. Por ejemplo, `/factory.camera {"index":19}` encuadra el pórtico, el índice 21 corresponde a las solapas y el 20 al flejado.
+
+También puedes usar `preforms`, `source` y `curtain` en `type` para ver la alimentación de preformas, la sopladora y la cortina. Para leer el estado del fotograma actual sin mover la cámara, omite `play` y `slow`. Prueba `/factory.process {"type":"strap"}`. El valor `strap.phase` indica la fase de la flejadora y `strap.tension` el avance del tensado de 0 a 1. El campo `stock` indica cuántas cajas hay en el [pulmón de acumulación](LEEME.md#encajonado-y-flejado). Las entradas y salidas se contabilizan sin seguimiento individual en el interior.
+
+En **Flujos**, añade un nodo **Procesos de la fábrica** con `type` igual a `pack`, y activa `play` y `slow`. Conecta un nodo de espera y después otro **Procesos de la fábrica** con solo `type` igual a `pack`. Guarda la lectura en `lote`. Usa `$lote.bottles` en un nodo posterior para distinguir entre caja vacía, primera fila de tres y carga completa de seis. La espera se mide en segundos reales, también en cámara lenta.
+
+Para repetir una lectura en el mismo instante, sustituye la espera por **Línea de tiempo** con `playing` desactivado y un fotograma concreto. Estos puntos de la fábrica original permiten comprobar cada operación. En Copilot ejecuta primero la orden de cámara y después la de la columna central.
+
+| Proceso activo | Pausar y situar la línea | Lectura esperada |
+| --- | --- | --- |
+| `tank` | `/timeline.set {"frame":80,"playing":false}` | El MiR gira, hay gotas en vuelo y el volumen total sigue en 62 L. |
+| `fill` | `/timeline.set {"frame":24,"playing":false}` | Los tres chorros están activos, con gotas y burbujas. |
+| `pack` | `/timeline.set {"frame":109,"playing":false}` | Hay seis botellas en la caja y la pinza empieza a retirarse. |
+| `close` | `/timeline.set {"frame":130,"playing":false}` | Las solapas cortas ya están plegadas y las largas están girando. |
+| `strap` | `/timeline.set {"frame":194,"playing":false}` | El tensado está completo y el cabezal está en soldadura y corte. |
+
+La encajonadora y la flejadora trabajan en paralelo. En el fotograma 194, por ejemplo, `phase` describe la carga de la siguiente caja y `strap.phase` describe el flejado de la anterior.
+
+Para abrir la flejadora desde otro cliente MCP, pasa a `axis_run` estos argumentos con `params` como texto JSON.
+
+```json
+{"command":"factory.process","params":"{\"type\":\"strap\",\"play\":true,\"slow\":true}"}
+```
+
+## Comparar la refracción
+
+En WebGL 2, abre el giro con `/factory.process {"type":"tank","play":true,"detail":true,"refraction":true,"slow":true}`. La opción `detail` junto con `play` inicia el seguimiento en primer plano en el fotograma 73. Después ejecuta estas órdenes en el Copilot, de una en una.
+
+| Orden | Resultado |
+| --- | --- |
+| `/timeline.set {"frame":80,"playing":false}` | Congela la ola durante el giro. |
+| `/factory.process {"type":"tank","refraction":false}` | Desactiva la desviación óptica del fondo y devuelve las lecturas del fotograma. |
+| `/factory.process {"type":"tank","refraction":true}` | Vuelve a activar el efecto. Compara los contornos del fondo con la imagen anterior. Los campos `litres`, `crest`, `trough` y `droplets` mantienen sus valores. |
+| `/render.live {"enabled":true}` | Añade reflejos y oclusión de contacto en pantalla. El botón **RT** controla este mismo efecto. |
+| `/render.live {"enabled":false}` | Apaga **RT** y conserva el ajuste de **Refracción**. |
+
+El parámetro opcional `refraction` cambia la casilla compartida por la cuba y los envases. Omitirlo conserva el ajuste. La respuesta indica si está habilitado en el visor. En el visor por CPU siempre devuelve `false`. Este ajuste deja intactos los [motores de imagen fija](LEEME.md#render-y-rendimiento).
+
+En un nodo **Procesos de la fábrica** usa los mismos parámetros. Desde un cliente MCP, estos argumentos de `axis_run` inician el giro con la refracción activada.
+
+```json
+{"command":"factory.process","params":"{\"type\":\"tank\",\"play\":true,\"detail\":true,\"refraction\":true,\"slow\":true}"}
+```
+
 ## Ensayo de la cortina
 
 Este segundo ejemplo aplica tejido a la [cortina de tiras](LEEME.md#cortina-de-tiras), inicia el paso del MiR y toma una lectura del desvío. Guarda tu programa anterior. Con Nova Cola abierta, copia el JSON en `cortina.axisflow.json` y cárgalo en **Flujos → Archivo de flujo → Abrir flujo…**. Pulsa **Ejecutar**. El nodo ST convierte metros a centímetros.

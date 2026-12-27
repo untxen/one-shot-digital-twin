@@ -3,6 +3,12 @@ import {MeshBVH} from 'three-mesh-bvh'
 const V=T.Vector3,C=T.Color
 const clamp=x=>Math.max(0,Math.min(1,x))
 const tone=x=>Math.round(255*Math.pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)),1/2.2))
+function absorb(weight,medium,distance){
+ const [r,g,b]=medium.absorption
+ weight.r*=Math.exp(-r*distance)
+ weight.g*=Math.exp(-g*distance)
+ weight.b*=Math.exp(-b*distance)
+}
 export function cpuRender(d,report){
  const {width:w,height:h,samples,lights,materials}=d
  const g=new T.BufferGeometry()
@@ -18,9 +24,66 @@ export function cpuRender(d,report){
   l.c=new C().fromArray(l.color).multiplyScalar(l.intensity)
   l.u=new V().fromArray(l.u);l.v=new V().fromArray(l.v)
  }
- const shade=(ray,bounce)=>{
-  const hit=bvh.raycastFirst(ray,T.DoubleSide,eps)
+ const gap=Math.min(eps,.00005),budget=samples>1?8:d.reflections?6:4
+ const optics=hit=>materials[d.ids[hit.faceIndex]].optics
+ // Transparent skins do not cast an opaque silhouette on the tank bottom.
+ // Use a bounded straight visibility ray for direct light, without caustics.
+ function blocked(distance){
+  let near=eps
+  for(let i=0;i<=budget;i++){
+   const hit=bvh.raycastFirst(shadow,T.DoubleSide,near,distance-eps)
+   if(!hit)return false
+   if(!optics(hit))return true
+   near=hit.distance+gap
+  }
+  return true
+ }
+ // Trace a single transmitted path. Fresnel's reflected lobe samples the
+ // environment; only total internal reflection redirects the whole path.
+ // No branching ray tree, even when looking through several bottles.
+ function shade(ray,bounce){
+  let hit=bvh.raycastFirst(ray,T.DoubleSide,eps)
   if(!hit)return bg.clone()
+  if(!optics(hit))return solid(ray,hit,bounce)
+  const path=ray.clone(),weight=new C(1,1,1),refl=new C(0,0,0)
+  let medium=null
+  for(let i=0;i<budget;i++){
+   const layer=optics(hit),n=(hit.normal||hit.face.normal).clone().normalize()
+   const v=path.direction
+   if(!n.lengthSq())n.copy(hit.face.normal)
+   if(n.dot(v)>0)n.negate()
+   const n1=medium?.ior||1,n2=layer.sheet||!medium?layer.ior:1
+   const eta=n1/n2,cosIn=clamp(-n.dot(v))
+   const k=1-eta*eta*(1-cosIn*cosIn)
+   path.origin.copy(hit.point)
+   if(k<=0){
+    v.reflect(n)
+   }else{
+    const cosOut=Math.sqrt(k)
+    const rs=(n1*cosIn-n2*cosOut)/(n1*cosIn+n2*cosOut)
+    const rp=(n2*cosIn-n1*cosOut)/(n2*cosIn+n1*cosOut)
+    let fresnel=.5*(rs*rs+rp*rp)
+    if(layer.sheet)fresnel=2*fresnel/(1+fresnel)
+    refl.add(scratch.copy(bg).multiply(weight).multiplyScalar(fresnel))
+    weight.multiplyScalar(1-fresnel)
+    const bend=v.clone().multiplyScalar(eta).addScaledVector(n,eta*cosIn-cosOut).normalize()
+    if(layer.sheet){
+     const len=layer.sheet/cosOut
+     absorb(weight,layer,len)
+     path.origin.addScaledVector(bend,len)
+    }else{
+     v.copy(bend)
+     medium=medium?null:layer
+    }
+   }
+   hit=bvh.raycastFirst(path,T.DoubleSide,gap)
+   if(!hit)break
+   if(medium)absorb(weight,medium,hit.distance)
+   if(!optics(hit))return refl.add(solid(path,hit,bounce).multiply(weight))
+  }
+  return refl.add(weight.multiply(bg))
+ }
+ function solid(ray,hit,bounce){
   const m=materials[d.ids[hit.faceIndex]],p=hit.point,n=(hit.normal||hit.face.normal).clone().normalize()
   if(!n.lengthSq())n.copy(hit.face.normal)
   if(n.dot(ray.direction)>0)n.negate()
@@ -49,7 +112,7 @@ export function cpuRender(d,report){
    const nl=n.dot(L)
    if(nl<=0||factor<=0)continue
    shadow.direction.copy(L)
-   if(l.shadow&&bvh.raycastFirst(shadow,T.DoubleSide,eps,distance-eps))continue
+   if(l.shadow&&blocked(distance))continue
    H.copy(L).sub(ray.direction).normalize()
    const spec=Math.pow(Math.max(0,n.dot(H)),exponent)*(exponent+2)/8
    const f=nl*factor/Math.PI,k=1-metal*.91
