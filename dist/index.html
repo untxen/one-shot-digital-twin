@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-production"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-final2"></head>
 <body>
 <header>
  <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
  <nav id="nav"></nav>
  <button class="factoryLink" data-act="factory" data-i="Factory" title="Abrir la planta de embotellado Nova Cola"><span>Fábrica</span></button><div class="file" id="filename"></div>
- <div class="actions"><button class="btn modebtn" id="openSignals" title="Conexiones y variables industriales" aria-label="Señales" data-i="Cable"><span>Señales</span></button><button id="openFlow" class="btn modebtn" title="Flujos de simulación" aria-label="Flujos" data-i="Workflow"><span>Flujos</span></button><button id="openPilot" class="btn modebtn" title="Copilot de Axis" aria-label="Copilot" data-i="Sparkles"><span>Copilot</span></button><i></i><button data-act="undo" data-i="Undo2" title="Deshacer (Ctrl+Z)"></button><button data-act="redo" data-i="Redo2" title="Rehacer (Ctrl+Y)"></button><i></i>
+ <div class="actions"><button class="btn modebtn" id="openSignals" title="Conexiones y variables industriales" aria-label="Señales" data-i="Cable"><span>Señales</span></button><button id="openModels" class="btn modebtn" title="Modelos matemáticos · FMI / FMU" aria-label="Modelos FMI" data-i="ChartSpline"><span>Modelos FMI</span></button><button id="openFlow" class="btn modebtn" title="Flujos de simulación" aria-label="Flujos" data-i="Workflow"><span>Flujos</span></button><button id="openPilot" class="btn modebtn" title="Copilot de Axis" aria-label="Copilot" data-i="Sparkles"><span>Copilot</span></button><i></i><button data-act="undo" data-i="Undo2" title="Deshacer (Ctrl+Z)"></button><button data-act="redo" data-i="Redo2" title="Rehacer (Ctrl+Y)"></button><i></i>
  <button class="btn muted" data-act="open" data-i="FolderOpen" title="Abrir (Ctrl+O)"><span>Abrir</span></button>
  <button class="btn accent" data-act="save" data-i="Save" title="Guardar como (Ctrl+S)"><span>Guardar</span></button></div>
 </header>
@@ -27,7 +27,7 @@
    </div>
    <div class="bar tools" id="tools"></div>
    <svg id="axes" viewBox="0 0 90 90" aria-label="Orientación de cámara"></svg>
-   <div id="tour" hidden><button id="tourPlay" title="Iniciar visita" data-i="Clapperboard">Visita</button><select id="station" aria-label="Cámara de fábrica"></select><button id="impact" data-i="Zap" title="Repetir la colisión del MiR 100">Impacto</button><button id="waterButton" title="Ver el movimiento del agua en el MiR">Agua</button><button id="cncButton" aria-controls="machinePanel" aria-expanded="false" title="Ver el mecanizado y el cambio de pieza">CNC</button><button id="palletButton" aria-controls="dispatch" aria-expanded="false" title="Seguir el relevo de palés" data-i="PackageCheck">Palés</button><span id="contacts"></span></div>
+   <div id="tour" hidden><button id="tourPlay" title="Iniciar visita" data-i="Clapperboard">Visita</button><button id="walkButton" data-i="Footprints" title="Recorrer la fábrica en primera persona" aria-label="Caminar en primera persona">Caminar</button><select id="station" aria-label="Cámara de fábrica"></select><button id="impact" data-i="Zap" title="Repetir la colisión del MiR 100">Impacto</button><button id="waterButton" title="Ver el movimiento del agua en el MiR">Agua</button><button id="cncButton" aria-controls="machinePanel" aria-expanded="false" title="Ver el mecanizado y el cambio de pieza">CNC</button><button id="palletButton" aria-controls="dispatch" aria-expanded="false" title="Seguir el relevo de palés" data-i="PackageCheck">Palés</button><span id="contacts"></span></div>
    <section id="wallPanel" aria-label="Comparar muros de cajas" hidden></section>
    <section id="processPanel" aria-label="Proceso industrial" hidden></section>
    <section id="machinePanel" aria-label="Control del centro de mecanizado" hidden></section>
@@ -81,9 +81,11 @@
 </main>
 <footer><span class="ready" id="engine"></span><i></i><span id="stats"></span><div class="grow"></div><span class="hints"><span data-i="Mouse"></span> Orbitar <kbd>Mayús</kbd> + arrastrar para desplazar <span data-i="ZoomIn"></span> Rueda para acercar</span><div class="grow"></div><span id="units"></span><i></i><span data-i="Cpu"></span><button data-act="quality" id="gpu" title="Calidad del visor">WebGL 2</button><button data-act="help" data-i="CircleHelp" title="Atajos de teclado"></button></footer>
 <div id="popup" hidden></div><div id="toast" hidden></div>
+<dialog id="gallery" aria-label="Galería de demos"></dialog>
+<dialog id="models" aria-label="Editor de modelos FMI y FMU"></dialog>
 <dialog id="io" aria-label="Señales industriales"></dialog>
 <dialog id="modal"></dialog>
 <input type="file" hidden id="files" multiple><input type="file" hidden id="folder" multiple webkitdirectory>
 <input type="file" id="hdrInput" hidden accept=".hdr,.exr,.png,.jpg,.jpeg">
-<script type="module" src="start.js?v=1.0.0-production"></script>
+<script type="module" src="start.js?v=1.0.0-final2"></script>
 </body></html>

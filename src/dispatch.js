@@ -9,7 +9,7 @@ export function dispatchPanel({$,esc,icon,state,replay}){
   if(host.hidden)return
   const report=state()
   if(!report){open(false);return}
-  const {phase,pallets,full,empty,seconds}=report
+  const {phase,pallets,trucks,full,empty,seconds}=report
   const clock=$('#dispatchClock'),whole=Math.floor(seconds)
   if(clock.dataset.seconds!==String(whole)){
    clock.dataset.seconds=String(whole)
@@ -18,7 +18,10 @@ export function dispatchPanel({$,esc,icon,state,replay}){
   const tag=JSON.stringify([phase,pallets,full,empty])
   if(previous===tag)return
   previous=tag
-  $('#dispatchPhase').textContent=phase
+  const stage=$('#dispatchPhase')
+  if(trucks)stage.innerHTML=trucks.map(t=>
+   `<div title="AGIBOT G2 · ${esc(t.id)} · ${t.reserve} palés en reserva"><b>${esc(t.station)} · ${esc(t.id)}</b> · ${esc(t.phase)}</div>`).join('')
+  else stage.textContent=phase
   $('#dispatchTotal').textContent=full+(full===1?' completo · ':' completos · ')+empty+(empty===1?' vacío':' vacíos')
   $('#dispatchList').innerHTML=[...pallets].sort((a,b)=>Number(a.state==='Disponible')-Number(b.state==='Disponible')).map(({id,station,state,boxes})=>
    `<div class="dispatchRow"><b>${esc(id)}</b><div><span>${esc(station)}</span><small>${esc(state)}</small></div><strong title="Bultos en el palé">${esc(boxes)} ${icon('Package',13,boxes?'#f7bc81':'#8c99aa')}</strong></div>`).join('')

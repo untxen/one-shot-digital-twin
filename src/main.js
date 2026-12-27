@@ -5,15 +5,33 @@ import {curtainPresets} from './curtain.js'
 import {applyAt} from './animation.js'
 import {machiningPanel} from './cnc-panel.js'
 import {dispatchPanel} from './dispatch.js'
+import {mountWalk} from './walk.js'
+import {onboarding,firstVisit} from './onboarding.js'
+import {mountGallery} from './gallery.js'
+import {mountModels} from './models.js'
 import {mountSignals} from './signals.js'
 import {geometryInfo,fromTriangles,editGeometry} from './mesh.js'
 import {lights,studios,studio,lamp} from './lighting.js'
+import {defaultPlantLight,rememberLight} from './walk-lights.js'
 import {makeRobot} from './kinematics.js'
 import {fetchPackage,search} from './catalog.js'
 import {assembly,material,group,presets} from './robot.js'
 import {Viewer} from './view.js'
 import glyphs from './icons.json'
 import {readStage,writeStage,plainStage,collectDrop,download,canNative} from './io.js'
+const visitMode=document.querySelector('meta[name="easy-twin-visit"]')?.content==='1'
+let visitToken=''
+if(visitMode){
+ document.body.classList.add('visitMode')
+ const viaInvite=new URLSearchParams(location.search).get('walk')==='1'
+ const fragment=new URLSearchParams(viaInvite?location.hash.slice(1):'')
+ visitToken=fragment.get('visit')||''
+ try{
+  if(fragment.has('visit')){sessionStorage.removeItem('axis.visit.token');sessionStorage.removeItem('axis.visit.id')}
+  else if(viaInvite)visitToken=sessionStorage.getItem('axis.visit.token')||''
+ }catch{}
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+}
 const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)]
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function icon(name,size=16,color='currentColor'){
@@ -64,7 +82,7 @@ function menus(a){
  Añadir:[['catalog','SimReady Central','Boxes'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
  Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
  Vista:[['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
- Ayuda:[['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
+ Ayuda:[['quickguide','Guía rápida','Compass'],['gallery','Galería de demos','Images'],['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
  space:[['world','Global','Globe2'],['local','Local','Box']],
  filter:[['all','Todos los objetos','List'],['meshes','Mallas','Box'],['bodies','Cuerpos rígidos','Cuboid'],['joints','Articulaciones','Waypoints']],
@@ -82,16 +100,17 @@ function setup(){
  $('#tools').innerHTML=tools.map(t=>t?`<button data-act="${t[0]}" title="${t[2]}" aria-label="${t[2]}">${icon(t[1])}</button>`:'<i></i>').join('')+act('panelL','','ListTree','mobileL')+act('panelR','','SlidersHorizontal','mobileR')
  document.addEventListener('pointerdown',e=>{if(!popup.contains(e.target))popup.hidden=true})
  document.addEventListener('click',e=>{
+  if(visitMode||walkUI?.active)return
   const b=e.target.closest('[data-act]')
   if(b&&!b.disabled){popup.hidden=true;route(b.dataset.act,b)}
  })
- view=new Viewer($('#view'),{pick:o=>select(o),before:()=>{pause();bookmark=snapshot()},after:()=>{if(bookmark){markTransform();commit(bookmark);bookmark=null}},move:()=>{updateTF();view.invalidate()},context:(o,e)=>{select(o);menu(menus(o?'more':'add'),null,e.clientX,e.clientY)}})
+ view=new Viewer($('#view'),{pick:o=>{if(!visitMode&&!walkUI?.active)select(o)},before:()=>{pause();bookmark=snapshot()},after:()=>{if(bookmark){markTransform();commit(bookmark);bookmark=null}},move:()=>{updateTF();view.invalidate()},context:(o,e)=>{if(visitMode||walkUI?.active)return;select(o);menu(menus(o?'more':'add'),null,e.clientX,e.clientY)}})
  $('#axes').onclick=e=>{let a=e.target.closest('[data-axis]');if(a)view.orient(a.dataset.axis)}
  $('#filter').oninput=renderTree
  $('#files').onchange=$('#folder').onchange=e=>{const files=Array.from(e.target.files);e.target.value='';openFiles(files)}
- for(const type of ['dragenter','dragover'])document.addEventListener(type,e=>{e.preventDefault();if(!sim&&!busy&&!trace&&e.dataTransfer.types.includes('Files'))$('#drop').hidden=false;else if(e.dataTransfer.types.includes('application/x-axis-asset'))e.dataTransfer.dropEffect='copy'})
+ for(const type of ['dragenter','dragover'])document.addEventListener(type,e=>{e.preventDefault();if(visitMode||walkUI?.active)return;if(!sim&&!busy&&!trace&&e.dataTransfer.types.includes('Files'))$('#drop').hidden=false;else if(e.dataTransfer.types.includes('application/x-axis-asset'))e.dataTransfer.dropEffect='copy'})
  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=true})
- document.addEventListener('drop',async e=>{e.preventDefault();$('#drop').hidden=true;if(sim||busy||trace)return;const asset=e.dataTransfer.getData('application/x-axis-asset');if(asset){if($('#view').contains(e.target))insertAsset(+asset,dropPosition(e));return}try{const f=await collectDrop(e.dataTransfer);if(f.length)confirmReplace(()=>openFiles(f))}catch(e){error(e)}})
+ document.addEventListener('drop',async e=>{e.preventDefault();$('#drop').hidden=true;if(visitMode||walkUI?.active||sim||busy||trace)return;const asset=e.dataTransfer.getData('application/x-axis-asset');if(asset){if($('#view').contains(e.target))insertAsset(+asset,dropPosition(e));return}try{const f=await collectDrop(e.dataTransfer);if(f.length)confirmReplace(()=>openFiles(f))}catch(e){error(e)}})
  document.addEventListener('keydown',keyDown)
  for(const handle of $$('.resize'))handle.onpointerdown=e=>{
   const a=handle.dataset.size
@@ -114,7 +133,7 @@ function setup(){
  new ResizeObserver(()=>{if(doc)timeline()}).observe(ticks)
  if(view.software)$('#gpu').textContent='Visor CPU'
  view.lighting.warn=notice
- const options=new URLSearchParams(location.search)
+ const options=new URLSearchParams(visitMode?'walk=1&play=0':location.search)
  const welcome=!options.has('demo')&&!options.has('program')
  const factoryRequested=welcome||options.get('demo')==='factory'
  if(factoryRequested){
@@ -126,15 +145,55 @@ function setup(){
  processUI=processPanel({$,icon,esc,view,config:curtainEditor,ride:f=>plantModule.followCase(view,f),replay:(key,slow,detail)=>processReplay(key,slow,detail).catch(error)})
  $('#waterButton').onclick=()=>processReplay('tank').catch(error)
  $('#impact').onclick=()=>impact().catch(error)
+ walkUI=mountWalk({view,icon,notice,visitToken,playing:()=>play,playback,pause:()=>pause(true),getPilot:()=>pilotUI,context:walkContext,prepare:()=>{
+  if(!doc.factory||sim||trace||busy)throw Error('Abre la fábrica fuera de Simular y del render.')
+  pilotUI?.stopVoice()
+  setTour(false);trackDriver=false
+  if(preview?.trial){pause();station(0)}
+  machineUI?.show(false);processUI?.close();dispatchUI?.open(false)
+ }})
+ visitToken=''
  $('#tourPlay').onclick=()=>setTour(!visiting)
  $('#station').onchange=e=>{
   changeStation(+e.target.value)
  }
- view.renderer.domElement.addEventListener('pointerdown',()=>{machineUI.manual();processUI.manual();if(visiting)setTour(false)})
- if(factoryRequested)loadFactory(welcome&&!view.software&&options.get('play')!=='0'||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1').then(()=>processIndex(options.get('process'))?processReplay(options.get('process'),options.get('slow')==='1',options.get('detail')==='1'):options.get('cables')==='1'?station(12):options.has('cnc')?replayCNC(options.get('cnc')):options.get('pallets')==='1'?replayPallets():options.has('impact')&&impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})).catch(error)
+ view.renderer.domElement.addEventListener('pointerdown',()=>{trackDriver=false;machineUI.manual();processUI.manual();if(visiting)setTour(false)})
+ const panel=options.get('panel')
+ const boot=async()=>{
+  if(factoryRequested){
+   const auto=welcome&&!view.software&&!options.has('model')&&!options.has('gallery')&&!panel&&options.get('play')!=='0'
+   await loadFactory(auto||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1')
+   if(!visitMode&&!options.has('walk')&&(options.get('guide')==='1'||(!location.search&&!location.hash&&firstVisit()))){openTour();return}
+   if(options.get('walk')==='1'){
+    await walkUI.action({enabled:true})
+    if(!visitMode&&options.has('guide'))walkUI.guide()
+    return
+   }
+   if(options.has('pallet'))return startAt(29,0)
+   if(options.has('forklift'))return startAt(30,0)
+   if(options.has('guard'))return startAt(31,0)
+   if(options.has('petin'))return startAt(32,136)
+   if(options.has('conveyor'))return startAt(22,126)
+   if(options.has('hmi'))return startAt(options.get('hmi')==='cnc'?25:24,options.get('hmi')==='cnc'?77:23)
+   if(options.has('qa'))return startAt(26,41)
+   if(options.has('label')){pause();return startAt(27,1020)}
+   if(options.has('machines'))return startAt(28,26)
+   if(options.has('g2'))return startAt(23,466)
+   if(processIndex(options.get('process')))return processReplay(options.get('process'),options.get('slow')==='1',options.get('detail')==='1')
+   if(options.get('cables')==='1')return station(12)
+   if(options.has('cnc'))return replayCNC(options.get('cnc'))
+   if(options.get('pallets')==='1')return replayPallets()
+   if(options.has('impact'))return impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})
+  }
+  if(panel==='signals')return signalsUI.action('signal.open',{})
+  if(panel==='copilot')return $('#openPilot').click()
+  if(['layers','lighting','catalog','trace'].includes(panel))return route(panel,control(panel))
+ }
+ Promise.resolve().then(boot).catch(error)
  requestAnimationFrame(animate)
 }
 function install(data){
+ walkUI?.stop()
  stopSim();pause();doc=data
  dispatchUI?.open(false);processUI?.close();$('#waterButton').hidden=!data.tank
  machineUI?.show(false);$('#cncButton').hidden=!data.cnc
@@ -144,7 +203,7 @@ function install(data){
  doc.gravity??=9.81/doc.unit;doc.ground??=true;doc.root.traverse(o=>{o.userData.initial??=pose(o)})
  frame=doc.start;plantAO?.dispose();view.load(doc)
  plantAO=doc.factory?plantModule.factoryShadows?.(view):null
- signalsUI?.reset()
+ signalsUI?.reset();modelsUI?.sceneChange()
  stack=[];future=[];revision=saved=0;map.clear();expanded.clear()
  mixer=null;playingClips=[]
  if(doc.root.animations?.length){
@@ -474,6 +533,7 @@ function setFrame(n){
  if(mixer){for(const a of playingClips){a.paused=false;a.enabled=true}mixer.setTime((frame-doc.start)/doc.fps)}
  for(const o of moving)applyAt(o,frame)
  doc.liquid?.setFrame(frame)
+ if(trackDriver&&doc.factory&&!walkUI?.active)plantModule.factoryCamera(view,23,0,frame)
  if(jump){doc.cables?.reset();doc.curtain?.reset(frame)}
  updateFrame();updateTF();view.invalidate()
 }
@@ -538,6 +598,9 @@ async function impact(p={}){
  await playback()
  return {camera:plantModule.views[8][0],physics:true,...preview.read()}
 }
+function startAt(i,n){
+ setFrame(n);changeStation(i)
+}
 function changeStation(i){
  setTour(false)
  if(i===8)return impact().catch(error)
@@ -557,7 +620,10 @@ let last=0
 function animate(now){
  requestAnimationFrame(animate)
  const dt=Math.min(.1,(now-last)/1000);last=now
- if(play){
+ if(visitMode){
+  const n=walkUI?.roomFrame?.()
+  if(n!=null)setFrame(n)
+ }else if(play){
   const elapsed=dt*((preview?.trial?preview.rate:processUI?.rate)||1)
   let n=frame+doc.fps*elapsed
   const wrap=n>doc.end&&loop
@@ -565,6 +631,7 @@ function animate(now){
   setFrame(n)
   if(preview){if(wrap)preview.reset();const done=preview.step(elapsed);contacts();if(done&&preview.trial)pause(true)}
  }
+ modelsUI?.tick(dt)
  if(sim){sim.step(dt);if(doc.factory)contacts();updateTF();view.invalidate()}
  if(visiting&&play&&doc.factory&&!sim){
   visitTime=(visitTime+dt)%50
@@ -574,7 +641,8 @@ function animate(now){
  }
  if(!trace&&doc?.curtain?.step(dt)){view.invalidate();if(camIndex===14)processUI?.update(doc,frame)}
  if(!trace&&doc?.cables?.step(dt))view.invalidate()
- if(!trace){if(view.dirty&&plantAO)plantAO.update();view.draw()}
+ walkUI?.tick(dt)
+ if(!trace){if(view.dirty&&plantAO)plantAO.update(frame);view.draw()}
 }
 function stopSim(keep=false){
  if(!sim)return
@@ -676,7 +744,7 @@ function route(a,b){
  if(trace){if(a==='exittrace'){trace.stop();trace=null;view.invalidate()}else if(a==='savetrace')trace.save();return}
  if(a==='keep'){stopSim(true);return}
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
- if(sim&&!['simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
+ if(sim&&!['quickguide','simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
  if(a==='tankTest')return processReplay('tank').catch(error)
  if(a==='packTest')return processReplay('pack').catch(error)
  if(a==='strapTest')return processReplay('strap').catch(error)
@@ -747,6 +815,8 @@ function route(a,b){
   case 'png':{const o=sel;view.select(null);view.draw();view.renderer.domElement.toBlob(blob=>download(blob,'Axis.png'));view.select(o);break}
   case 'rays':toggleRays(!view.liveRays);break
   case 'trace':pause();renderChoice();break
+  case 'quickguide':openTour();break
+  case 'gallery':showGallery();break
   case 'help':showHelp();break
   case 'about':dialog('Axis · Editor OpenUSD',`<p>Editor de escritorio en el navegador. Los archivos se procesan en memoria en este dispositivo. Al usar Copilot, los mensajes y datos que consulte el modelo se envían a Codex.</p><p>Motor disponible en este contexto: ${canNative()?'OpenUSD (WebAssembly)':'lector de compatibilidad Three.js'}. Para proyectos con referencias, abre la carpeta completa o un USDZ.</p><p class="info">Sombreado PBR con Three.js, trazado de rayos por CPU o GPU y simulación aproximada con Rapier. No se ejecutan extensiones de Kit, PhysX, scripts, redes MDL ni servicios Nucleus. La vista puede diferir en instancias, animaciones, materiales y colisiones. Conserva una copia del original.</p>`);break
  }
@@ -793,9 +863,14 @@ function renderChoice(){
  $('#renderEngine').onchange=settings;settings()
 }
 function keyDown(e){
+ if(visitMode||walkUI?.active)return
+ if($('#models').open||$('#io').open||$('#gallery').open||$('#onboarding')?.open)return
  if(e.key==='Escape'&&!cat.hidden&&!modal.open&&!sim&&!trace){openCatalog();return}
- if(e.target.closest('#pilot,#flow,#mixer,#io')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
+ if(e.target.closest('#pilot,#flow,#mixer,#io,#models')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
  let k=e.key.toLowerCase()
+ if(k==='l'&&!e.ctrlKey&&!e.metaKey&&!e.repeat){
+  e.preventDefault();document.body.classList.remove('full');route('lighting');return
+ }
  if(k==='escape'){popup.hidden=true;if(trace)route('exittrace');else if(sim)stopSim();else if(play)pause();else if(document.body.classList.contains('full'))route('expand');else select(null);return}
  const a=(e.ctrlKey||e.metaKey)?{o:'open',n:'new',s:'save',z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate'}[k]:e.shiftKey&&k==='a'?'add':{q:'select',w:'translate',e:'rotate',r:'scale',s:'snap',f:'focus',g:'grid',h:'hide',i:'key',' ':'play',tab:'expand',home:'home',delete:'delete',backspace:'delete',f2:'rename','1':'front','3':'side','7':'top','?':'help',arrowleft:'prev',arrowright:'next'}[k]
  if(a){e.preventDefault();route(e.shiftKey&&a==='play'?'simulate':a,control(a))}
@@ -1205,15 +1280,18 @@ function watchLamp(o){
 function renderLights(){
  const g=doc.lighting,host=$('#mixer'),top=host.scrollTop
  const list=[...view.lighting.units.keys()]
- const mix=(k,n,min=0,max=6,step=.05)=>field(n,slider('mix'+k,g[k],min,max,step))
+ const mix=(k,n,min=0,max=6,step=.05)=>field(n,slider('mix'+k,g[k]??studio('plant')[k],min,max,step))
  host.innerHTML=`<div class="title">${icon('Sun',17,'#ffc460')}Iluminación<div class="grow"></div><button id="leaveMix" title="Volver a propiedades">${icon('X')}</button></div>
  <div class="mixbody">
+ ${doc.factory?`<h4>Iluminación general <small>L</small></h4>
+ ${mix('ev','Exposición · EV',-3,2,.05)+mix('key','Ventanas')+mix('environment','Ambiente',0,2,.01)+mix('ceiling','Luminarias · ×',0,3,.05)+mix('ceilingK','Techo · K',2700,6500,50)}
+ <div class="mixQuick"><button id="mixReset">Restablecer</button><button id="mixSave">Guardar como inicio</button></div>`:''}
  <h4>Luces de escena <small>${list.length}</small></h4>
  <div class="lampgrid">${Object.entries(lights).map(([k,[n,t,i]])=>act('light-'+k,n,i)).join('')}</div>
  ${list.map(o=>`<div class="lampitem"><button data-lamp="${o.uuid}"><b style="background:${colorHex(o.userData.light.color)}"></b><span>${esc(label(o))}</span></button>${act('eye-'+o.uuid,'',o.visible?'Eye':'EyeOff')}</div>`).join('')}
  <h4>Luz del visor</h4>
  <div class="studios">${Object.entries(studios).map(([id,[n,...s]])=>`<button data-studio="${id}" class="${id===g.preset?'chosen':''}"><b style="--key:${id==='scene'?'#777':s[5]};--rim:${id==='scene'?'#27292e':s[7]}"></b>${n}</button>`).join('')}</div>
- ${mix('key','Principal')+mix('fill','Relleno')+mix('rim','Contraluz')+mix('environment','Entorno',0,4)+mix('rotation','Giro °',-180,180,1)+mix('ev','Exposición',-6,6,.1)}
+ ${(doc.factory?'':mix('key','Principal')+mix('environment','Entorno',0,4)+mix('ev','Exposición',-6,6,.1))+mix('fill','Relleno')+mix('rim','Contraluz')+mix('rotation','Giro °',-180,180,1)}
  ${field('Sombras',selectHtml('gshadow',[['true','Activadas'],['false','Desactivadas']],String(g.shadows)))}
  ${field('Fondo','<div class="pair"><input type="color" id="gbg" value="'+(g.background||'#393f48')+'"><button id="bgreset">Gradiente</button></div>')}
  <div class="info">La luz del visor afecta a la previsualización y al render. Las luces de escena se guardan en USD. Usa «Solo escena» para aislarlas.</div></div>`
@@ -1221,7 +1299,11 @@ function renderLights(){
  $('#leaveMix').onclick=()=>setSide('props')
  host.querySelectorAll('[data-lamp]').forEach(b=>b.onclick=()=>{setSide('props');select(map.get(b.dataset.lamp));$('#inspector').scrollTop=0})
  host.querySelectorAll('[data-studio]').forEach(b=>b.onclick=()=>edit(()=>doc.lighting=studio(b.dataset.studio)))
- for(const k of ['key','fill','rim','environment','ev','rotation'])rangeChange('mix'+k,v=>g[k]=v)
+ for(const k of ['key','fill','rim','environment','ev','rotation','ceiling','ceilingK'])rangeChange('mix'+k,v=>g[k]=v)
+ if(doc.factory){
+  $('#mixReset').onclick=()=>edit(()=>{rememberLight(null);doc.lighting=defaultPlantLight()})
+  $('#mixSave').onclick=()=>notice(rememberLight(g)?'Guardado para la próxima carga en este navegador.':'No se pudo guardar en este navegador.')
+ }
  watch('gshadow',s=>g.shadows=s==='true');watch('gbg',v=>g.background=v)
  $('#bgreset').onclick=()=>edit(()=>g.background='')
 }
@@ -1229,13 +1311,15 @@ function renderLights(){
 import {catalog,check,interpolate} from './commands.js'
 import {mountFlow} from './flow.js'
 import {mountPilot} from './pilot.js'
-let processUI,machineUI,dispatchUI,signalsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
+let openTour,showGallery,trackDriver=false,walkUI,pilotUI,processUI,machineUI,dispatchUI,signalsUI,modelsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
 function station(i,slide=0){
+ walkUI?.stop()
  if(!doc.factory)return
  if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
  const changed=i!==camIndex
  camIndex=i;$('#station').value=String(i)
- if(!visiting||changed||i!==13)plantModule.factoryCamera(view,i,slide)
+ trackDriver=i===23
+ if(!visiting||changed||i!==13)plantModule.factoryCamera(view,i,slide,frame)
  $('#waterButton').classList.toggle('active',i===13)
  if(changed||!visiting){processUI?.open(i);processUI?.update(doc,frame)}
 }
@@ -1277,8 +1361,31 @@ function describe(o){
 function rigInfo(){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
 }
+function walkContext(){
+ if(visitMode||!walkUI?.active||!doc.factory)throw Error('Entra en la fábrica en primera persona.')
+ const ray=new T.Raycaster(),list=[]
+ view.camera.updateMatrixWorld()
+ doc.root.updateMatrixWorld()
+ doc.root.traverseVisible(o=>{if(o.isMesh)list.push(o)})
+ const around=[]
+ for(const [x,y,where] of [[0,0,'centro'],[-.32,0,'izquierda'],[.32,0,'derecha'],[0,-.28,'abajo']]){
+  ray.setFromCamera(new T.Vector2(x,y),view.camera)
+  const hit=ray.intersectObjects(list,false).find(a=>a.object.material?.opacity>.2)
+  if(!hit)continue
+  const path=[]
+  let o=hit.object.parent,labels
+  while(o&&o!==doc.root){
+   path.unshift(o.name)
+   if(o.userData.shipping)labels=o.userData.shipping.slice(0,4)
+   o=o.parent
+  }
+  around.push({where,path,distance_m:+hit.distance.toFixed(2),labels})
+ }
+ return {name:doc.name,readOnly:true,simulated:true,walk:walkUI.read(),frame,fps:doc.fps,around,
+  filling:doc.line.at(frame),packing:doc.pack.at(frame),machining:doc.cnc.at(frame),pallets:doc.logistics.at(frame)}
+}
 function sceneInfo(){
- return {name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,walls:preview?.read?.(),playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
+ return {walk:walkUI?.read(),name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,walls:preview?.read?.(),playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,playing:play,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
 }
 function transformObject(o,p){
  if(p.name?.trim()){o.userData.label=p.name.trim();if(!o.userData.orig)o.name=clean(p.name,o.parent,o)}
@@ -1319,8 +1426,11 @@ function approveChange(){
 async function execute(name,p={},signal){
  check(name,p)
  if(signal?.aborted)throw Error('Detenido.')
+ if(visitMode)throw Error('Esta sala es de solo visita.')
+ if(walkUI?.active&&!['scene.info','help','factory.walk'].includes(name))throw Error('Sal del paseo antes de editar la escena.')
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
+ if(name.startsWith('model.'))return modelsUI.action(name,p)
  if(name.startsWith('signal.'))return signalsUI.action(name,p)
  if(name==='factory.process'){
   if(!doc.factory)throw Error('Abre la fábrica.')
@@ -1348,6 +1458,7 @@ async function execute(name,p={},signal){
   return dispatchState()
  }
  if(name==='factory.impact')return impact(p)
+ if(name==='factory.walk')return walkUI.action(p)
  if(name==='factory.camera'){if(!doc.factory)throw Error('Abre la demo de fábrica.');if(p.index!=null&&p.index>=plantModule.views.length)throw Error('Cámara fuera de rango.');if(p.index===8)return impact();if(p.index!=null)changeStation(p.index);setTour(!!p.tour);return {camera:plantModule.views[camIndex][0],tour:visiting}}
  if(name==='scene.list'){
   const all=[...map.values()].filter(o=>(!p.kind||kind(o)===p.kind)&&(!p.query||(pathOf(o)+' '+label(o)).toLowerCase().includes(p.query.toLowerCase())))
@@ -1486,6 +1597,7 @@ async function execute(name,p={},signal){
  }
  if(name==='light.studio'){
   const {gradient,...changes}=p
+
   edit(()=>{doc.lighting={...p.preset?studio(p.preset):doc.lighting,...changes};if(gradient)doc.lighting.background=''})
   return doc.lighting
  }
@@ -1542,13 +1654,33 @@ function applySignal(r,value){
  view.invalidate()
 }
 try{
+ if(visitMode&&!visitToken){
+  document.body.replaceChildren()
+  const msg=document.createElement('main')
+  msg.style.cssText='display:grid;place-content:center;padding:24px'
+  msg.textContent='Easy Twin · Abre la invitación completa que te ha enviado el anfitrión.'
+  document.body.append(msg)
+ }else{
  setup()
  view.onLiveStats=updateRayStats
  control('rays').disabled=!!view.software
+ if(!visitMode){
  signalsUI=mountSignals({$,esc,icon,notice,download,scene:()=>doc,objects:()=>map,find:objectBy,path:pathOf,simulating:()=>!!sim,run:()=>simulate(),apply:applySignal})
+ modelsUI=mountModels({$,esc,icon,notice,download,signals:signalsUI,find:objectBy,path:pathOf,simulating:()=>!!sim,apply:applySignal,run:()=>simulate(),selected:()=>sel})
  flowUI=mountFlow({$,esc,icon,execute,notice,download,closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
- mountPilot({$,esc,icon,execute,setSide,notice,scene:()=>doc.name})
- if(new URLSearchParams(location.search).get('program')==='line')flowUI.action('line',{})
+ pilotUI=mountPilot({$,esc,icon,execute,setSide,notice,scene:()=>doc.name})
+ const preset=new URLSearchParams(location.search).get('model')
+ if(['tank','motor','blank'].includes(preset)){
+  modelsUI.action('model.open',{preset})
+  if(new URLSearchParams(location.search).get('interface')==='1')$('#models [data-md="meta"]').click()
+ }
+ const program=new URLSearchParams(location.search).get('program')
+ if(['line','deposit'].includes(program))flowUI.action(program,{})
+ openTour=onboarding({icon})
+ showGallery=mountGallery({host:$('#gallery'),esc,icon})
+ if(new URLSearchParams(location.search).get('gallery')==='1')showGallery()
+ }
+ }
 }catch(e){error(e)}
 
 async function processReplay(key,slow=false,detail=false){

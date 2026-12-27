@@ -30,8 +30,10 @@ export class SoftwareViewer{
   const am=scene.environmentIntensity*.43
   const pos=new T.Vector3(),normal=new T.Vector3(),sun=new T.Vector3(),p1=new T.Vector3(),p2=new T.Vector3()
   const set=(a,i)=>p1.fromBufferAttribute(a,i)
-  for(const subtree of v.trialRoot?[v.root,v.trialRoot]:[v.root])subtree.traverseVisible(o=>{
+  const frustum=v.walkRoot?new T.Frustum().setFromProjectionMatrix(vp):null
+  for(const subtree of [v.root,v.trialRoot,v.walkRoot].filter(Boolean))subtree.traverseVisible(o=>{
    if(!o.isMesh||!o.geometry.attributes.position)return
+   if(frustum&&o.frustumCulled&&!frustum.intersectsObject(o))return
    if(o.material?.transparent&&o.material.opacity<.21&&!o.userData.flexible)return
    const g=o.geometry,geo=g.attributes.position,indices=g.index?.array,N=geo.count
    let out=this.cache.get(g);if(!out||out.length!==3*N){out=new Float64Array(N*3);this.cache.set(g,out)}
@@ -59,7 +61,8 @@ export class SoftwareViewer{
      R+=light.color.r*v;G+=light.color.g*v;B+=light.color.b*v
     }
     const channel=a=>Math.min(255,Math.sqrt(Math.max(0,a*this.toneMappingExposure))*235)
-    const cr=channel(R*c.r),cg=channel(G*c.g),cb=channel(B*c.b)
+    const emit=frustum&&mat?.emissive?mat.emissiveIntensity:0
+    const cr=channel(R*c.r+(emit?emit*mat.emissive.r:0)),cg=channel(G*c.g+(emit?emit*mat.emissive.g:0)),cb=channel(B*c.b+(emit?emit*mat.emissive.b:0))
     for(let py=t;py<=u;py++)for(let px=l;px<=r;px++){
      const sx=px+.5-x,sy=py+.5-y,i=(sx*V-sy*U)/det,k=(X*sy-Y*sx)/det
      if(i<0||k<0||i+k>1||mat?.wireframe&&Math.min(i,k,1-i-k)>.08)continue

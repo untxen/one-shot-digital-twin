@@ -27,7 +27,7 @@ function animate(o,steps){
  moving.push(o)
 }
 const station=buildStrapper({packing,cell,own,box,soft:box,cyl:noop,pipe:noop,ring:noop,
- lettering:noop,animate,collider:noop,beacon:noop,shadow:noop,paint,cartons})
+ lettering:noop,animate,collider:noop,beacon:noop,hmi:noop,put:noop,shadow:noop,paint,cartons})
 const get=n=>station.getObjectByName(n)
 const press=get('Zapata_de_compresion'),head=get('Pinzas_de_soldadura_y_corte')
 const path=Array.from({length:5},(_,i)=>get('Tramo_del_arco_'+(i+1)))

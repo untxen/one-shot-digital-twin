@@ -40,7 +40,7 @@ function solve([x,y,z]){
  return [yaw,shoulder,elbow,0,shoulder-elbow,-yaw].map(v=>v*180/Math.PI)
 }
 
-function fixtures({cell,own,shop,box,cyl,pipe,soft,shadow,collider,lettering}){
+function fixtures({cell,own,shop,box,cyl,soft,shadow,collider,lettering,library,fitted}){
  const stand=cell('Bancada_Syncro10',base[0],base[1],0,shop)
  own(stand)
  shadow(0,0,.005,.77,.71)
@@ -53,43 +53,56 @@ function fixtures({cell,own,shop,box,cyl,pipe,soft,shadow,collider,lettering}){
  }
  box('white',0,-.157,.55,.225,.01,.083)
  lettering('CNC 01',0,-.164,.55,.186,.047,'dark')
- cyl('dark',0,-.163,.28,.036,.027,'y')
- cyl('red',0,-.19,.28,.021,.032,'y')
+ box('dark',0,-.161,.28,.124,.019,.106)
+ box('yellow',0,-.172,.28,.118,.004,.099)
+ for(const a of [-1,1])for(const b of [-1,1])cyl('zinc',.05*a,-.176,.28+.041*b,.003,.004,'y',8)
+ const stop=cell('Parada_Syncro10',0,-.186,.274,stand)
+ own(stop)
+ fitted('emergency',0,0,-.028175,.05683,.03232,.05635)
+ own(stand)
+ lettering('E-STOP',0,-.1745,.317,.055,.009,'ink')
  soft('steel',0,0,.785,.365,.365,.054,.009)
  collider(stand,'fixed',102,'box',[.18,.18,.406],[0,0,.406])
- // Two counter-running roller tracks. The far end is covered so the
- // replenishment boundary is hidden across successive 1200-frame loops.
+ // The A05 01 rollers crest at 768.98 mm. Scale X and Z equally to keep
+ // them round, then raise both tracks to the robot's programmed datum.
  const length=4*pitch,mid=(inY+outY)/2
+ const [sourceLength,,sourceHeight]=library.conveyorFine.size
+ const {z:centreHeight,radius}=library.conveyorFine.rollers
+ const scale=length/sourceLength,deck=onRollers-halfHeight-(centreHeight+radius)*scale
  const feed=cell('Alimentador_doble_CNC',x0+pitch*1.5,mid,0,shop)
  own(feed)
  shadow(0,0,.005,1.82,1.12)
+ soft('panel',0,0,deck-.035,length+.025,.896,.07,.009)
+ for(const s of [-1,1])for(const v of [-1,1]){
+  cyl('rubber',s*.647,v*.358,.025,.054,.044)
+  cyl('steel',s*.647,v*.358,.063,.017,.05)
+  box('zinc',s*.647,v*.358,(deck+.01)/2,.057,.057,deck-.15)
+ }
+ // The modular source has legs at its discharge end. A shared crossbar
+ // supports the free end without obstructing the low return conveyor.
+ const rail=deck+.59823*scale
+ box('blue',-.628,0,rail-.015,.065,.882,.03)
+ for(const y of [-.425,0,.425])box('blue',-.628,y,(deck+rail-.03)/2,.058,.032,rail-deck-.03)
  for(const side of [-1,1]){
   const y=side*(outY-inY)/2
-  for(const s of [-1,1]){
-   const x=s*.651
-   cyl('rubber',x,side*.347,.028,.054,.048)
-   cyl('steel',x,side*.347,.074,.017,.066)
-   box('zinc',x,side*.347,.47,.057,.057,.76)
-   box('steel',x,0,.812,.062,.76,.072)
-   box('dark',0,y+s*.168,.873,length,.036,.104)
-   box('steel',0,y+s*.168,.93,length,.037,.011)
-   box('blue',0,y+s*.184,.876,length,.013,.055)
-   for(let j=0;j<7;j++)cyl('zinc',-.66+.22*j,y+s*.194,.876,.009,.009,'y',6)
-  }
-  box('zinc',0,side*.347,.286,1.30,.038,.045)
-  pipe('steel',[-.61,side*.347,.31],[.59,side*.347,.783],.011)
-  for(let j=0;j<24;j++)cyl('polish',(j-11.5)*length/24,y,.913,.027,.307,'y',12)
-  box('tire',-.735,y,.953,.012,.245,.044)
-  box('yellow',-.735,y,.978,.012,.245,.009)
+  own(cell(side<0?'Transportador_CNC_entrada':'Transportador_CNC_salida',0,y,deck,feed))
+  fitted('conveyorFine',0,0,0,length,.424,sourceHeight*scale)
+  own(feed)
+  box('tire',-.735,y,.965,.012,.357,.044)
+  box('yellow',-.735,y,.989,.012,.357,.009)
+  // The covers conceal stock replenishment between consecutive loops.
   const hood=1.5*pitch
-  for(const s of [-1,1])box('panel',hood,y+.141*s,1.002,.37,.025,.173)
+  for(const s of [-1,1]){
+   box('panel',hood,y+.141*s,1.013,.37,.025,.134)
+   box('zinc',hood-.092,y+.166*s,.97,.18,.039,.017)
+  }
   soft('white',hood,y,1.106,.379,.32,.053,.01)
-  box('panel',hood+.181,y,1.011,.019,.294,.167)
+  box('panel',hood+.181,y,1.013,.019,.294,.134)
   box(side===1?'mint':'cyan',hood-.192,y,1.106,.008,.184,.014)
   box(side===1?'teal':'blue',hood,y,1.134,.221,.042,.006)
   for(const s of [-1,1])box(side===1?'teal':'blue',hood+.079*side,y+s*.032,1.134,.1,.036,.006,-side*s*.78)
  }
- collider(feed,'fixed',157,'box',[length/2,.413,.47],[0,0,.47])
+ collider(feed,'fixed',157,'box',[length/2,.448,.47],[0,0,.47])
 }
 
 function gripper({own,cell,cyl,soft,box,animate},wrist){

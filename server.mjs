@@ -1,15 +1,18 @@
 import {telemetry} from './telemetry.mjs'
+import {dictate} from './dictation.mjs'
+import {localDictation} from './whisper.mjs'
 import {bridge,pairCode} from './bridge.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 const dir=fileURLToPath(new URL('./dist/',import.meta.url))
-const types={'.bin':'application/octet-stream','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.wasm':'application/wasm','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'}
+const types={'.jpg':'image/jpeg','.bin':'application/octet-stream','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.wasm':'application/wasm','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'}
 const port=Number(process.env.PORT)||4173
 http.createServer((req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port){res.writeHead(403);res.end();return}
  res.setHeader('X-Frame-Options','DENY')
+ if(req.url==='/api/dictate')return dictate(req,res,port,localDictation)
  if(req.url==='/api/telemetry')return telemetry(req,res,port)
  if(req.url.startsWith('/api/')||req.url==='/mcp')return bridge(req,res,port)
  if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);res.end();return}

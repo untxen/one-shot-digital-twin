@@ -1,4 +1,4 @@
-import {MeshStandardMaterial,DoubleSide,Quaternion,Vector3} from 'three'
+import {BoxGeometry,MeshStandardMaterial,DoubleSide,Quaternion,Vector3} from 'three'
 
 // Two parallel PET chutes. Shared coordinates with the slotted conveyor deck.
 const X=5.56, deck=1.029, lanes=[-.164,.164], width=.014, gauge=.0014
@@ -44,7 +44,55 @@ function path(t){
  return [[0,a],[y,a],[y,b],[-y,b],[-y,a],[0,a]]
 }
 
-export function buildStrapper({packing,cell,own,box,soft,cyl,pipe,ring,lettering,animate,collider,beacon,shadow,paint,cartons}){
+// A removable cartridge sits in an opening cut through the door skin. The
+// folded blades overhang the filter, leaving a downward-facing air passage.
+const blade=new BoxGeometry()
+export function serviceDoor({box,cyl,put},{y,z,w,h,vent,width,rows}){
+ const compact=h<.2,face=y-.018,pitch=compact?.022:.033
+ const height=rows*pitch,lo=vent-height/2,hi=vent+height/2
+ const bolt=(x,z)=>cyl('polish',x,face-.008,z,.006,.007,'y',6)
+ box('rubber',0,y-.003,z,w+.013,.006,h+.012)
+ const skin=(x,z,w,h)=>box('brushed',x,face+.006,z,w,.012,h)
+ skin(0,(lo+z-h/2)/2,w,lo-z+h/2)
+ skin(0,(hi+z+h/2)/2,w,z+h/2-hi)
+ box('tire',0,face+.01,vent,width,.004,height)
+ for(const a of [-1,1]){
+  skin(a*(w+width)/4,vent,(w-width)/2,height)
+  box('zinc',a*(width/2+.011),face-.001,vent,.022,.009,height+.026)
+  box('steel',0,face-.002,vent+a*(height/2+.006),width,.009,.012)
+  for(const s of [-1,1])bolt(a*(width/2+.011),vent+s*(height/2-.003))
+ }
+ for(let i=0;i<rows;i++){
+  const top=lo+pitch*(i+.91)
+  put(blade,'brushed',0,face-pitch*.236,top-pitch*.24,width,.83*pitch,.0017,.62)
+  box('steel',0,face-pitch*.563,top-pitch*.535,width,.0024,pitch*.114)
+ }
+ if(compact){
+  for(const a of [-1,1])for(const s of [-1,1]){
+   const x=a*(w/2-.025),u=z+s*(h/2-.023)
+   cyl('zinc',x,face-.002,u,.011,.005,'y',10)
+   bolt(x,u)
+  }
+  return
+ }
+ // External hinges, a recessed pull and quarter-turn compression latches.
+ for(const s of [-1,1]){
+  const u=z+s*(h/2-.083)
+  box('zinc',-w/2,face-.003,u,.069,.009,.072)
+  cyl('steel',-w/2,face-.011,u,.009,.081,'z',8)
+  for(const a of [-1,1])bolt(-w/2+a*.022,u)
+  const x=w/2-.053
+  cyl('dark',x,face-.003,u,.021,.007,'y',10)
+  cyl('polish',x,face-.009,u,.015,.006,'y',10)
+  box('dark',x,face-.013,u,.003,.002,.017)
+ }
+ const pull=z+h*.273
+ box('dark',0,face-.002,pull,.162,.005,.041)
+ box('steel',0,face-.01,pull+.017,.17,.018,.008)
+ box('polish',0,face-.018,pull+.013,.17,.003,.009)
+}
+
+export function buildStrapper({packing,cell,own,box,soft,cyl,put,pipe,ring,lettering,animate,collider,beacon,shadow,paint,cartons,hmi}){
  paint.strapPET??=new MeshStandardMaterial({name:'PET_verde',color:'#008b59',roughness:.27,metalness:.1,side:DoubleSide})
  const station=cell('Flejadora_doble',X,0,0,packing)
  own(station)
@@ -54,8 +102,14 @@ export function buildStrapper({packing,cell,own,box,soft,cyl,pipe,ring,lettering
  soft('white',0,-.394,.46,.857,.038,.679,.014)
  box('zinc',0,0,.828,.909,.83,.021)
  box('teal',0,-.415,.755,.843,.006,.056)
- box('dark',0,-.417,.207,.599,.008,.075)
- for(let n=-10;n<=10;n++)box('zinc',n*.027,-.423,.207,.011,.006,.054)
+ serviceDoor({box,cyl,put},{y:-.413,z:.215,w:.655,h:.138,vent:.215,width:.483,rows:3})
+ for(const s of [-1,1]){
+  box('brushed',s*.376,-.416,.508,.054,.007,.367)
+  for(const z of [.348,.666]){
+   cyl('zinc',s*.376,-.421,z,.014,.005,'y',10)
+   cyl('polish',s*.376,-.426,z,.009,.006,'y',6)
+  }
+ }
  for(const x of [-.381,.381])for(const y of [-.335,.335]){
   cyl('rubber',x,y,.021,.047,.034)
   cyl('polish',x,y,.057,.018,.055,'z',8)
@@ -137,16 +191,7 @@ export function buildStrapper({packing,cell,own,box,soft,cyl,pipe,ring,lettering
  beacon(-.143,.365,1.922)
  // Compact operator panel and emergency stop are offset from the line of sight.
  box('zinc',-.286,-.424,1.776,.237,.061,.041)
- soft('dark',-.354,-.438,1.735,.214,.088,.231,.015)
- box('glass',-.354,-.485,1.769,.176,.009,.107)
- box('cyan',-.354,-.491,1.801,.157,.004,.01)
- for(let i=0;i<2;i++){
-  box('mint',-.375,-.491,1.748+i*.023,.086,.004,.009)
-  box('white',-.3,-.491,1.748+i*.023,.033,.004,.009)
- }
- cyl('yellow',-.407,-.487,1.664,.035,.01,'y')
- cyl('red',-.407,-.505,1.664,.026,.032,'y')
- for(let i=0;i<2;i++)cyl(i?'mint':'white',-.345+i*.04,-.491,1.664,.015,.02,'y',12)
+ hmi(-.354,-.507,1.735,.214,'strap')
 
  // Electric hold-down between the two loops. Skid pads touch the lid before
  // tension starts, and the head clears the load before the conveyor restarts.

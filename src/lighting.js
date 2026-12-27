@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js'
 export const lights={point:['Puntual','SphereLight','Lightbulb'],spot:['Foco','SphereLight','Flashlight'],area:['Área','RectLight','RectangleHorizontal'],sun:['Sol','DistantLight','Sun'],dome:['Entorno','DomeLight','Orbit'],disk:['Disco','DiskLight','Circle'],tube:['Tubo','CylinderLight','Cylinder']}
 export const studios={
+ plant:['Nave',2.25,.25,.65,.34,-.55,'#ffefd4','#d0e7ff','#ddeaff'],
  studio:['Estudio',2.4,.93,2.8,.82,0,'#fff1de','#e4eeff','#d5e4ff'],
  warm:['Atardecer',3.3,.52,1.9,.45,0,'#ffb270','#a4bcff','#ffdbac'],
  contrast:['Contraluz',.96,.28,5.3,.32,-.15,'#ffdbb0','#faeee5','#8cbdff'],
@@ -10,7 +11,7 @@ export const studios={
 }
 export function studio(id){
  const [,key,fill,rim,environment,ev]=studios[id]
- return {preset:id,key,fill,rim,environment,ev,shadows:true,helpers:true,background:'',rotation:0}
+ return {preset:id,key,fill,rim,environment,ev,shadows:true,helpers:true,background:'',rotation:0,ceiling:1,ceilingK:4700}
 }
 export function lamp(type,s=1){
  return {type,intensity:({point:20*s*s,spot:50*s*s,sun:2,area:14,dome:1,disk:16,tube:24})[type],color:[1,1,1],exposure:0,temperature:6500,kelvin:false,shadow:['sun','spot','point'].includes(type),angle:type==='sun'?.53:28,softness:.27,width:2*s,height:1.2*s,radius:(type==='disk'?.72:.08)*s}
@@ -90,11 +91,12 @@ export class Lighting{
   this.view.invalidate()
  }
  sync(){
-  const v=this.view,g=v.doc.lighting,S=v.size||5,p=studios[g.preset]
+  const v=this.view,g=v.previewLighting||v.doc.lighting,S=v.size||5,p=studios[g.preset]
   v.renderer.toneMappingExposure=1.04*2**g.ev
   v.renderer.shadowMap.enabled=!v.low&&g.shadows
   if(g.background){v.scene.background??=new T.Color();v.scene.background.set(g.background)}else v.scene.background=null
   ;[v.key,v.fill,v.rim].forEach((a,i)=>{a.color.set(p[i+6]);a.intensity=g[['key','fill','rim'][i]]})
+  if(g.preset==='plant'&&(!v.renderer.shadowMap.enabled||v.software))v.key.intensity*=.42
   v.scene.environment=this.env;v.scene.environmentIntensity=g.environment
   v.scene.environmentRotation.set(0,T.MathUtils.degToRad(g.rotation),0)
   let shadows=0,dome=false
@@ -104,8 +106,11 @@ export class Lighting{
    if(!a.visible)continue
    o.matrixWorld.decompose(a.position,a.quaternion,a.scale)
    if(a.target)a.target.position.copy(a.position).add(vec().set(0,0,-1).applyQuaternion(a.quaternion))
-   a.color.fromArray(l.color);if(l.kelvin)a.color.multiply(tint(l.temperature))
+   const overhead=!!o.userData.hallLamp&&!!v.doc.factory
+   a.color.fromArray(l.color)
+   if(l.kelvin)a.color.multiply(tint(T.MathUtils.clamp(l.temperature+(overhead?(g.ceilingK??4700)-4700:0),1000,10000)))
    a.intensity=l.intensity*2**l.exposure;a.userData.cpuShadow=l.shadow
+   if(overhead)a.intensity*=g.ceiling??1
    if(a.isAmbientLight){
     const t=this.maps.get(l.texture)
     if(t&&!dome){

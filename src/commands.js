@@ -1,7 +1,7 @@
 const ref={id:'text'},pt={position:'vec'},pos={...pt,rotation:'vec',scale:'vec'}
 const joint={type:'revolute|prismatic|fixed|spherical',axis:'X|Y|Z',a:'text',b:'text',min:'num',max:'num',drive:'bool',enabled:'bool',target:'num',contact:'bool',pos0:'vec',pos1:'vec',align:'bool'}
 const light={color:'color',intensity:'pos',exposure:'ev',kelvin:'bool',temperature:'kelvin',shadow:'bool',angle:'angle',softness:'ratio',width:'size',height:'size',radius:'size',aim:'vec'}
-const choices='select|translate|rotate|scale|world|local|wire|solid|material|snap|grid|expand|focus|home|front|side|top|ortho|perspective|normal|fast|rays|png|trace|savetrace|exittrace|tree|layers|all|meshes|joints|bodies|prims|swatches|lib|linked|tline|catalog|cancelAsset|lighting|open|folder|save|source|help|about|panelL|panelR|joint|gravity|matmore|quality|camera|space|more|filter|fps|add|undo|redo|duplicate|delete|hide|reset'
+const choices='select|translate|rotate|scale|world|local|wire|solid|material|snap|grid|expand|focus|home|front|side|top|ortho|perspective|normal|fast|rays|png|trace|savetrace|exittrace|tree|layers|all|meshes|joints|bodies|prims|swatches|lib|linked|tline|catalog|cancelAsset|lighting|open|folder|save|source|gallery|quickguide|help|about|panelL|panelR|joint|gravity|matmore|quality|camera|space|more|filter|fps|add|undo|redo|duplicate|delete|hide|reset'
 export const template={version:1,name:'Giro del brazo',start:'a',nodes:[
  {id:'a',command:'simulation.start',params:{},x:24,y:24,next:'b'},
  {id:'b',command:'robot.axis',params:{index:1,value:35,seconds:1.6},x:236,y:24,next:'c'},
@@ -14,9 +14,21 @@ function command(name,title,fields={},sample={},note='',icon='Box'){
  catalog[name]={title,fields,sample,note,icon}
 }
 command('help','Comandos',{prefix:'text'},{},'! obligatorio. id identifica por UUID, ruta o nombre único. Si se omite usa la selección. Los vectores son [x,y,z].','Terminal')
+command('workflow.deposit','Cargar depósito FMI con ST',{}, {},'Abre el control de nivel en Flujos.','ChartSpline')
 command('workflow.line','Cargar ciclo de fábrica',{}, {},'Abre el programa de Nova Cola en Flujos. Ejecuta con workflow.run.','Factory')
 command('flow.st','Structured Text',{code:'!text',inputs:'graph'},{code:'Parar := Impactos > 0;',inputs:{Impactos:0}},'Solo en flujos. Asigna con := y usa IF, THEN, ELSE, END_IF. Los inputs aceptan referencias $nombre.campo.','Code2')
 command('flow.monitor','Vigilar impactos',{seconds:'!seconds'},{seconds:7},'Espera el primer contacto impulsado de Rapier o el tiempo máximo y devuelve hits y elapsed. Solo en flujos.','Activity')
+command('model.open','Editor FMI / FMU',{preset:'tank|motor|blank',plot:'text'}, {},'Abre Modelos FMI. plot elige una variable de la gráfica. Omite preset para conservar las ecuaciones y los datos. Para crear un modelo usa model.set, model.step y model.open con plot.','ChartSpline')
+command('model.get','Modelo y enlaces',{}, {},'Devuelve model, links, mode y valores.','ChartSpline')
+command('model.preset','Cargar modelo',{preset:'!tank|motor|blank'},{preset:'tank'},'Sustituye el modelo activo sin abrir el editor.','ChartSpline')
+command('model.set','Configurar ecuaciones',{model:'!graph'},{model:{version:1,name:'Filtro',step:0.01,variables:[{name:'u',role:'input',start:1},{name:'y',role:'state',start:0,expr:'(u-y)/0.3'}]}},'Modelo version 1. Usa name, step entre 0.0001 y 1 s, variables con name ASCII, unit, start numérico, role input, parameter, state u output. expr es la derivada del estado o valor de la salida. Operadores + - * / ^, t (tiempo), pi, min, max, pow, exp, sqrt, abs, sin, cos. Reinicia y sustituye el modelo activo.','ChartSpline')
+command('model.map','Enlazar modelo',{port:'!text',source:'text',target:'text',property:'axis|x|y|z|rx|ry|rz|light|visible',gain:'num',bias:'num',remove:'bool'},{port:'caudal',source:'novaContador'},'Entrada desde Señales o salida hacia un objeto. Para eliminar usa remove. Los enlaces se aplican al simular.','Cable')
+command('model.read','Leer modelo',{}, {},'Usa $m.values.nivel o $m.time si lo guardas como m.','Activity')
+command('model.reset','Reiniciar modelo',{inputs:'graph'}, {},'Reinicia y permite dar valores a parámetros y entradas. Detiene el avance automático.','RotateCcw')
+command('model.step','Avanzar modelo',{seconds:'seconds',inputs:'graph'},{seconds:.1},'Entradas numéricas en inputs. Hasta 60 s o 10 000 pasos. Guarda resultado como m y usa $m.values.nombre.','StepForward')
+command('model.run','Ejecutar modelo',{enabled:'!bool',linked:'bool'},{enabled:true,linked:true},'linked sincroniza con Simular. Sin enlace funciona como vista previa.','Play')
+command('model.inspect','Interfaz FMI',{offset:'int',limit:'int'}, {},'Variables de la FMU abierta o del modelo como FMU.','FileSearch')
+command('model.export','Descargar modelo',{format:'fmu|json|csv'},{format:'fmu'},'FMU de código fuente FMI 2.0 CS, modelo editable JSON o gráfica CSV.','Download')
 command('signal.open','Perfiles de comunicación',{}, {},'La conexión a equipos se inicia en el panel local.','Cable')
 command('signal.list','Variables de la escena',{}, {},'Perfiles, valores y calidad del dato.','Activity')
 command('signal.map','Vincular señal',{name:'!text',profile:'!text',source:'!text',property:'value|axis|x|y|z|rx|ry|rz|visible|light',target:'text',gain:'num',bias:'num'},{name:'novaContador',profile:'demo',source:'Linea.Contador',property:'value'},'target es UUID, nombre o ruta del objeto o del joint. Solo lectura durante Simular.','Cable')
@@ -25,7 +37,8 @@ command('signal.unmap','Desvincular señal',{name:'!text'},{name:'novaContador'}
 command('scene.info','Estado de escena',{}, {},'Incluye la selección, las luces y el robot activo.','Scan')
 command('scene.list','Listar objetos',{query:'text',offset:'int',limit:'int',kind:'text'},{limit:40},'Filtra por nombre, ruta o clase USD.','ListTree')
 command('factory.open','Abrir fábrica',{play:'bool',tour:'bool'},{play:true},'Demo con cuatro FANUC, cobot Syncro10 y tres MiR 100.','Factory')
-command('factory.camera','Cámara de fábrica',{index:'int',tour:'bool'},{index:1},'0 general, 1 llenado, 2 embalaje, 3 robots, 4 CNC, 5 depósitos, 6 logística, 7 almacén, 8 impacto, 9 relevo de palés, 10 mecanizado, 11 cambio de pieza, 12 cableado, 13 cuba, 14 cortina, 15 dosificación, 16 sopladora, 17 preformas, 18 cartón, 19 encajonado, 20 flejado, 21 cierre de solapas.','Video')
+command('factory.walk','Caminar en primera persona',{enabled:'!bool',x:'num',y:'num',yaw:'num',pitch:'num',play:'bool'},{enabled:true},'Solo en Nova Cola. x, y son metros. yaw y pitch en grados. yaw cero mira al norte (+Y), positivo a la derecha. Cambio de posición solo a un punto libre.','Footprints')
+command('factory.camera','Cámara de fábrica',{index:'int',tour:'bool'},{index:1},'0 general, 1 llenado, 2 embalaje, 3 robots, 4 CNC, 5 depósitos, 6 logística, 7 almacén, 8 impacto, 9 relevo de palés, 10 mecanizado, 11 cambio de pieza, 12 cableado, 13 cuba, 14 cortina, 15 dosificación, 16 sopladora, 17 preformas, 18 cartón, 19 encajonado, 20 flejado, 21 cierre de solapas, 22 rodillos de paletizado, 23 seguimiento de AGIBOT G2, 24 HMI, 25 pupitre CNC, 26 muestreo QA, 27 trazabilidad, 28 acero e inspección, 29 palés de madera, 30 apilador A01, 31 puerta A01 y 32 entrada PET.','Video')
 command('factory.process','Procesos de la fábrica',{type:'!tank|curtain|fill|source|preforms|carton|pack|close|strap',play:'bool',slow:'bool',refraction:'bool',detail:'bool'},{type:'tank',play:true},'Lee el estado de la sección. Con play activa la cámara y la reproducción. Con slow usa cámara lenta a un cuarto de velocidad. refraction activa o desactiva la refracción en WebGL. Usa detail y play para ver el giro de la cuba en primer plano.','Droplets')
 command('factory.curtain','Material de la cortina',{material:'pvc|fabric',stiffness:'ratio',elasticity:'ratio',damping:'ratio',opacity:'ratio',thickness:'size',color:'color',enabled:'bool',play:'bool'},{material:'fabric',stiffness:.3,play:true},'Cambia material y propiedades. Espesor de 0.5 a 6 mm, opacidad 0.2 a 1. Sin parámetros devuelve configuración, contactos y desvío en metros.','Layers')
 command('factory.cnc','Centro de mecanizado',{show:'bool',play:'auto|cut|exchange'},{play:'auto'},'Sin parámetros devuelve fase, coordenadas en mm, rpm, avance, puerta, mordaza y pieza.','Drill')
@@ -62,7 +75,7 @@ command('robot.tool','Elegir efector',{id:'text',offset:'vec'},{offset:[0,0,0]},
 command('robot.reset','Reiniciar ejes',{}, {},'','RotateCcw')
 command('light.create','Añadir luz',{type:'!point|spot|area|sun|dome|disk|tube',name:'text',...pt,...light},{type:'area',position:[2,-2,3],aim:[0,0,1],intensity:12},'Posición y objetivo globales.','Sun')
 command('light.set','Ajustar luz',{...ref,...light},{intensity:5,color:'#ffdbaf',exposure:0},'Para moverla usa object.transform.','Lightbulb')
-command('light.studio','Iluminación del visor',{preset:'studio|soft|warm|contrast|scene',key:'pos',fill:'pos',rim:'pos',environment:'pos',ev:'ev',rotation:'num',shadows:'bool',background:'color',gradient:'bool',helpers:'bool'},{preset:'soft'},'scene apaga las luces de apoyo. ev es exposición global.','Sun')
+command('light.studio','Iluminación del visor',{preset:'studio|soft|warm|contrast|scene|plant',key:'pos',fill:'pos',rim:'pos',environment:'pos',ceiling:'pos',ceilingK:'kelvin',ev:'ev',rotation:'num',shadows:'bool',background:'color',gradient:'bool',helpers:'bool'},{preset:'soft'},'scene apaga las luces de apoyo. ev es exposición global. En fábrica, ceiling ajusta luminarias de 0 a 3 y ceilingK de 2700 a 6500 K.','Sun')
 command('light.map','Elegir HDRI',ref,{},'Abre el selector local para una luz de entorno.','Image')
 command('timeline.set','Línea de tiempo',{frame:'num',end:'int',fps:'int',loop:'bool',playing:'bool',key:'bool',id:'text'},{frame:24},'key inserta o quita una clave.','DiamondPlus')
 command('render.live','Rayos en tiempo real',{enabled:'!bool'},{enabled:true},'Reflejos y contacto en espacio de pantalla con resolución adaptativa. Requiere WebGL 2.','ScanLine')
@@ -88,6 +101,7 @@ const types={ids:x=>list(x,types.int),points:x=>list(x,types.vec),triangles:x=>l
 export function check(name,p,vars=false){
  if(!Object.hasOwn(catalog,name))throw Error('Comando desconocido · '+name)
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Usa un objeto JSON.')
+ if(name==='light.studio')if(p.ceiling>3||p.ceilingK<2700||p.ceilingK>6500)throw Error('Luminarias de 0 a 3 y temperatura de 2700 a 6500 K.')
  const fields=catalog[name].fields
  for(const k of Object.keys(p))if(!Object.hasOwn(fields,k))throw Error('Parámetro desconocido · '+k)
  for(const [k,f] of Object.entries(fields)){

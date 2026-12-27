@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "Motor de la cinta",
+  "step": 0.01,
+  "variables": [
+    {
+      "name": "par",
+      "role": "input",
+      "unit": "N.m",
+      "start": 2.4,
+      "expr": ""
+    },
+    {
+      "name": "inercia",
+      "role": "parameter",
+      "unit": "kg.m2",
+      "start": 0.18,
+      "expr": ""
+    },
+    {
+      "name": "friccion",
+      "role": "parameter",
+      "unit": "N.m.s",
+      "start": 0.12,
+      "expr": ""
+    },
+    {
+      "name": "omega",
+      "role": "state",
+      "unit": "rad/s",
+      "start": 0,
+      "expr": "(par - friccion * omega) / inercia"
+    },
+    {
+      "name": "rpm",
+      "role": "output",
+      "unit": "rpm",
+      "start": 0,
+      "expr": "omega * 30 / pi"
+    },
+    {
+      "name": "potencia",
+      "role": "output",
+      "unit": "W",
+      "start": 0,
+      "expr": "par * omega"
+    }
+  ]
+}

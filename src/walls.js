@@ -1,5 +1,6 @@
 import * as R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
+import {markImpact} from './shipping.js'
 
 // Each lane uses identical local coordinates and a fresh contact solver. Moving
 // the comparison sideways in the viewer cannot change the physical results.
@@ -82,6 +83,7 @@ function lane({kg,y,color},index,templates,owned,stats){
   // Repeat the same slightly offset stack on all three lanes.
   const k=boxes.length
   boxes.push(actor(templates.boxes[k%2],prefix+'Caja_'+(k+1),.85+col*.017-floor*.027,col*.367,.193+floor*.366,kg))
+  markImpact(boxes[k].object,index+1,floor+1,col+2,owned)
  }
  const objects=[bot,...boxes],owners=new Map()
  let world,events,hits

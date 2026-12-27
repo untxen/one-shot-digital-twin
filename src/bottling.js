@@ -1,5 +1,6 @@
 import {CylinderGeometry,LatheGeometry,Mesh,PlaneGeometry,Vector2} from 'three'
 import {waterBottle} from './water.js'
+import {lineHardware} from './bottle-details.js'
 
 // Three-neck, linear indexing line. Every station is a whole number of advances
 // away from the previous one. There is no rotating disk through this conveyor.
@@ -128,6 +129,7 @@ function batches({cell,own,bottling,cyl,animate,paint}){
 
 export function buildBottling(api){
  const {bottling,packing,cell,own,cyl,box,soft,pipe,ring,lettering,animate,collider,hmi,beacon,shadow}=api
+ const hardware=lineHardware(api)
  function part(name,x=0,y=0,z=0,parent=bottling){
   const o=cell(name,x,y,z,parent);own(o);return o
  }
@@ -160,33 +162,17 @@ export function buildBottling(api){
  const blower=part('Sopladora_PET',origin)
  shadow(0,0,0,3.54,2.52)
  collider(blower,'fixed',820,'box',[1.1,.659,.398],[0,0,.442])
- soft('dark',0,0,.201,2.12,1.23,.29,.03)
- box('white',0,0,.57,2.22,1.3,.56)
- for(const s of [-1,1]){
-  box('steel',0,s*.591,1.381,2.21,.117,1.072)
-  box('dark',-.32,s*.657,1.391,1.36,.033,.914)
-  for(const dx of [-.646,0]){
-   box('panel',dx,s*.685,1.391,.599,.043,.831)
-   box('dark',dx+.207,s*.715,1.391,.048,.055,.251)
-  }
-  box('glass',.644,s*.655,1.405,.44,.037,.624)
-  box('zinc',.973,s*.613,1.39,.074,.15,1.07)
-  box('steel',.98,s*.403,1.383,.195,.437,1.061)
- }
- box('white',-1.08,0,1.377,.075,1.11,1.088)
- box('white',.98,0,1.762,.195,.472,.318)
- box('white',.98,0,.865,.195,.529,.042)
+ hardware.blower()
  soft('white',0,0,2.046,2.253,1.341,.332,.048)
  box('red',0,-.68,2.047,2.141,.036,.237)
  lettering('00 / BLOW',0,-.704,2.047,1.253,.134)
- for(let i=0;i<5;i++)box('panel',.687,-.662,.431+i*.057,.557,.024,.021)
  hmi(-.86,-.76,1.39,.343);beacon(.95,-.55,2.21)
  cyl('zinc',0,0,2.242,.149,.061)
  cyl('cncGlass',0,0,2.44,.152,.34,'z',30,2.16)
  cyl('cncGlass',0,0,2.771,.329,.32,'z',30)
  ring('polish',0,0,2.61,.327,.015)
  cyl('steel',0,0,2.948,.347,.046,'z',28)
- cyl('polish',0,-.503,2.4,.09,.634,'y')
+ cyl('polish',0,-.494,2.4,.09,.616,'y')
  cyl('zinc',0,-.792,2.4,.115,.056,'y')
  for(let j=0;j<3;j++){
   const count=7+j*3
@@ -204,31 +190,11 @@ export function buildBottling(api){
   const hood=part('Estacion_'+title,coord(s),0,0,index<3?bottling:packing)
   shadow(0,0,0,2.77,2.17)
   collider(hood,'fixed',370,'box',[.848,.636,.392],[0,0,.448])
-  soft('dark',0,0,.14,1.614,1.19,.166,.024)
-  soft('white',0,0,.505,1.704,1.285,.663,.031)
-  box(tone,0,-.653,.651,1.656,.036,.088)
-  box('panel',0,.583,1.567,1.598,.068,1.468)
-  box('grate',0,.542,1.415,1.417,.014,.865)
-  for(const a of [-1,1]){
-   for(const b of [-1,1]){
-    cyl('tire',a*.696,b*.49,.043,.083,.086,'z',8)
-    box('steel',a*.793,b*.589,1.539,.081,.083,1.422)
-   }
-   box('dark',a*.408,-.647,.399,.717,.038,.325)
-   for(let j=0;j<4;j++)box('zinc',a*.408,-.674,.31+j*.058,.492,.031,.023)
-   box('steel',a*.79,0,2.131,.103,1.167,.184)
-   box('dark',a*.788,-.64,1.774,.084,.022,.59)
-   box('orange',a*.788,-.658,1.976,.051,.016,.029)
-   cyl('polish',a*.671,.338,1.475,.036,1.287,'z',12)
-  }
-  box('steel',0,-.581,.888,1.637,.117,.103)
-  box('lamp',0,-.492,2.195,1.283,.09,.05)
+  hardware.station(tone)
   soft('white',0,0,2.401,1.786,1.369,.355,.042)
   box(tone,0,-.701,2.405,1.707,.038,.267)
   lettering('0'+index+' / '+title,0,-.724,2.405,1.014,.141)
-  for(const s of [-1,1])box('panel',0,.335*s,2.589,1.49,.403,.043)
   hmi(.712,-.715,1.397,.308)
-  box('dark',.712,-.65,1.022,.052,.082,.296)
   beacon(-.718,-.501,2.569)
   box('steel',0,.188,2.068,1.369,.431,.091)
   if(index<3){
@@ -237,10 +203,7 @@ export function buildBottling(api){
    for(const z of [2.632,2.857])ring('polish',0,.121,z,.247,.015)
    cyl('zinc',0,.121,2.942,.165,.082,'z',20)
    cyl(tone,0,.121,3.027,.101,.091,'z',18)
-   cyl('steel',0,.326,2.83,.046,.428,'y')
-   pipe('steel',[0,.534,2.83],[0,1.27,2.83],.047)
-   pipe('steel',[0,1.27,2.83],[0,1.27,3.94],.047)
-   for(let k=0;k<3;k++)cyl('zinc',0,1.271,3.04+k*.407,.066,.059)
+   hardware.fluidHead(ports,tone)
    cyl('polish',0,.269,1.932,.069,1.131,'x',16)
    for(const a of ports){
     cyl('zinc',a,0,1.892,.057,.425,'z',16)
@@ -262,11 +225,7 @@ export function buildBottling(api){
     for(const x of ports)cyl('teal',x,.336,1.062,.076,.059,'z',12)
    }
   }else if(index===3){
-   for(const a of ports){
-    cyl('steel',a,0,1.956,.081,.474,'z',16)
-    cyl('red',a,0,1.81,.089,.247,'z',18)
-    pipe('steel',[a,.411,2.173],[a,.044,1.717],.046)
-   }
+   hardware.capper(ports)
    const spindle=part('Cabezales_taponado',0,0,0,hood)
    for(const a of ports){
     cyl('polish',a,0,capTop+.29,.043,.409,'z',16)
@@ -279,6 +238,7 @@ export function buildBottling(api){
    }
    animate(spindle,[...schedule,[end,0,0,.118*scale]])
   }else{
+   hardware.labeller(ports)
    for(const a of ports){
     cyl('steel',a,.214,1.543,.026,1.03)
     cyl('red',a,.214,1.143,.148,.068,'z',20)
@@ -287,13 +247,10 @@ export function buildBottling(api){
   }
  }
  part('Circuito_enjuague_y_agua')
- pipe('steel',[coord(5),1.27,3.94],[coord(9),1.27,3.94],.05)
- pipe('steel',[-4.06,1.27,3.94],[-4.06,1.47,3.94],.05)
- for(const x of [coord(5),coord(9),-4.06]){
-  for(const sign of [-1,1])cyl('polish',x+.054*sign,1.27,3.94,.063,.029,'x',12)
- }
+ hardware.processHeader(coord(5),coord(9))
  part('Control_calidad',-4.966)
- for(const y of [-.365,.365])box('dark',0,y,1.604,.081,.077,1.38)
+ hardware.inspection()
+ for(const y of [-.333,.365])box('dark',0,y,1.604,.081,.077,1.38)
  box('dark',0,0,2.249,.199,.802,.089);box('cyan',0,0,2.193,.153,.456,.022)
  box('blue',0,0,2.411,.247,.318,.24);hmi(0,-.447,1.729,.326)
 

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "Depósito de llenado",
+  "step": 0.02,
+  "variables": [
+    {
+      "name": "caudal",
+      "role": "input",
+      "unit": "L/s",
+      "start": 4,
+      "expr": ""
+    },
+    {
+      "name": "capacidad",
+      "role": "parameter",
+      "unit": "L",
+      "start": 62,
+      "expr": ""
+    },
+    {
+      "name": "perdida",
+      "role": "parameter",
+      "unit": "1/s",
+      "start": 0.08,
+      "expr": ""
+    },
+    {
+      "name": "volumen",
+      "role": "state",
+      "unit": "L",
+      "start": 6,
+      "expr": "max(0, caudal) - perdida * volumen - rebose"
+    },
+    {
+      "name": "rebose",
+      "role": "output",
+      "unit": "L/s",
+      "start": 0,
+      "expr": "max(0, volumen - capacidad) * 10"
+    },
+    {
+      "name": "nivel",
+      "role": "output",
+      "unit": "%",
+      "start": 0,
+      "expr": "min(100, 100 * volumen / capacidad)"
+    }
+  ]
+}

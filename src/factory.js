@@ -1,10 +1,20 @@
 import * as T from 'three'
+import {clerestory} from './daylight.js'
+import {initialPlantLight} from './walk-lights.js'
+import {loadSurfaces,mapFactory} from './surfaces.js'
+import {shippingLabel} from './shipping.js'
+import {operatorPanel,instruments} from './instruments.js'
+import {fitStructure,fitRacks} from './hall-details.js'
+import {installHallFittings,installSamplingTable,inspectionBench} from './realism.js'
 import {unzlibSync,strFromU8} from 'fflate'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {group} from './robot.js'
 import {makeRobot} from './kinematics.js'
 import {buildCNC,drawBillet,cncView,cncDetail} from './cnc.js'
 import {buildPackaging,feedStart} from './packaging.js'
+import {conveyor,caseSpeed} from './rollers.js'
+import {palletDetails} from './pallet-details.js'
+import {g2Camera,buildPallets,stations,ramp,gateOpen,truckRoute,palletStatus,restartPick} from './pallets.js'
 import {strapView} from './strapping.js'
 import {buildBottling,fillView,fillDetail,supplyView,packView} from './bottling.js'
 import {feeders,feedStock,supplyPose} from './supply.js'
@@ -18,61 +28,9 @@ import {cncArm} from './cnc-arm.js'
 import {lamp,studio} from './lighting.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,pi=Math.PI,zup=new V(0,0,1)
 const frames=1200
-// Each line starts with nine cartons. The last three complete one 12-case
-// pallet. A second pallet enters through the other branch of the fork lane.
-const stations=[
- {id:'R03',x:9.924,y:-1.768,start:0,gate:-3.64,dock:'D03'},
- {id:'R02',x:10.322,y:1.758,start:60,gate:3.96,dock:'D02'}
-]
-const restartPick=1010,openFrom=446,openTo=486,closeFrom=954,closeTo=994
-const limit=t=>Math.max(0,Math.min(1,t))
-const ease=t=>limit(t)**2*(3-2*limit(t))
-const ramp=(t,a,b)=>ease((t-a)/(b-a))
-const dropPoint=5.22,parkPoint=6.38,laneOffset=2.06,turnStart=2.79
-const gateOpen=t=>ramp(t,openFrom,openTo)-ramp(t,closeFrom,closeTo)
-function truckRoute(station,f,inbound){
- const t=f-station.start,sign=Math.sign(station.y)
- // Two tangent circular arcs, with the carrier centreline and forks always
- // tangent to the lane. The incoming vehicle follows the mirrored arcs.
- const rise=dropPoint-turnStart,arc=2*Math.atan(laneOffset/rise)
- const radius=rise/(2*Math.sin(arc))
- const length=2*arc*radius,straight=turnStart-Math.abs(station.y)
- const move=inbound?1-ramp(t,734,850):ramp(t,606,722)
- const distance=(length+straight)*move
- const u=limit((distance-straight)/length),a=2*Math.min(u,1-u)*arc
- const x=radius*(1-Math.cos(a)),d=radius*Math.sin(a)
- const dx=(inbound?-1:1)*(u<.5?x:laneOffset-x)
- const y=distance<straight?Math.abs(station.y)+distance:u<.5?turnStart+d:dropPoint-d
- const yaw=sign*(inbound?1:-1)*a
- const heading=(sign<0?pi:0)+yaw
- const offset=inbound?(parkPoint-dropPoint)*(1-ramp(t,636,676))+(dropPoint-Math.abs(station.y))*ramp(t,882,950):
-  (dropPoint-Math.abs(station.y))*(1-ramp(t,490,578))+(parkPoint-dropPoint)*ramp(t,760,792)
- const lift=inbound?ramp(t,676,700)-ramp(t,852,876):ramp(t,578,604)-ramp(t,728,752)
- const floor=sign<0?.012:.005
- const base=sign<0?.005+.007*ramp(y,3.83,4.27):.005
- const truckY=sign*(y+offset),deck=sign<0?.005+.007*ramp(y+offset,3.83,4.27):floor
- const forkZ=lift*.111
- const z=base+Math.max(0,forkZ-.019)
- // The SimReady fork tines face -Y. Their load centre is 0.25 m ahead
- // of the model's origin. The 19 mm slack closes before the deck rises.
- return {pallet:[station.x+dx,y*sign,z,yaw],forkZ,
-  truck:[station.x+dx-.25*Math.sin(heading),truckY+.25*Math.cos(heading),deck,heading]}
-}
-function palletStatus(frame){
- const pallets=[],phases=[]
- for(const {id,dock,start} of stations){
-  const t=frame-start,boxes=9+[84,244,404].filter(f=>t>=f).length
-  const phase=t<404?'Paletizando':t<openFrom?'Retirada del brazo':t<openTo?'Abriendo resguardo':t<578?'Entrada de carretilla':
-   t<606?'Elevando carga':t<728?'Traslado al muelle':t<752?'Descargando':t<850?'Entra palé vacío':
-   t<876?'Depositando palé':t<closeFrom?'Salida de carretilla':t<closeTo?'Cerrando resguardo':'Producción reanudada'
-  phases.push(id+' · '+phase)
-  pallets.push({id:id+'-01',station:t<606?id:t<728?'Vía '+dock:dock,state:t<404?'Cargando':t<606?'Completo':t<752?'Traslado':'Expedición',boxes})
-  pallets.push({id:id+'-02',station:t<676?'Reserva '+id:t<850?'Vía '+id:id,state:t<676?'Reserva':t<876?'Reposición':t<closeTo?'En puesto':'Cargando',boxes:t>=restartPick+84?1:0})
-  for(let n=3;n<=6;n++)pallets.push({id:id+'-0'+n,station:'Reserva '+id,state:'Disponible',boxes:0})
- }
- return {phase:phases.join('   /   '),pallets,full:pallets.filter(p=>p.boxes===12).length,empty:pallets.filter(p=>!p.boxes).length}
-}
+
 const mats={
+ brushed:['#a4b2be',.87,.275],lacquer:['#244374',.48,.315],
  concrete:['#9ca8af',.09,.55],joint:['#626e75',.2,.7],wall:['#d4d7d2',.08,.72],panel:['#526877',.38,.42],
  floor:['#4b696d',.18,.54],lane:['#3d4c56',.12,.62],walk:['#367f79',.08,.5],wood:['#bb8556',.06,.75],
  steel:['#a6b5c3',.78,.31],polish:['#d4e0ea',.83,.21],zinc:['#687c89',.66,.35],dark:['#293846',.51,.35],tire:['#151c25',.04,.7],
@@ -103,7 +61,18 @@ export const views=[
  supplyView,
  ['Carga de preformas',[-13.53,-5.12,3.11],[-11.47,-2.14,1.20],46],
  ['Cartón · Formadora',[.72,5.92,3.64],[2.98,2.06,1.43],47],
- packView,strapView,['Cierre de solapas',[4.12,-.59,2.82],[4.35,0,1.325],39]
+ packView,strapView,['Cierre de solapas',[4.12,-.59,2.82],[4.35,0,1.325],39],
+ ['Rodillos A05 · Paletizado',[11.82,1.31,1.97],[10.61,0,1.086],44],
+ ['G2 OmniPicker · AP03',...g2Camera(534),38],
+ ['HMI · Dosificación',[-2.585,-1.563,1.541],[-2.732,-.79,1.391],34],
+ ['Pupitre · CNC',[-4.925,3.985,1.945],[-5.136,5.011,1.665],44],
+ ['Muestreo QA',[-4.18,-4.29,1.74],[-4.82,-2.36,1.137],38],
+ ['Trazabilidad · L07',[10.115,-.853,1.336],[9.958,-.173,1.2],31],
+ ['Acero e inspección',[-.7,-3.96,1.84],[-3.444,0,1.31],59],
+ ['Madera · Reserva R03',[8.27,-6.49,1.34],[7.024,-5.015,.39],39],
+ ['Apilador A01',[12.7,-7.84,1.78],[9.924,-6.04,.845],53],
+ ['Acceso de seguridad A01',[6.03,-3.45,1.25],[7.244,-2.95,.953],58],
+ ['Entrada PET · A05',[-11.46,-2.655,1.67],[-11.207,-1.23,1.11],43]
 ]
 // Follow a single case through both machines, then return to the inlet.
 // Interpolate the target and the camera direction separately so the lens
@@ -120,19 +89,20 @@ export function followCase(view,frame){
  c.fov=T.MathUtils.lerp(a[3],b[3],t)
  c.updateProjectionMatrix();view.orbit.update()
 }
-export function factoryCamera(view,id=0,slide=0){
- const c=view.camera,[,eye,aim,fov]=views[id]||views[0]
+export function factoryCamera(view,id=0,slide=0,frame=0){
+ const c=view.camera,[,eye,aim,fov]=id===23?[null,...g2Camera(frame),38]:views[id]||views[0]
  if(!c.isPerspectiveCamera)return
  const dir=new V(...eye).sub(new V(...aim))
  if(!id)dir.multiplyScalar(Math.max(1,1.46/(c.aspect||1)))
- if([3,8,10,11,12,13,14,15,16,17,18,19,20,21].includes(id))dir.multiplyScalar(Math.max(1,.86/(c.aspect||1)))
+ if([3,8,10,11,12,13,14,15,16,17,18,19,20,21,22,23].includes(id))dir.multiplyScalar(Math.max(1,.86/(c.aspect||1)))
+ if(id===26)dir.multiplyScalar(Math.max(1,1.4/(c.aspect||1)))
  if(id===9)dir.multiplyScalar(Math.max(1,1.18/(c.aspect||1)))
  dir.applyAxisAngle(zup,slide*.17).multiplyScalar(1-.055*slide)
  view.orbit.target.fromArray(aim);c.position.copy(view.orbit.target).add(dir)
  c.near=.04;c.far=350;c.fov=fov;c.zoom=1;c.updateProjectionMatrix();view.orbit.update();view.invalidate()
 }
 export async function factory(){
- const res=await fetch('./plant.bin?v=1.0.0-final')
+ const res=await fetch('./plant.bin?v=1.0.0-final2')
  if(!res.ok)throw Error('Falta el paquete de la planta.')
  return buildPlant(new Uint8Array(await res.arrayBuffer()))
 }
@@ -140,6 +110,8 @@ export async function factory(){
 // the exported USD stage, body bounds, scene graph, picking or ray tracer.
 export function factoryShadows(view){
  if(view.software)return null
+ const screens=view.renderer?instruments(view):null,day=view.renderer?clerestory(view):null
+ if(view.renderer)view.surfaces=loadSurfaces(view)
  const dim=64,texels=new Uint8Array(dim*dim*4)
  for(let y=0;y<dim;y++)for(let x=0;x<dim;x++){
   const u=(x+.5)*2/dim-1,v=(y+.5)*2/dim-1
@@ -154,7 +126,8 @@ export function factoryShadows(view){
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
  view.scene.add(mesh)
  const m=new M(),center=new V(),scale=new V(),rot=new Q()
- function update(){
+ function update(f=0){
+  day?.update();screens?.update(f)
   mesh.visible=view.shade!=='wire'&&view.doc.lighting.shadows
   if(!mesh.visible)return
   let count=0
@@ -177,7 +150,7 @@ export function factoryShadows(view){
   })
   mesh.count=count;mesh.instanceMatrix.needsUpdate=true
  }
- function dispose(){mesh.removeFromParent();mesh.dispose();mesh.geometry.dispose();mat.dispose();texture.dispose()}
+ function dispose(){day?.dispose();screens?.dispose();view.surfaces?.dispose();view.surfaces=null;mesh.removeFromParent();mesh.dispose();mesh.geometry.dispose();mat.dispose();texture.dispose()}
  update()
  return {update,dispose}
 }
@@ -201,13 +174,24 @@ export function buildPlant(data){
  function put(g,k,x=0,y=0,z=0,w=1,d=1,h=1,rx=0,ry=0,rz=0){
   if(!batches.has(owner))batches.set(owner,new Map())
   const batch=batches.get(owner)
-  if(!batch.has(k))batch.set(k,{p:[],n:[],i:[]})
+  if(g.userData.surface){
+   const native=g.userData.surface,material=k+'_'+native
+   if(!paint[material]){
+    const m=paint[material]=paint[k].clone()
+    m.name='NOVA_'+material
+    m.userData.assetMap=native
+    m.userData.painted=native==='lift'&&k==='orange'
+   }
+   k=material
+  }
+  if(!batch.has(k))batch.set(k,{p:[],n:[],i:[],uv:[]})
   const a=batch.get(k),start=a.p.length/3,m=new M().compose(new V(x,y,z),rx instanceof Q?rx:new Q().setFromEuler(new T.Euler(rx,ry,rz,'ZYX')),new V(w,d,h))
   const N=new T.Matrix3().getNormalMatrix(m),{position:p,normal:n}=g.attributes,v=new V()
   for(let i=0;i<p.count;i++){
    v.fromBufferAttribute(p,i).applyMatrix4(m);a.p.push(v.x,v.y,v.z)
    v.fromBufferAttribute(n,i).applyNormalMatrix(N);a.n.push(v.x,v.y,v.z)
   }
+  if(g.userData.surface)for(const t of g.attributes.uv.array)a.uv.push(t)
   if(g.index)for(const i of g.index.array)a.i.push(start+i)
   else for(let i=0;i<p.count;i++)a.i.push(start+i)
  }
@@ -261,9 +245,13 @@ export function buildPlant(data){
  }
  function parts(key,item,x=0,y=0,z=0,tint=null,scale=1){
   const [w,d,h]=Array.isArray(scale)?scale:[scale,scale,scale]
-  item.result.forEach(({vertices,triangles,color},i)=>{
+  item.result.forEach(({vertices,triangles,color,kind,uv},i)=>{
    const g=cache(key+'/'+i,()=>{
     const a=new T.BufferGeometry()
+    if(kind&&uv){
+     a.setAttribute('uv',new T.Float32BufferAttribute(uv.map(x=>x/65536),2))
+     a.userData.surface=kind
+    }
     a.setAttribute('position',new T.Float32BufferAttribute(vertices.map(v=>v*.00001),3));a.setIndex(triangles);a.computeVertexNormals();return a
    })
    put(g,typeof tint==='function'?tint(color,i):tint||color,x,y,z,w,d,h)
@@ -282,6 +270,7 @@ export function buildPlant(data){
   for(const [o,parts] of batches)for(const [k,a] of parts){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(a.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(a.n,3));g.setIndex(a.i)
+   if(a.uv.length)g.setAttribute('uv',new T.Float32BufferAttribute(a.uv,2))
    const m=paint[k];if(!m)throw Error('Acabado desconocido '+k)
    const mesh=new T.Mesh(g,m);mesh.name='Geo_'+k;mesh.userData.kind='Mesh';o.add(mesh)
   }
@@ -296,15 +285,22 @@ export function buildPlant(data){
   animate(o,Array.from({length:n+1},(_,i)=>[frames*i/n,...o.position.toArray(),i/n*turns*pi*2]))
  }
  function beacon(x,y,z){
-  cyl('dark',x,y,z+.09,.035,.18,'z',8)
-  for(const [i,k] of ['mint','led','wine'].entries()){cyl(k,x,y,z+.22+i*.082,.057,.073,'z',12);cyl('dark',x,y,z+.26+i*.082,.058,.01,'z',12)}
+  cyl('rubber',x,y,z+.008,.051,.016,'z',24)
+  for(const a of [-1,1])cyl('steel',x+a*.034,y,z+.016,.005,.006,'z',6)
+  cyl('brushed',x,y,z+.084,.013,.149)
+  cyl('charcoal',x,y,z+.164,.033,.039,'z',24,1.14)
+  for(const [i,k] of ['mint','orange','wine'].entries()){
+   const h=z+.211+i*.062
+   cyl(k,x,y,h,.033,.057,'z',20)
+   cyl('rubber',x,y,h+.03,.034,.005,'z',20)
+   for(let j=-1;j<2;j++)cyl(i===0?'teal':i===1?'yellow':'red',x,y,h+.013*j,.0337,.00145,'z',16)
+  }
+  cyl('charcoal',x,y,z+.381,.034,.026,'z',24,.87)
  }
- function hmi(x,y,z,w=.56){
-  box('dark',x,y,z,w,.16,.51);box('glass',x,y-.085,z+.043,w*.84,.025,.28)
-  box('cyan',x,y-.102,z+.13,w*.7,.018,.026)
-  for(let i=0;i<5;i++)box(i%3===0?'mint':'blue',x+(i-2)*w*.12,y-.102,z-.01,.034,.018,.03+.065*(i%3))
-  for(let i=0;i<4;i++)cyl(['red','mint','white','yellow'][i],x+(i-1.5)*w*.19,y-.11,z-.172,.032,.04,'y',10)
+ function hmi(x,y,z,w=.56,role){
+  operatorPanel({parent:owner,own:o=>{owner=o},cell,fitted,box,soft,cyl,pipe,lettering},x,y,z,w,role)
  }
+ const details=palletDetails({box,cyl,put,fitted,lettering})
  let lineNo=0
  function fence(x,y,length,side=false,height=1.7,shutter=null){
   const parent=owner,line=cell(shutter?'Puerta_vertical_'+shutter.id:'Resguardo_'+(++lineNo),x,y,0,parent,side?pi/2:0)
@@ -312,16 +308,18 @@ export function buildPlant(data){
   const count=Math.ceil(length/2.2),pitch=length/count,half=pitch/2
   for(let i=0;i<count;i++){
    const gate=!shutter&&count>1&&i===0&&height>=1.55
-   owner=cell((gate?'Puerta_':'Panel_')+(i+1),pitch*(i+.5),0,0,line)
+   const outside=gate&&side&&x>0&&x<10?pi:0
+   owner=cell((gate?'Puerta_':'Panel_')+(i+1),pitch*(i+.5),0,0,line,outside)
    // The SimReady guard includes a right-hand post, clamps and a welded mesh.
    // Matching the post pitch avoids doubled uprights between adjacent panels.
-   const real=fitted('guard',.025*pitch/1.85,0,0,1.89915*pitch/1.85,.14886,height)
+   const real=gate?details.door(pitch,height):fitted('guard',.025*pitch/1.85,0,0,1.89915*pitch/1.85,.14886,height)
    if(!real){
     for(let t=-half+.06;t<half;t+=.053)box('grate',t,0,height*.55,.005,.005,height*.89)
     for(let z=.19;z<height;z+=.095)box('grate',0,-.004,z,pitch,.005,.005)
    }
    for(const a of [-1,1]){
-    if((a<0&&i===0)||(a>0&&!real)){
+    if(!shutter&&real&&(gate||a>0))details.foot(a*half,pitch/(gate?1.25:1.85),height)
+    if((a<0&&i===0&&!gate)||(a>0&&!real)){
      box('yellow',a*half,0,height*.5,.056,.055,height)
      box('grate',a*half,0,height,.06,.06,.015)
      box('yellow',a*half,0,.009,.152,.151,.018)
@@ -333,19 +331,6 @@ export function buildPlant(data){
    // Only the narrow barrier has volume. The interior of each work cell is free.
    collider(owner,shutter?'kinematic':'fixed',28,'box',[half,.034,height*.5],[0,0,height*.5])
    if(!gate)continue
-   for(const a of [-1,1]){
-    box('yellow',a*(half-.054),0,height*.54,.043,.049,height*.91)
-    box('yellow',0,0,a>0?height-.039:.165,pitch-.086,.05,.055)
-   }
-   for(const h of [.305,height-.269]){
-    box('grate',-half+.03,-.034,h,.116,.029,.087)
-    cyl('zinc',-half+.018,-.057,h,.018,.115,'z',10)
-   }
-   box('yellow',half-.142,0,.97,.181,.069,.256)
-   box('rubber',half-.112,-.05,.97,.092,.057,.168)
-   for(const a of [-1,1])box('grate',half-.18,-.057,.97+a*.093,.112,.127,.026)
-   cyl('steel',half-.216,-.113,.97,.017,.19,'z',10)
-   box('mint',half-.11,-.081,1.025,.056,.008,.016)
    // Warning plaque visible from either side of the door.
    const h=height-.345
    box('label',0,0,h,.35,.048,.29)
@@ -373,15 +358,8 @@ export function buildPlant(data){
   const tone=serial%5===1?'kraft':'paper'
   fitted('parcel',x,y,z,w,d,h,c=>c==='paper'?tone:c)
   // Flat graphics remain separate editable material groups on the USD mesh.
-  const front=y-d*.5-.0016,code=x+w*.242,mid=z+h*.526
-  sticker('label',code,front,mid,.294*w,.375*h)
-  sticker('ink',code-.03*w,front-.0008,mid+h*.116,.196*w,.022*h)
-  sticker('ink',code-.071*w,front-.0008,mid+h*.064,.114*w,.011*h)
-  const bars=hero?23:12
-  for(let i=0;i<bars;i++){
-   const gap=.244*w/bars
-   sticker('ink',code+(i-(bars-1)*.5)*gap,front-.0008,mid-.055*h,gap*(.28+((serial*5+i*13)%7)*.07),.134*h)
-  }
+  const front=y-d*.5-.0016
+  shippingLabel({put,lettering},owner,{x,y,z,w,d,h,serial,brand,hero})
   if(brand){
    sticker('scarlet',x-w*.198,front,z+.591*h,w*.4,h*.238)
    lettering('NOVA',x-w*.198,front-.0013,z+.592*h,w*.33,h*.126,'label')
@@ -407,10 +385,7 @@ export function buildPlant(data){
    sticker('flute',side,y-d*.256,z+.267*h,.18*d,.027*h,pi/2)
    sticker('flute',side,y-d*.256,z+.214*h,.18*d,.01*h,pi/2)
   }
-  lettering('07 / '+(100+serial),x-w*.238,front-.001,z+.36*h,w*.27,h*.069,'ink')
   if(!brand)lettering('NOVA',x-w*.197,front,z+.59*h,w*.34,h*.133,'ink')
-  put(graphic,'label',x-w*.222,y-d*.242,z+h+.001,w*.238,d*.214,1,0,0,.045)
-  for(let n=0;n<11;n++)put(graphic,'ink',x+w*(-.3+n*.015),y-d*.245,z+h+.002,w*(n%3===0?.008:.004),d*.106,1,0,0,.045)
  }
  const building=cell('01_Nave_industrial'),logistics=cell('02_Logistica'),bottling=cell('03_Embotellado'),packing=cell('04_Envasado'),robots=cell('05_Robotica'),shop=cell('06_Taller_CNC'),store=cell('07_Almacen'),plant=cell('08_Procesos'),illum=cell('09_Iluminacion')
  owner=cell('Pavimento',0,0,0,building)
@@ -432,16 +407,14 @@ export function buildPlant(data){
  // The two open façades keep the entire process accessible to the camera.
  owner=cell('Estructura_acero',0,0,0,building)
  box('wall',0,10.05,3.9,30.3,.23,7.8);box('wall',-15.06,0,3.9,.24,20.3,7.8)
- for(let i=0;i<118;i++)box('white',-14.85+i*.253,9.91,4.7,.029,.035,6.18)
- for(let i=0;i<74;i++)box('white',-14.91,-9.86+i*.27,4.7,.045,.02,6.18)
  for(const [h,m,k] of [[.8,1.6,'panel'],[1.66,.12,'red'],[4.8,.1,'zinc'],[7.73,.27,'dark']]){
   box(k,0,9.84,h,30,.13,m);box(k,-14.83,0,h,.14,20,m)
  }
  for(let i=0;i<=6;i++){
   const x=-14.7+i*4.9
-  box('dark',x,9.56,3.93,.26,.4,7.86)
-  for(const a of [-1,1])box('zinc',x,9.56+a*.2,3.9,.39,.052,7.8)
-  box('yellow',x,9.42,.58,.41,.42,1.15)
+
+
+
   if(i<6){
    box('panel',x+2.45,9.69,6.24,4.4,.11,1.91)
    for(let j=0;j<5;j++)for(let r=0;r<2;r++)box('window',x+.75+j*.85,9.606,5.84+r*.83,.797,.064,.78)
@@ -449,24 +422,15 @@ export function buildPlant(data){
  }
  for(let i=0;i<5;i++){
   const y=-9.56+4.77*i
-  box('dark',-14.56,y,3.92,.41,.25,7.86)
+
   if(i<4)for(let j=0;j<5;j++)for(let r=0;r<2;r++)box('window',-14.715,y+.66+j*.86,5.68+r*.94,.072,.8,.86)
  }
  for(const y of [6.8,9.1]){
   for(const z of [7.05,7.78])box('zinc',0,y,z,29.9,.145,.12)
   for(let i=0;i<32;i++)pipe('zinc',[-14.8+i*.925,y,7.1+i%2*.62],[-14.8+(i+1)*.925,y,7.1+(1-i%2)*.62],.043,6)
  }
- for(let x=-14.5;x<15;x+=2.42){
-  box('dark',x,8,7.73,.135,4.1,.16)
-  for(const y of [5.92,6.95])pipe('dark',[x,y,7.66],[x,y,7.25],.018)
-  box('white',x,6.45,7.22,.26,1.54,.085)
-  box('lamp',x,6.45,7.16,.19,1.41,.03)
- }
- for(let i=0;i<3;i++){
-  const y=8.91-i*.32
-  cyl(['red','steel','blue'][i],0,y,5.03,.095,29.4,'x',14)
-  for(let x=-14;x<15;x+=2)cyl('dark',x,y,5.03,.108,.095,'x',12)
- }
+ fitStructure({frame:owner,cell,own:o=>{owner=o},box,soft,cyl,pipe,put,fitted,lettering})
+ installHallFittings({frame:owner,cell,own:o=>{owner=o},box,fitted})
  for(let j=0;j<2;j++){
   const x=1.31+j*4.27
   box('dark',x,9.58,2.28,4.05,.28,4.56)
@@ -524,92 +488,19 @@ export function buildPlant(data){
  for(let x of [-13.83,-11.11])cyl('steel',x,4.05,5.23,.083,4.85,'y')
  for(let x of [-12.9,-9.6,-5.1]){box('dark',x,2.12,2.74,.092,.13,5.45);box('dark',x,1.74,4.31,.1,1.18,.1)}
  fence(-14.2,1.05,5.34,false,1.12)
- function belt(name,x,y,length,width,z,parent,rollers=false){
-  owner=cell(name,x,y,z,parent)
-  shadow(0,0,-z,length*1.33,width*2.7)
-  const feedLift=rollers?1.31:0
-  collider(owner,'fixed',100,'box',[(length-feedLift)/2,width/2,.128],[feedLift/2,0,-.128])
-  const r=width/2
-  if(rollers&&library.conveyor){
-   // Roller surface at 769 mm on the source frame, with independent photoeyes.
-   const count=Math.round(length/2),step=length/count
-   for(let i=0;i<count;i++){
-    const u=-length/2+step*(i+.5)
-    fitted('conveyor',u,0,-z,step,width*1.14581/.894,z*1.16633/.769)
-    for(let s of [-1,1]){
-     box('steel',u,s*(r+.048),.136,step,.038,.049)
-     box('tire',u,s*(r+.052),.169,step,.046,.023)
-     box('grate',u+step*.422,s*(r+.038),.21,.087,.11,.271)
-     box(i%2===0?'mint':'cyan',u+step*.422,s*(r+.094),.283,.048,.009,.021)
-     shadow(u,s*r,-z,step*1.72,.44)
-    }
-    box('label',u,-r-.134,-.198,.287,.014,.095)
-    lettering('CV-0'+(i+1),u,-r-.143,-.198,.225,.045,'ink')
-    cyl('red',u-.45,-r-.144,-.149,.045,.093,'y',12)
-    cyl('yellow',u-.45,-r-.12,-.149,.075,.026,'y',12)
-   }
-   return
-  }
-  box('tire',0,0,-.055,length,width,.11)
-  for(const s of [-1,1]){
-   box('steel',0,s*r,-.137,length,.085,.275)
-   box('dark',0,s*r,-.189,length+.02,.109,.032)
-   for(const a of [.115,.245])box('polish',0,s*(r-.033),a,length,.035,.038)
-  }
-  for(let x=-length/2+.38;x<length/2;x+=1.22){
-   for(const s of [-1,1]){
-    shadow(x,s*r,-z,.58,.54)
-    box('zinc',x,s*r,.032,.05,.052,.5)
-    box('dark',x,s*r,-z*.555,.1,.105,z*.85)
-    cyl('tire',x,s*r,.038-z,.105,.07,'z',8)
-    box('steel',x,s*r,-.104,.13,.116,.17)
-    box('dark',x,s*r,-.104,.05,.13,.04)
-    for(const a of [-1,1])cyl('polish',x+a*.048,s*(r+.061),-.114,.012,.013,'y',6)
-   }
-   box('zinc',x,0,.25-z,.078,width,.072)
-  }
-  for(const i of [-1,1]){
-   cyl('blue',i*(length/2-.23),-r-.19,-.224,.145,.32,'y',12)
-   cyl('zinc',i*(length/2-.23),-r-.36,-.224,.104,.04,'y',12)
-  }
- }
  const line=buildBottling({bottling,packing,cell,own:o=>{owner=o},box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,paint,put,fitted})
- const pack=buildPackaging({packing,cell,own:o=>{owner=o},box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,paint})
- belt('Cinta_paquetes',10.01,0,6.22,1.02,1.025,packing,true)
+ const pack=buildPackaging({packing,cell,library,parts,fitted,put,own:o=>{owner=o},box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,paint})
+ const arrivals=[]
 
  // Inspection station with actual SimReady glassware and a returnable crate.
  const desk=owner=cell('Muestreo_de_calidad',-4.82,-2.36,0,bottling)
  shadow(0,0,0,2.98,1.42)
  collider(desk,'fixed',75,'box',[.894,.388,.47],[0,0,.47])
- for(const a of [-1,1])for(const b of [-1,1]){
-  cyl('steel',a*.798,b*.303,.445,.038,.87)
-  cyl('tire',a*.798,b*.303,.044,.063,.078,'z',10)
-  shadow(a*.798,b*.303,0,.27,.25)
- }
- box('steel',0,0,.264,1.634,.622,.045)
- soft('steel',0,0,.909,1.794,.784,.062,.025)
- box('panel',0,-.404,.824,1.718,.042,.149)
- lettering('QA   /   07',0,-.428,.823,.56,.078)
- box('rubber',.527,-.043,.961,.442,.398,.042)
- box('steel',.527,-.043,.997,.349,.32,.034)
- cyl('polish',.527,-.043,1.028,.137,.03)
- box('dark',.527,.195,1.243,.047,.049,.52)
- hmi(.527,.154,1.567,.416)
- owner=cell('SimReady_Caja_retornable',-.448,-.02,.941,desk)
- fitted('redcrate',0,0,0,.60514,.40514,.25244)
- box('label',0,-.206,.122,.281,.005,.105)
- lettering('NOVA',0,-.21,.121,.212,.059,'scarlet')
- owner=cell('SimReady_Muestras',0,0,0,desk)
- function sample(x,y,z){
-  fitted('bottle',x,y,z,.114,.115,.423)
-  cyl('scarlet',x,y,z+.103,.058,.094,'z',16)
-  lettering('NOVA',x,y-.059,z+.105,.074,.022,'label')
- }
- for(let i=0;i<4;i++)for(let j of [-1,1])sample(-.448+(i-1.5)*.136,-.02+j*.072,.963)
- sample(.527,-.043,1.044);sample(.036,-.205,.941);sample(.047,.004,.941)
+ installSamplingTable({fitted,shadow})
+ inspectionBench({desk,cell,own:o=>{owner=o},fitted,box,soft,cyl,pipe,lettering,hmi})
 
 // Machining and maintenance for replacement tooling and rotary change parts.
- const workshop={shop,cell,own:o=>{owner=o},library,parts,box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,drawBillet,rotate}
+ const workshop={shop,cell,own:o=>{owner=o},library,parts,fitted,put,box,soft,cyl,pipe,ring,lettering,animate,collider,hmi,beacon,shadow,drawBillet,rotate}
  const machining=buildCNC(workshop)
  {
   const i=1,x=-2.62
@@ -624,18 +515,17 @@ export function buildPlant(data){
   box('glass',-.325,-1.44,1.8,2.34,.04,1.62)
   for(const a of [-1,1]){
    box('white',-.32+a*.991,-1.5,1.79,.356,.16,2.32)
-   box('dark',-.32+a*.88,-1.62,1.6,.049,.091,.65)
+   details.handle(-.32+a*.88,-1.58,1.6,.553,.081,.017,'dark')
    box('white',-.32+a*.594,-1.52,2.65,.83,.18,.46)
    box('white',-.32+a*.594,-1.51,.851,.83,.15,.517)
    box('glass',-.32+a*.54,-1.588,1.78,.623,.037,1.266)
    box('cyan',-.32+a*.54,-1.615,2.283,.54,.021,.022)
   }
   box('dark',1.25,-1.533,1.6,.75,.22,2.5)
-  hmi(1.25,-1.71,2.02,.64)
-  for(let a=0;a<6;a++)for(let b=0;b<5;b++)box(a<4?'steel':'zinc',1.022+.086*a,-1.651,1.26+b*.086,.067,.024,.064)
-  cyl('yellow',1.23,-1.688,1.051,.105,.115,'y')
-  cyl('red',1.23,-1.772,1.051,.068,.071,'y')
-  for(let j=0;j<7;j++)box('zinc',1.24,-1.663,.58+j*.044,.4,.024,.02)
+  hmi(1.25,-1.753,1.692,.59,'cnc2')
+  soft('charcoal',1.25,-1.672,.774,.614,.062,.795,.015)
+  for(const a of [-1,1])for(const b of [-1,1])cyl('steel',1.25+a*.271,-1.706,.774+b*.352,.007,.008,'y',6)
+  lettering('MACHINE   /   02',1.25,-1.705,1.075,.311,.025,'zinc')
   box('lamp',-.32,-1.648,2.45,.47,.044,.036)
   soft('zinc',-.4,.31,3.45,1.23,1.48,.53,.07)
   for(let j=0;j<6;j++)box('grate',-.4,.064+j*.122,3.72,.89,.053,.034)
@@ -654,9 +544,7 @@ export function buildPlant(data){
   const outer=cell(name,x,y,.245,robots,r)
   owner=outer
   shadow(0,0,-.245,2.71,2.71)
-  box('dark',0,0,-.116,1.55,1.55,.24)
-  box('yellow',0,0,-.018,1.49,1.49,.051)
-  for(const i of [-1,1])for(const j of [-1,1])cyl('steel',.58*i,.58*j,.043,.063,.078,'z',6)
+  details.fanucBase()
   const asset=library.fanuc,links={}
   outer.name=name+'_FANUC_M710iC_50E'
   outer.userData.articulation=true
@@ -735,10 +623,11 @@ export function buildPlant(data){
   return [yaw,j2,j3,90,90+j3-j2,-yaw]
  }
  function cartonFlow(name,tips,[start]){
-  const speed=.065,pickX=tips[start/2][1],carry=cell('Envases_'+name,0,0,0,packing)
+  const speed=caseSpeed,pickX=tips[start/2][1],carry=cell('Envases_'+name,0,0,0,packing)
   const lane=stations.find(s=>s.start===start)
   for(let i=0;i<4;i++){
    const pickup=start+(i===3?restartPick:160*i),feed=pickup-(pickX-feedStart)/speed
+   arrivals.push({pickup,x:pickX})
    pack.register(feed)
    const o=owner=cell('Paquete_'+name+'_'+(i+1),0,0,0,carry)
    carton(0,0,-caseH,.548,.357,caseH,true,true)
@@ -763,6 +652,7 @@ export function buildPlant(data){
  arm('R02_Paletizado',8.4,1.62,-pi/2,[60,10.036,1.57])
  arm('R03_Descarga',11.92,-1.62,pi/2,[0,10.21,-1.58])
  arm('R04_Preformas',-10.31,-2.8,pi)
+ conveyor({name:'Cinta_paquetes',x:10.01,y:0,z:deck,length:6.22,width:1.02,parent:packing,end:frames,arrivals,library,cell,own:o=>{owner=o},parts,collider,shadow,box,cyl,pipe,lettering})
  pack.indicators()
  cncArm(workshop)
  owner=cell('Celda_seguridad',0,0,0,robots)
@@ -772,7 +662,7 @@ export function buildPlant(data){
  for(const x of [6.34,13.1,-9.1]){
   const y=x<0?-1.27:1.04
   box('dark',x,y,1.03,.168,.168,2.06);beacon(x,y,2.047)
-  box('yellow',x,y-.089,1.4,.344,.037,.293);box('tire',x,y-.11,1.415,.057,.024,.153)
+  details.post(x,y)
  }
  owner=cell('Armarios_PLC',0,0,0,packing)
  for(const [i,x] of [5.51,-8.51,.48].entries()){
@@ -781,11 +671,19 @@ export function buildPlant(data){
   box('dark',x,y,.097,1.16,.65,.196);soft('white',x,y,1.064,1.14,.616,1.83,.036)
   box('zinc',x,y-.311,1.066,.018,.024,1.82)
   for(let a of [-1,1]){
-   box('dark',x+a*.093,y-.342,1.142,.035,.056,.235)
+   details.handle(x+a*.093,y-.308,1.142,.187,.055,.012,'dark')
    for(let n=0;n<6;n++)box('panel',x+a*.28,y-.317,.415+n*.048,.253,.023,.02)
   }
-  box('yellow',x-.27,y-.32,1.613,.26,.025,.17)
-  hmi(x+.25,y-.39,1.615,.469);beacon(x+.387,y,1.98)
+  box('ink',x-.27,y-.313,1.613,.168,.006,.136)
+  box('yellow',x-.27,y-.317,1.613,.161,.003,.13)
+  lettering('400 V',x-.27,y-.319,1.58,.081,.017,'ink')
+  cyl('tire',x-.27,y-.32,1.626,.042,.003,'y',3)
+  cyl('yellow',x-.27,y-.322,1.626,.034,.003,'y',3)
+  pipe('tire',[x-.267,y-.325,1.649],[x-.275,y-.325,1.627],.0025,5)
+  pipe('tire',[x-.275,y-.325,1.627],[x-.266,y-.325,1.627],.0025,5)
+  pipe('tire',[x-.266,y-.325,1.627],[x-.274,y-.325,1.605],.0025,5)
+  fitted('buttonbox',x-.131,y-.34,.849,.08343,.06111,.1691)
+  hmi(x+.25,y-.378,1.615,.469);beacon(x+.387,y,1.98)
   const before=owner
   owner=cell('Pulsadores_0'+(i+1),x-.312,y-.422,.986,before)
   fitted('panel',0,0,0,.252,.204,.457)
@@ -795,31 +693,17 @@ export function buildPlant(data){
  owner=cell('Estanterias',10.98,8.56,0,store)
  shadow(0,0,0,9.78,3.14)
  const racks=owner
- for(let i=0;i<3;i++){
-  const x=-2.18+i*2.18
-  fitted('rack',x,0,0,2.176,1.61,4.5)
-  for(const z of [1.796,3.895]){
-   box('zinc',x,0,z+.013,2.018,1.464,.026)
-   box('label',x,-.756,z-.109,.72,.013,.124)
-   lettering('R0'+(i+1)+' / 0'+(z>3?3:2),x,-.767,z-.109,.579,.067,'ink')
-  }
- }
- for(let i=0;i<=3;i++){
-  const x=-3.27+i*2.18
-  box('yellow',x,-.815,.278,.219,.146,.543)
-  for(let j=0;j<2;j++)box('tire',x,-.896,.208+.185*j,.217,.015,.08)
- }
- collider(racks,'fixed',1300,'box',[3.31,.805,2.475],[0,0,2.475])
+ fitRacks({racks,cell,own:o=>{owner=o},box,soft,cyl,pipe,fitted,lettering})
+ collider(racks,'fixed',1300,'box',[3.47,.89,2.617],[.021,-.08,2.617])
  owner=cell('Cargas_del_rack',0,0,0,racks)
  for(let j=0;j<3;j++)for(let i=0;i<3;i++){
   if(i===2&&j===1)continue
   const x=-2.18+i*2.18,z=[.005,1.822,3.921][j]
   for(const a of [-1,1]){
    const u=x+.49*a
-   box('wood',u,0,z+.111,.88,1.34,.038)
-   for(let k=-1;k<=1;k++)box('wood',u+k*.39,0,z+.046,.086,1.336,.092)
+   source('pallet','A07_'+i+'_'+j+'_'+(a+1),u,0,z,0,1,owner)
    const layers=j===1?4:(i+j)%3===1?2:3
-   for(let t=0;t<layers;t++)for(let b=0;b<2;b++)carton(u,(b-.5)*.597,z+.13+.39*t,.819,.556,.388,(i+j*2)%3===0)
+   for(let t=0;t<layers;t++)for(let b=0;b<2;b++)carton(u,(b-.5)*.597,z+.1404+.39*t,.819,.556,.388,(i+j*2)%3===0)
   }
  }
  function loadedPallet(name,x,y,z,n,p=store,brand=true,slot=0){
@@ -838,79 +722,8 @@ export function buildPlant(data){
   if(!slot)collider(a,'fixed',60)
   owner=previous;return a
  }
- for(const station of stations){
-  const {id,x,y,gate,dock}=station,sign=Math.sign(y)
-  const warehouse=cell('Muelle_'+dock,0,0,0,logistics)
-  owner=warehouse
-  // Retractable physical guard. The truck never enters the robot's work
-  // envelope until the arm is at its parked pose and this door is up.
-  fence(x-2.68,gate,5.36,false,1.55,station)
-  owner=warehouse
-  for(const s of [-1,1]){
-   const u=x+s*2.68
-   box('dark',u,gate,1.977,.13,.222,3.954)
-   box('yellow',u,gate,1.088,.151,.239,2.176)
-   for(let j=0;j<4;j++)box('tire',u,gate,.225+.238*j,.154,.242,.085)
-   box('steel',u-s*.074,gate,2.014,.028,.052,3.877)
-   shadow(u,gate,0,.52,.57)
-   cyl('blue',u,gate,3.976,.144,.233,'x')
-   const post=cell('Guia_'+(s<0?'A':'B'),u,gate,0,warehouse)
-   collider(post,'fixed',75,'box',[.075,.12,1.975],[0,0,1.975])
-  }
-  box('yellow',x,gate,3.97,5.42,.13,.127)
-  box('panel',x,gate,3.984,.923,.148,.247)
-  lettering(id+' / 07',x,gate-.079,3.985,.749,.135)
-  // Dock markings and supply buffers are on the outside of the enclosure.
-  for(let i of [-1,1]){
-   const u=x+laneOffset*i,v=sign*dropPoint
-   for(const a of [-1,1])for(const b of [-1,1]){
-    box(i>0?'yellow':'white',u+.531*a,v+.49*b,.018,.34,.048,.009)
-    box(i>0?'yellow':'white',u+.695*a,v+.384*b,.018,.052,.26,.009)
-   }
-   lettering(i>0?dock+'  OUT':'IN   /   '+id,u,v-sign*.736,.023,1.07,.226,'white','floor')
-   for(const a of [-1,1])box('stripe',u+.695*a,v+sign*1.418,.018,.042,1.68,.008)
-  }
-  const supplyX=x-laneOffset-1.566
-  lettering('BUF 04',supplyX,sign*(dropPoint-.736),.023,1.073,.201,'white','floor')
-  const buffer=cell('Reserva_'+id,supplyX,sign*dropPoint,.014,warehouse)
-  for(let i=0;i<4;i++)source('pallet',id+'_0'+(6-i),0,0,i*.142,pi/2,1,buffer)
-  collider(buffer,'fixed',48)
-  owner=buffer;shadow(0,0,0,2.15,1.54)
-  const full=loadedPallet('Carga_'+id,x,y,.005,3,store,true,-sign)
-  const empty=source('pallet','Nuevo_'+id,0,0,0,0,1,warehouse)
-  collider(empty,'kinematic',12)
-  owner=empty;shadow(0,0,0,1.53,2.11)
-  for(const incoming of [false,true]){
-   const vehicle=owner=cell('Carretilla_'+id+(incoming?'_entrada':'_salida'),0,0,0,warehouse)
-   const carriage=cell('Horquillas',0,0,0,vehicle)
-   const model=library.fork
-   vehicle.userData.provenance={url:model.meta.url,license:model.meta.license,author:'NVIDIA'}
-   // The asset's seventh submesh is the fork carriage. Wheel outriggers,
-   // vertical guides and the drive stay with the chassis during the lift.
-   const tint=c=>incoming&&c==='orange'?'teal':c
-   const base=model.result.filter((_,i)=>i!==6)
-   parts('truck_base',{result:base},0,0,0,tint)
-   shadow(0,.554,0,1.43,1.14)
-   for(const a of [-1,1])shadow(a*.205,-.13,0,.25,1.85)
-   collider(vehicle,'kinematic',800,'box',[.412,.324,.979],[0,.622,.979])
-   box('label',0,.921,.469,.293,.015,.096)
-   owner=carriage
-   parts('truck_fork',{result:[model.result[6]]},0,0,0,tint)
-   for(const a of [-1,1]){
-    const tine=cell(a>0?'Diente_A':'Diente_B',.206*a,-.318,.05,carriage)
-    collider(tine,'kinematic',24,'box',[.071,.617,.031],[0,0,0])
-   }
-   const truckKeys=[],liftKeys=[],palletKeys=[]
-   for(let f=0;f<=frames;f+=2){
-    const {truck,forkZ,pallet}=truckRoute(station,f,incoming)
-    if(incoming)pallet[3]+=pi/2
-    truckKeys.push([f,...truck])
-    liftKeys.push([f,0,0,forkZ])
-    palletKeys.push([f,...pallet])
-   }
-   animate(vehicle,truckKeys);animate(carriage,liftKeys);animate(incoming?empty:full,palletKeys)
-  }
- }
+ buildPallets({logistics,store,cell,own:o=>{owner=o},library,parts,source,loadedPallet,box,soft,cyl,pipe,ring,lettering,fence,
+  shadow,collider,animate,frames,paint,put,fitted})
  loadedPallet('Expedicion_1',4.68,6.18,.005,4)
  loadedPallet('Expedicion_2',6.25,6.71,.005,3)
  loadedPallet('Expedicion_3',4.68,4.92,.005,4,store,false)
@@ -957,7 +770,7 @@ export function buildPlant(data){
  }
  for(let i=0;i<4;i++){
   const name='Luz_nave_'+(i+1),o=cell(name,(i%2?1:-1)*7,i<2?-2:5,7.2,illum)
-  o.userData={kind:'RectLight',light:{...lamp('area'),width:7.5,height:3.64,intensity:i<2?1.73:1.95,temperature:5500,kelvin:true,shadow:true}}
+  o.userData={kind:'RectLight',hallLamp:true,light:{...lamp('area'),width:7.2,height:1.62,intensity:[9.6,8.35,7.35,8.1][i],temperature:[4650,4950,4250,5200][i],kelvin:true,shadow:true}}
  }
  // Six independent loads across the approaching MiR's trajectory.
  for(let level=0;level<3;level++)for(let row=0;row<2;row++){
@@ -967,8 +780,9 @@ export function buildPlant(data){
   collider(o,'dynamic',level===0?5:1.75,'box',[.165,.176,.185],[0,0,.003])
   o.userData.body.bounce=.19;o.userData.body.friction=level?.16:.36
  }
- const l=studio('studio');Object.assign(l,{key:2.06,fill:.75,rim:1.83,environment:.58,ev:-.28,background:'#253644'})
+ const l=initialPlantLight()
  finish()
+ mapFactory(root)
  const cables=installCables(root),curtain=installCurtain(root)
  const pouring=installPouring(root),dose=line.at
  line.at=f=>({...dose(f),...pouring.at(f)})

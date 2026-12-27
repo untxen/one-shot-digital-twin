@@ -1,8 +1,9 @@
 import {template,catalog,check,identifier} from './commands.js'
 import {normalize,Flow} from './flow-engine.js'
 import {parseST} from './structured-text.js'
+import deposit from '../examples/deposito.axisflow.json' with {type:'json'}
 import line from '../examples/linea.axisflow.json' with {type:'json'}
-const palette=['simulation.start','robot.axis','robot.ik','flow.wait','simulation.stop','flow.st','flow.monitor','signal.read','flow.repeat','flow.if','flow.set','flow.add','object.create','object.transform','object.material','light.create','light.set','light.studio']
+const palette=['simulation.start','robot.axis','robot.ik','flow.wait','simulation.stop','flow.st','flow.monitor','signal.read','model.reset','model.step','model.read','flow.repeat','flow.if','flow.set','flow.add','object.create','object.transform','object.material','light.create','light.set','light.studio']
 const available=[...new Set([...palette,...Object.keys(catalog).filter(k=>!k.startsWith('workflow.'))])]
 const branch=n=>['flow.repeat','flow.if'].includes(n.command)
 export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim}){
@@ -183,6 +184,8 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }else if(n.command==='flow.monitor'){
    samples[n.id]=result.hits+' impactos · '+num(result.elapsed)+' s'
    if(n.as)report[n.as]=result
+  }else if(['model.step','model.read','model.reset'].includes(n.command)){
+   samples[n.id]=num(result.time)+' s';if(n.as)report[n.as]=result
   }else if(n.command==='signal.read'){
    samples[n.id]=num(result.value)+' · '+result.quality
   }else if(n.command==='flow.if')samples[n.id]=result?'Sí':'No'
@@ -230,14 +233,15 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='get')return {graph,...state()}
   if(k==='stop'){halt();return state()}
   if(playing&&k!=='open')throw Error('Detén antes el flujo.')
-  if(k==='line'||k==='previous'){
-   const next=k==='line'?line:previous
+  if(k==='line'||k==='deposit'||k==='previous'){
+   const next=k==='line'?line:k==='deposit'?deposit:previous
    if(!next)throw Error('No hay otro flujo guardado.')
    if(JSON.stringify(graph)!==JSON.stringify(normalize(next))){
     previous=graph
     try{localStorage.setItem('axis.flow.previous',JSON.stringify(previous))}catch{notice('La copia del flujo anterior solo estará disponible en esta sesión.')}
    }
    action('set',{graph:next})
+   if(k==='deposit')status('Pulsa Ejecutar y abre Modelos FMI para consultar la curva.')
    if(k==='line')status('Pulsa Ejecutar para iniciar la fábrica o avanza paso a paso.')
    return state()
   }
@@ -279,7 +283,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='add'||k==='menu'){
    pop.hidden=false;pop.className=k==='add'?'palette':'fileMenu'
    pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${available.map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
-    bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
+    bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+bt('deposit','ChartSpline','Cargar modelo y control de nivel','Depósito · FMI y ST')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
    if(k==='add'){$('#filterNode').focus();$('#filterNode').oninput=e=>pop.querySelectorAll('button').forEach(b=>b.hidden=!(b.textContent+' '+b.dataset.new).toLowerCase().includes(e.target.value.toLowerCase()))}
    return
   }

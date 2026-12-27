@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {Box3,Vector3} from 'three'
 import {buildPlant} from './src/factory.js'
 import {drawBillet} from './src/cnc.js'
 
@@ -81,4 +82,30 @@ function volume(finished){
  return total
 }
 near(volume(false)-volume(true),.3*.024*.011*3)
-console.log('CNC OK · 1201 fotogramas,',moving,'elementos móviles, 6 pasadas, 2 transferencias de pieza.')
+
+// Each lane is an independent NVIDIA conveyor. Check the real geometry
+// against the two robot hand-off positions, including open finger clearance.
+const lanes=[]
+for(const [name,part,frame] of [['entrada','Bloque_Al_1',861],['salida','Pieza_fresada_1',779]]){
+ const o=doc.root.getObjectByName('Transportador_CNC_'+name)
+ assert.equal(o.userData.provenance.author,'NVIDIA')
+ assert.match(o.userData.provenance.url,/warehouse_conveyorBelt_a05_01\.usda$/)
+ o.updateWorldMatrix(true,true)
+ const [x,y,z]=sample(part,frame),deck=z-.028
+ const bounds=new Box3().setFromObject(o,true)
+ const rollers=new Box3().setFromObject(o.getObjectByName('Geo_steel'),true)
+ near(rollers.max.z,deck,1e-5)
+ near(bounds.getCenter(new Vector3()).y,y,1e-5)
+ assert.ok(rollers.min.x<x-.15&&rollers.max.x>x+3*.37+.15)
+ const p=new Vector3()
+ for(const mesh of o.children){
+  const vertices=mesh.geometry.attributes.position
+  for(let i=0;i<vertices.count;i++){
+   p.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld)
+   if(p.z>deck+.0001)assert.ok(Math.abs(p.y-y)>.13)
+  }
+ }
+ lanes.push(bounds)
+}
+assert.ok(lanes[1].min.y-lanes[0].max.y>.025)
+console.log('CNC OK · 1201 fotogramas,',moving,'elementos móviles, 6 pasadas, 2 transferencias y 2 transportadores SimReady A05 01.')

@@ -2,11 +2,14 @@ import {build} from 'esbuild'
 import {readFileSync as read, writeFileSync as write,copyFileSync as copy,mkdirSync,readdirSync,unlinkSync} from 'node:fs'
 import * as icons from 'lucide'
 mkdirSync('dist',{recursive:true})
-const src=['main.js','index.html','trace.js','flow.js','pilot.js','commands.js','lighting.js','factory.js','signals.js','dispatch.js','cnc-panel.js','experiments.js'].map(x=>read('src/'+x,'utf8')).join('\n')
+const src=['main.js','index.html','trace.js','flow.js','pilot.js','commands.js','lighting.js','factory.js','signals.js','dispatch.js','cnc-panel.js','models.js','walk.js','walk-pilot.js','conversation.js','walk-lights.js','visit.js','visit-chat.js','gallery.js','onboarding.js','experiments.js'].map(x=>read('src/'+x,'utf8')).join('\n')
 const glyphs=Object.fromEntries([...new Set(src.match(/\b[A-Z][A-Za-z0-9]*\b/g))].filter(k=>Array.isArray(icons[k])).map(k=>[k,icons[k]]))
 write('src/icons.json',JSON.stringify(glyphs))
-const copypaths=['index.html','axis.svg','style.css','plant.bin','simready.txt','isolation.js','start.js']
+const copypaths=['index.html','axis.svg','style.css','plant.bin','simready.txt','isolation.js','start.js','voice.js']
+copypaths.push(...readdirSync('src').filter(n=>/^pbr-[a-z]+-[a-z_]+\.jpg$/.test(n)))
+for(const image of readdirSync('examples').filter(n=>/^[a-z0-9-]+\.jpg$/.test(n)))copy('examples/'+image,'dist/gallery-'+image)
 for(const n of copypaths)copy('src/'+n,'dist/'+n)
+write('dist/style.css',read('src/style.css','utf8')+'\n'+read('src/visit-chat.css','utf8')+'\n'+read('src/walk-pilot.css','utf8')+'\n'+read('src/onboarding.css','utf8'))
 copy('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2','dist/inter.woff2')
 for(const ext of ['js','wasm'])copy('node_modules/@openusd-wasm/core/dist/openusd_pxr_wasm.'+ext,'dist/openusd_pxr_wasm.'+ext)
 write('dist/_headers','/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Resource-Policy: same-origin\n  X-Content-Type-Options: nosniff\n')

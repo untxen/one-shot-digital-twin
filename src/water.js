@@ -100,81 +100,155 @@ const metal=finish('Acero_satinado','#bdccd3',1,.28,.74)
 const paint=finish('Grado_alimentario','#06649d',1,.35,.15)
 const markings=finish('Escala_volumetrica','#f6fbff',1,.4)
 
-// Two shared PBR variants, a cylindrical volume and thin interfaces. The
-// coefficients are art-directed for the short optical path of a PET bottle.
-// Each material controls frontal opacity, rim opacity, deflection and the
-// amount of the single opaque-frame capture that is mixed back in.
+// The volume and the thinner interfaces share two WebGL programs and the
+// tank's opaque-frame texture. Interface IDs select uniform branches, keeping
+// a single shader for the PET, free surface, falling jet, foam and beads.
+// Columns: ID, frontal opacity, rim opacity, optical thickness, background mix.
 const opticalResponse={
- pet:[.44,2.38,.003,.065],body:[.61,1.11,.62,.56],
- wave:[.68,1.18,.024,.29],jet:[.53,1.28,.012,.17],
- crown:[.38,1.14,.005,.075],drop:[.54,1.18,.003,.09],
- air:[.22,1.26,-.004,.065]
+ body:[0,.54,1.18,.0,.88],pet:[1,.34,2.52,.0016,.043],
+ wave:[2,.58,1.26,.041,.72],jet:[3,.62,1.35,.024,.52],
+ crown:[4,.41,1.22,.006,.15],drop:[5,.48,1.31,.004,.33],
+ air:[6,.20,1.26,.0024,.21]
 }
+const bottleVaryings=`
+ varying vec4 vBottlePath;
+ varying vec3 vBottleAxis;
+ varying vec3 vBottleRadial;
+ uniform vec2 bottleLayer;
+`
 const pathVertex=`
- vec3 bottleAxis = modelViewMatrix[2].xyz;
- float bottleHeight = length(bottleAxis);
- vBottleAxis = bottleAxis/max(.000001,bottleHeight);
- vBottlePath = vec3(length(modelViewMatrix[0].xyz),position.z,bottleHeight);
+ vec3 bottleAxis=modelViewMatrix[2].xyz;
+ float bottleHeight=length(bottleAxis);
+ vBottleAxis=bottleAxis/max(.000001,bottleHeight);
+ vBottleRadial=modelViewMatrix[0].xyz*position.x+modelViewMatrix[1].xyz*position.y;
+ float bottleRadius=length(modelViewMatrix[0].xyz)*bottleLayer.y;
+ float diameter=projectionMatrix[1][1]*bottleRadius/(isOrthographic?1.:max(.01,-mvPosition.z));
+ vBottlePath=vec4(bottleRadius,position.z,bottleHeight,diameter);
 `
-const attenuation=`
- // Cylinder chord in world metres, clipped to the fill height. For an
- // almost axial ray the cap, not the opposite wall, limits the path.
- float slope = dot(bottleRay,vBottleAxis);
- float chord = 2.*vBottlePath.x*max(0.,-dot(normal,bottleRay))/max(.002,1.-slope*slope);
- float endPlane = slope<0. ? vBottlePath.y : 1.-vBottlePath.y;
- float axialPath = vBottlePath.z * endPlane / max(.0001,abs(slope));
- float pathLength = clamp(min(chord,axialPath),0.,.26);
- transmittance = exp(-vec3(6.7,2.35,.96)*pathLength);
- bend *= pathLength;
- diffuseColor.a *= .38+.74*(1.-transmittance.r);
+// Perturb the actual lighting normal before Three evaluates area lights and
+// environment reflections. No displacement is added to the conserved dose.
+const liquidNormal=`
+ float nearBottle=smoothstep(.011,.043,vBottlePath.w);
+ float bottleRim=0.;
+ float bottleFilament=0.;
+ float bottleKind=bottleLayer.x;
+ if(nearBottle>.001){
+  if(bottleKind==2.&&abs(dot(normal,vBottleAxis))>.42){
+   float dist=length(vBottleRadial);
+   float radial=dist/max(.000001,vBottlePath.x);
+   vec3 outward=vBottleRadial/max(.0001,dist);
+   float ripple=sin(39.*radial-32.*pourPhase.x)*.023*pourPhase.y;
+   float wet=smoothstep(.91,.995,radial);
+   float side=dot(normal,vBottleAxis)<0.?-1.:1.;
+   normal=normalize(normal+outward*(ripple-.51*wet)*nearBottle*side);
+   bottleRim=smoothstep(.955,.995,radial)*nearBottle;
+  }else if(bottleKind==3.){
+   float u=vBottlePath.y*vBottlePath.z;
+   float w=sin(u*247.+pourPhase.x*43.);
+   bottleFilament=nearBottle*(.5+.5*w)*pourPhase.y;
+   normal=normalize(normal+vBottleAxis*w*.052*nearBottle*pourPhase.y);
+  }
+ }
 `
-export function bottleFinish(material,kind){
- const volume=kind==='body'
- const values=new T.Vector4(...opticalResponse[kind])
+// In view space the radial vector and height are both in metres, even
+// though individual bottle transforms animate the liquid's height and tilt.
+// Refract twice through the cylindrical side or stop at the PET bottom.
+const volumeLens=`
+ float axial=dot(bottleRay,vBottleAxis);
+ vec3 radialDir=bottleRay-axial*vBottleAxis;
+ float chord=-2.*dot(vBottleRadial,radialDir)/max(.00001,dot(radialDir,radialDir));
+ float planeDist=(axial<0.?vBottlePath.y:1.-vBottlePath.y)*vBottlePath.z/max(.00001,abs(axial));
+ float pathLength=clamp(min(chord,planeDist),0.,.26);
+ vec3 farSide=vBottleRadial+pathLength*radialDir;
+ vec3 rearN=-farSide/max(.0001,length(farSide));
+ vec3 rayOut=refract(bottleRay,rearN,nWater);
+ bool endHit=planeDist<chord;
+ bool trapped=!endHit&&dot(rayOut,rayOut)<.5;
+ if(trapped)rayOut=reflect(bottleRay,rearN);
+ vec3 sampleAt=-vViewPosition+pathLength*bottleRay;
+ if(!endHit)sampleAt+=rayOut*vBottlePath.x*.97;
+ vec4 projected=projectionMatrix*vec4(sampleAt,1.);
+ vec2 offset=projected.xy/max(.0001,projected.w)*.5+.5-gl_FragCoord.xy*twinPixel;
+ float limit=max(.002,.56*vBottlePath.w);
+ offset/=1.+length(offset)/limit;
+ vec3 under = twinBend(offset);
+ vec3 transmittance = exp(-twinAbsorption*pathLength);
+ vec3 transmitted=under*transmittance+twinTint*(1.-transmittance);
+ float focusing=waterLight(vec2(length(farSide),vBottlePath.z*vBottlePath.y)*2.8+normal.xy*.043,0.);
+ transmitted+=vec3(.35,.8,.93)*focusing*(endHit?.083:.022);
+ float weight=bottleResponse.w-.57*fresnelRim-(trapped?.29:0.);
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,transmitted,nearBottle*clamp(weight,.15,.93));
+ gl_FragColor.a=mix(gl_FragColor.a,.914,nearBottle);
+`
+const interfaceLens=`
+ vec2 offset=(bottleRay.xy+geometryViewDir.xy)*bottleResponse.z;
+ offset*=vec2(projectionMatrix[0][0],projectionMatrix[1][1])*.5;
+ if(!isOrthographic)offset/=max(.17,vViewPosition.z);
+ vec3 under = twinBend(clamp(offset,vec2(-.04),vec2(.04)));
+ float weight=bottleResponse.w*(1.-.88*fresnelRim)*nearBottle;
+ if(bottleKind==2.){
+  float focus=waterLight(vBottleRadial.xy*3.+normal.xy*.034,pourPhase.x);
+  under+=vec3(.33,.79,.92)*focus*(.035+.08*pourPhase.y);
+  weight*=1.-.8*bottleRim;
+ }
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,under,weight);
+ gl_FragColor.a+=(1.-gl_FragColor.a)*weight;
+`
+export function bottleFinish(material,kind,phase=null,radius=1){
+ const volume=kind==='body',[code,...response]=opticalResponse[kind]
  material.userData.bottleOptics=kind
+ if(volume||kind==='wave'||kind==='jet')material.userData.waterIOR=1.333
  material.depthWrite=false
  material.forceSinglePass=true
- material.customProgramCacheKey=()=>volume?'PET_volume_v1':'PET_interface_v1'
+ material.customProgramCacheKey=()=>volume?'PET_volume_v2':'PET_interface_v2'
  material.onBeforeCompile=(shader,renderer)=>{
-  const path=volume?'varying vec3 vBottlePath;\nvarying vec3 vBottleAxis;\n':''
-  shader.uniforms.bottleResponse={value:values}
-  if(volume)shader.vertexShader=path+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+pathVertex)
-  shader.fragmentShader=path+'uniform vec4 bottleResponse;\n'+shader.fragmentShader
+  shader.uniforms.bottleResponse={value:new T.Vector4(...response)}
+  shader.uniforms.bottleLayer={value:new T.Vector2(code,radius)}
+  shader.uniforms.pourPhase=phase||{value:new T.Vector2()}
+  shader.vertexShader=bottleVaryings+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n'+pathVertex)
+  shader.fragmentShader=bottleVaryings+`
+   uniform vec4 bottleResponse;
+   uniform vec2 pourPhase;
+   #ifndef USE_TRANSMISSION
+   uniform mat4 projectionMatrix;
+   #endif
+  `+shader.fragmentShader
+   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+liquidNormal)
    .replace('#include <opaque_fragment>',`
-    float incidence = clamp(abs(dot(normal,geometryViewDir)),0.,1.);
-    vec3 bottleRay = refract(-geometryViewDir,normal,1./1.333);
-    float edgeFactor = 1.-incidence;
-    float fresnelRim = edgeFactor*edgeFactor*(.38+.62*edgeFactor*edgeFactor*edgeFactor);
-    vec3 transmittance = vec3(1.);
-    float bend = bottleResponse.z;
-    ${volume?attenuation:''}
-    // Keep the environment reflections, with a soft limit on tiny glints.
-    float highlight = max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
-    vec3 reflection = totalSpecular / (1.+.68*highlight);
-    diffuseColor.a = clamp(diffuseColor.a*mix(bottleResponse.x,bottleResponse.y,fresnelRim)
-      + .055*min(highlight,1.),0.,.88);
-    outgoingLight = totalDiffuse * mix(vec3(1.),transmittance,.62)*(1.-.32*fresnelRim)
-      + totalEmissiveRadiance + reflection*(1.55+.72*fresnelRim);
+    float incidence=clamp(abs(dot(normal,geometryViewDir)),0.,1.);
+    float fresnelRim=twinFresnel(incidence);
+    // Air inside water has the opposite interface. At grazing angles a
+    // bubble gives a bright rim from total internal reflection.
+    float eta=bottleKind==6.?nWater:(bottleKind==1.?1./1.57:1./nWater);
+    vec3 bottleRay = refract(-geometryViewDir,normal,eta);
+    if(dot(bottleRay,bottleRay)<.5){
+     bottleRay=reflect(-geometryViewDir,normal);
+     fresnelRim=.89;
+    }
+    float highlight=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
+    vec3 reflection=totalSpecular/(1.+.54*highlight);
+    float sheenWeight=.13*bottleRim+.061*bottleFilament;
+    if(bottleKind>=4.)sheenWeight+=nearBottle*(.23*fresnelRim+.045*highlight/(1.+highlight));
+    diffuseColor.a=clamp(diffuseColor.a*mix(bottleResponse.x,bottleResponse.y,fresnelRim)
+      +.091*min(highlight,1.)+sheenWeight,0.,.94);
+    outgoingLight=totalDiffuse*(1.-.31*fresnelRim)+totalEmissiveRadiance
+      +reflection*(1.85+.9*fresnelRim)+vec3(.78,.96,1.)*sheenWeight;
     #include <opaque_fragment>
    `)
-  shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',`
+   .replace('#include <colorspace_fragment>',`
     #include <colorspace_fragment>
-    if(twinReady>.5){
-     float viewScale = isOrthographic ? 1. : 1./max(.47,length(vViewPosition));
-     vec2 offset = (bottleRay.xy+geometryViewDir.xy)*bend*viewScale*vec2(twinPixel.x/twinPixel.y,1.);
-     vec3 under = twinBend(clamp(offset,vec2(-.024),vec2(.024)));
-     float weight = bottleResponse.w*(1.-fresnelRim)*(.72+.28*incidence);
-     gl_FragColor.rgb = mix(gl_FragColor.rgb,under*transmittance,weight);
-     gl_FragColor.a += (1.-gl_FragColor.a)*weight;
+    if(twinReady>.5&&nearBottle>.001){
+     ${volume?volumeLens:interfaceLens}
     }
+    gl_FragColor.rgb+=vec3(.78,.96,1.)*(.15*bottleRim+.064*bottleFilament);
    `)
   refractScreen(shader,renderer)
  }
  return material
 }
-const pet=bottleFinish(finish('PET_transparente','#a9e3f2',.165,.074,.025,false),'pet')
-const drink=bottleFinish(finish('Agua_potable','#54abc2',.66,.111,.022,false),'body')
-const meniscus=bottleFinish(finish('Superficie_del_agua','#68c5d3',.66,.09,.028,false),'wave')
+const pet=bottleFinish(finish('PET_transparente','#b9dee9',.161,.067,.028,false),'pet',null,bottle.radius)
+const drink=bottleFinish(finish('Agua_potable','#6aafbd',.65,.084,.024,false),'body')
+const meniscus=bottleFinish(finish('Superficie_del_agua','#80c6d3',.69,.066,.028,false),'wave')
 const pour=bottleFinish(finish('Agua_en_caida','#94d2df',.56,.082,.026,false),'jet')
 function mesh(parent,name,geometry,material,order=0){
  const o=new T.Mesh(geometry,material)

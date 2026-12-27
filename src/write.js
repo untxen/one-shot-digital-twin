@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {deformationClip,pointSamples} from './animation.js'
 import {writeLight} from './lighting.js'
+import {previewMaps} from './surfaces.js'
 import {zipSync,strToU8} from 'fflate'
 const num=n=>Number.isFinite(n)?Number(n.toPrecision(8)):0
 const tuple=a=>'('+a.map(num).join(', ')+')'
@@ -44,7 +45,7 @@ function jointFields(j,paths){
  }
  return out
 }
-export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
+export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured=false){
  const paths=new Map(),materials=new Map(),phys=new Map(),names=new Map(),defs=[]
  const root=doc.root,clips=doc.source?new Map():deformationClip(doc)
  const defsName=unique('AxisLooks'),sceneName=unique('AxisPhysics')
@@ -72,6 +73,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
   let type=j||u.light?u.kind:o.isMesh?'Mesh':o.isLight?u.kind||'SphereLight':u.kind==='Camera'?'Camera':'Xform'
   if(overlay&&u.ref)meta.push('prepend references = @./'+u.ref.path+'@<'+u.ref.prim+'>')
   if(u.provenance)attributes.push('custom string axis:source = '+str(u.provenance.url),'custom string axis:author = '+str(u.provenance.author||'NVIDIA'),'custom string axis:license = '+str(u.provenance.license||'CC-BY-4.0'),'custom string axis:changes = "Simplified geometry, remapped materials and scene placement"')
+  if(u.shipping?.length)attributes.push('custom string easyTwin:shipping = '+str(JSON.stringify(u.shipping)))
   if(u.catalog)attributes.push('custom string axis:source = '+str(u.catalog.url),'custom string axis:license = '+str(u.catalog.license))
   if(u.label)meta.push('displayName = '+str(String(u.label)))
   if(overlay){
@@ -133,13 +135,15 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
      const m=[].concat(o.realMat||o.material)[0]
      const color=tuple(m.color?.toArray()||[.5,.5,.5])
      const emission=tuple(m.emissive?.clone().multiplyScalar(m.emissiveIntensity||0).toArray()||[0,0,0])
-     const key=[color,m.metalness,m.roughness,m.opacity,emission,m.userData?.waterIOR].join('_')
+     const key=[color,m.metalness,m.roughness,m.opacity,emission,m.userData?.waterIOR,m.userData?.pbrTexture].join('_')
      if(!materials.has(key)){
       const name=id(m.name||'Material')+'_'+materials.size
+      const maps=textured?previewMaps(m,defsName+'/'+name):null
       materials.set(key,name)
       defs.push(`    def Material "${name}"
     {
         token outputs:surface.connect = </${defsName}/${name}/Surface.outputs:surface>
+        ${maps?.nodes||''}
         def Shader "Surface"
         {
             uniform token info:id = "UsdPreviewSurface"
@@ -148,6 +152,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size){
             float inputs:metallic = ${num(m.metalness??0)}
             float inputs:roughness = ${num(m.roughness??.5)}
             float inputs:opacity = ${num(m.opacity??1)}${m.userData?.waterIOR?'\n            float inputs:ior = '+num(m.userData.waterIOR):''}
+            ${maps?.sockets||''}
             token outputs:surface
         }
     }`)

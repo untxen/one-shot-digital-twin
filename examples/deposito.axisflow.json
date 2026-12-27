@@ -1,0 +1,11 @@
+{
+ "version":1,"name":"Depósito · FMI y Structured Text","start":"inicio","nodes":[
+  {"id":"inicio","command":"model.preset","label":"Depósito de llenado","params":{"preset":"tank"},"x":24,"y":28,"next":"valvula"},
+  {"id":"valvula","command":"flow.set","label":"Caudal de entrada","params":{"name":"Q","value":4},"x":226,"y":28,"next":"repetir"},
+  {"id":"repetir","command":"flow.repeat","label":"20 pasos de 0,5 s","params":{"count":20},"x":428,"y":28,"next":"paso","otherwise":"fin"},
+  {"id":"paso","command":"model.step","label":"Integrar depósito","params":{"seconds":0.5,"inputs":{"caudal":"$Q"}},"as":"deposito","x":428,"y":154,"next":"control"},
+  {"id":"control","command":"flow.st","label":"Válvula por nivel","params":{"inputs":{"Nivel":"$deposito.values.nivel"},"code":"IF Nivel > 40 THEN Apertura := 0.0; ELSE Apertura := 4.0; END_IF;"},"as":"mando","x":226,"y":154,"next":"asignar"},
+  {"id":"asignar","command":"flow.set","label":"Actualizar caudal","params":{"name":"Q","value":"$mando.Apertura"},"x":24,"y":154,"next":"repetir"},
+  {"id":"fin","command":"model.read","label":"Nivel final","params":{},"as":"medida","x":630,"y":28}
+ ]
+}

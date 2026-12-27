@@ -50,6 +50,18 @@ export function refractScreen(shader,renderer){
  uniform float twinReady;
  uniform sampler2D twinScene;
  uniform vec2 twinPixel;
+ // Shared water/air interface for the tank and all filling heads.
+ const float nWater=1.333;
+ const vec3 twinAbsorption=vec3(1.63,.66,.385);
+ const vec3 twinTint=vec3(.105,.47,.544);
+ float twinFresnel(float cosine){
+  return .02037+.97963*pow(1.-clamp(cosine,0.,1.),5.);
+ }
+ float waterLight(vec2 p,float t){
+  vec2 q=vec2(p.x*52.+sin(46.*p.y+t*2.513),p.y*64.+sin(47.*p.x-t*3.77));
+  float d=sin(q.x+t*3.77)+.71*sin(q.y-t*2.513)+.46*cos(q.x+q.y-t*5.026);
+  return exp(-d*d*13.);
+ }
  vec3 twinBend(vec2 offset){
   vec2 uv=gl_FragCoord.xy*twinPixel;
   vec2 edge=min(uv,1.0-uv);
@@ -93,12 +105,6 @@ const declarations=`
   vec4 q=projectionMatrix*modelViewMatrix*vec4(p,1.);
   return q.xy/max(.0001,q.w)*.5+.5;
  }
- // Prismatic focusing near the base, modulated by the wave energy.
- float waterLight(vec2 p,float t){
-  vec2 q=vec2(p.x*52.+sin(46.*p.y+t*2.513),p.y*64.+sin(47.*p.x-t*3.77));
-  float d=sin(q.x+t*3.77)+.71*sin(q.y-t*2.513)+.46*cos(q.x+q.y-t*5.026);
-  return exp(-d*d*13.);
- }
 `
 const normalCode=`
  vec3 eyeRay=normalize(waterToEye);
@@ -116,7 +122,6 @@ const normalCode=`
 `
 const opticalCode=`
  if(twinReady>.5){
-  const float nWater=1.333;
   const float radius=.2363;
   // Snell at entry. Solve the far intersection of the ray with the drum,
   // truncated by the metal floor. Refract at the back wall where possible.
@@ -139,12 +144,11 @@ const opticalCode=`
   displacement/=1.+length(displacement)*1.45;
   vec3 background=twinBend(displacement);
   float cosine=clamp(dot(eyeRay,wn),0.,1.);
-  float fresnel=.02037+.97963*pow(1.-cosine,5.);
+  float fresnel=twinFresnel(cosine);
   // Absorb red first, then green. The grazing reflection is the PBR
   // environment and lights evaluated by Three using the perturbed normal.
-  vec3 filtering=exp(-travel*vec3(1.63,.66,.385));
-  vec3 tint=vec3(.105,.47,.544);
-  vec3 through=background*filtering+tint*(1.-filtering);
+  vec3 filtering=exp(-travel*twinAbsorption);
+  vec3 through=background*filtering+twinTint*(1.-filtering);
   float caustic=waterLight(hit.xy+wn.xy*.024,tankTime);
   through+=vec3(.35,.8,.93)*caustic*(.025+.115*tankActivity)*(floorHit?1.:.28);
   vec3 reflection=gl_FragColor.rgb;

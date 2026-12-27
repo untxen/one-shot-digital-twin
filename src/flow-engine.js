@@ -50,7 +50,7 @@ export class Flow {
   const n=this.graph.nodes.find(x=>x.id===this.id)
   if(!n)return
   const p=Object.fromEntries(Object.entries(n.params).map(([k,v])=>[k,
-   n.command==='flow.st'&&k==='inputs'?Object.fromEntries(Object.entries(v).map(([name,value])=>[name,resolve(value,this.vars)])):resolve(v,this.vars)]))
+   ['flow.st','model.step','model.reset'].includes(n.command)&&k==='inputs'&&v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([name,value])=>[name,resolve(value,this.vars)])):resolve(v,this.vars)]))
   check(n.command,p)
   let next=n.next,result
   if(isControl(n.command)){

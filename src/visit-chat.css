@@ -1,0 +1,39 @@
+/* Private conversation attached to the walk HUD only. */
+#walkRoom #visitChatButton{position:relative;overflow:visible}
+#walkRoom #visitChatButton[aria-expanded=true]{background:#24483f;color:#a6f2d9}
+#visitUnread{display:grid;place-items:center;position:absolute;right:-2px;top:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:#ffa46b;color:#151c26;font-size:10px;font-weight:720;box-shadow:0 0 0 2px #151c26}
+#walkHud.locked:has(#visitUnread:not([hidden])) #walkRoom{opacity:1}
+#visitChat{position:absolute;z-index:7;right:16px;bottom:80px;width:clamp(292px,26vw,354px);height:clamp(238px,47dvh,410px);max-width:calc(100% - 26px);max-height:calc(100% - 170px);display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;background:#111922f7;border:1px solid #ffffff2b;border-radius:13px;color:#e5edf5;box-shadow:0 10px 38px #0005;font-size:13px;line-height:1.4;letter-spacing:normal}
+#visitChat .visitChatHead{flex:none;display:flex;gap:8px;align-items:center;padding:7px 8px 7px 14px;border-bottom:1px solid #ffffff18}
+#visitChat .visitChatHead>svg{color:#a6f2d9}
+#visitChat .visitChatHead strong{font-size:14px}
+#visitChatWith{color:#adbccb;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-width:0}
+#walkHud #visitChatClose{margin-left:auto;padding:0 7px;flex:none}
+#visitChatLog{min-height:0;flex:1;padding:12px 11px 1px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-gutter:stable;user-select:text;cursor:text}
+#visitChatEmpty{position:absolute;inset:49px 20px 82px;display:grid;place-items:center;text-align:center;line-height:1.55;font-size:12px;color:#adc0d0;pointer-events:none}
+#walkHud #visitChatJump{position:absolute;bottom:81px;right:14px;padding:0 9px;min-height:25px;border:1px solid #6c8492;border-radius:14px;font-size:11px;color:#eef6fa;background:#21323f;box-shadow:0 3px 14px #0006}
+.visitChatRow{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:4px 11px;margin:0 auto 10px 0;padding:7px 10px 9px;background:#263444;border-radius:10px 10px 10px 2px;max-width:88%;width:fit-content}
+.visitChatRow.mine{margin-left:auto;margin-right:0;background:#1a403e;border-radius:10px 10px 2px 10px}
+.visitChatRow bdi{font-weight:620;font-size:11px;line-height:1.5;color:#ffbd93;overflow-wrap:anywhere}
+.visitChatRow.mine bdi{color:#a2eed6}
+.visitChatRow time{font-size:10px;color:#afbdc9;align-self:start;line-height:1.6;font-variant-numeric:tabular-nums}
+.visitChatRow>div{grid-column:1/-1;color:#f5f8fc;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}
+#visitChat .visitChatComposer{display:flex;align-items:center;gap:7px;padding:9px 10px 0;border-top:1px solid #ffffff18}
+#visitChatInput{min-width:0;flex:1;height:36px;border-radius:7px;padding:0 10px;background:#0b1118;color:#f5faff;border:1px solid #485b69;font-size:13px}
+#visitChatInput::placeholder{color:#9eafbf}
+#visitChatInput:focus{border-color:#9ae5d0;outline:none}
+#walkHud #visitChatSend{padding:0 10px;height:36px;color:#172d2c;background:#a2eed6;border-radius:8px;flex:none}
+#walkHud #visitChatSend:hover:not(:disabled){background:#c9f8ea}
+#walkHud #visitChatSend:disabled{background:#30454b;color:#97abb2;opacity:1}
+#visitChat .visitChatBottom{display:flex;justify-content:space-between;font-size:11px;color:#a8b8c5;padding:6px 12px 9px;gap:6px}
+#visitChatLength.over{color:#ffb98b}
+@media(max-width:1110px){#visitChat{max-height:calc(100% - 211px)}}
+@media(max-width:660px),(pointer:coarse){
+ #visitChat{max-width:calc(100% - 16px);width:min(324px,calc(100vw - 16px));right:8px;bottom:8px;height:min(348px,53dvh);max-height:calc(100% - 123px)}
+ #visitChatInput{font-size:16px}
+ #walkHud:has(#visitChat:not([hidden])) #walkMap{visibility:hidden}
+}
+@media(max-height:520px){#visitChat{max-height:calc(100% - 123px);bottom:8px;right:8px;height:330px}#visitChat .visitChatHead{padding-block:3px}}
+@media(max-width:465px){#walkHud #visitWave span{display:none}}
+@media(max-height:340px){#visitChat{max-height:calc(100% - 14px)}}
+#visitChat.keyboard{bottom:calc(8px + var(--chat-inset));height:min(325px,calc(var(--chat-height) - 16px));max-height:none}

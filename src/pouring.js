@@ -1,4 +1,4 @@
-import {BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,FrontSide,Group,Mesh,MeshStandardMaterial,Sphere,Vector3} from 'three'
+import {BufferAttribute,BufferGeometry,DoubleSide,DynamicDrawUsage,FrontSide,Group,Mesh,MeshStandardMaterial,Sphere,Vector2,Vector3} from 'three'
 import {lineStatus} from './bottling.js'
 import {bottleFinish} from './water.js'
 import {captureBackground} from './water-optics.js'
@@ -8,7 +8,7 @@ import {captureBackground} from './water-optics.js'
 const tau=2*Math.PI,fps=24,gravity=9.81,period=75,scale=.66
 const radius=.081*scale,depth=.269*scale,base=1.02+.012*scale
 const outlet=(.485-.012)*scale,aperture=.012*scale
-const liters=1000*Math.PI*radius**2*depth
+export const liters=1000*Math.PI*radius**2*depth
 const exitSpeed=liters*.001*fps/(38*Math.PI*aperture**2)
 const rings=8,sectors=16,substeps=8,dr=radius/rings
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -112,10 +112,6 @@ function particles(head){
  return events
 }
 
-const fluidMaterial=(kind,name,color,opacity,roughness=.14)=>bottleFinish(new MeshStandardMaterial({
- name,color,roughness,metalness:.025,opacity,transparent:true,
- side:kind==='wave'||kind==='crown'?DoubleSide:FrontSide,depthWrite:false
-}),kind)
 function layer(node,name,mat,count,indices,order){
  const g=new BufferGeometry(),a=new BufferAttribute(new Float32Array(count*3),3)
  g.setIndex(indices);g.setAttribute('position',a.setUsage(DynamicDrawUsage))
@@ -296,12 +292,19 @@ export function installPouring(root){
  const station=root.getObjectByName('Estacion_FILL')
  if(!station)throw Error('Falta la estación de llenado')
  underNozzles(root)
+ // One simulation clock per plant. Scrubbing, pausing and replay use the
+ // same instant for both the solved wave and its optical disturbance.
+ const phaseUniform={value:new Vector2()}
+ const fluidMaterial=(kind,name,color,opacity,roughness)=>bottleFinish(new MeshStandardMaterial({
+  name,color,roughness,metalness:.025,opacity,transparent:true,
+  side:kind==='wave'||kind==='crown'?DoubleSide:FrontSide,depthWrite:false
+ }),kind,phaseUniform,radius)
  const paint={
-  wave:fluidMaterial('wave','Ondas_de_agua','#53b4c9',.64,.103),
-  jet:fluidMaterial('jet','Agua_del_dosificador','#72c2d5',.64,.075),
-  foam:fluidMaterial('crown','Espuma_de_impacto','#86c8d3',.49,.18),
-  drop:fluidMaterial('drop','Gotas_de_agua','#6aaec6',.58,.116),
-  bubble:fluidMaterial('air','Microburbujas','#7ebdce',.59,.091)
+  wave:fluidMaterial('wave','Ondas_de_agua','#80c6d3',.69,.066),
+  jet:fluidMaterial('jet','Agua_del_dosificador','#94d2df',.67,.062),
+  foam:fluidMaterial('crown','Espuma_de_impacto','#d6f1f3',.58,.154),
+  drop:fluidMaterial('drop','Gotas_de_agua','#b1e2ea',.62,.057),
+  bubble:fluidMaterial('air','Microburbujas','#c7eaf0',.63,.068)
  }
  const heads=[0,1,2].map(i=>headSystem(station,i,paint))
  let last=-1,previous
@@ -309,6 +312,7 @@ export function installPouring(root){
   const t=phase(frame)
   if(last===t)return previous
   const status=lineStatus(t)
+  phaseUniform.value.set(t/fps,status.jet)
   const data=heads.map(h=>h.update(t,status))
   last=t
   return previous={drops:data.reduce((a,x)=>a+x.drops,0),bubbles:data.reduce((a,x)=>a+x.bubbles,0),

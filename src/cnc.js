@@ -146,14 +146,10 @@ export function buildCNC({shop,cell,own,box,soft,cyl,pipe,ring,lettering,animate
  const panel=part('Pupitre_operador',1.365,-1.667,1.647)
  box('zinc',.355,.159,0,.053,.34,.805)
  box('zinc',.295,0,0,.145,.093,.805)
- soft('dark',0,0,0,.565,.189,.857,.024)
- hmi(0,-.094,.12,.527)
- for(let i=0;i<4;i++)for(let j=0;j<8;j++){
-  box(j===0?'blue':i===3&&j===7?'mint':'panel',-.211+.06*j,-.107,-.195-.047*i,.05,.025,.035)
- }
- cyl('yellow',.176,-.116,-.378,.037,.046,'y')
- cyl('red',.176,-.142,-.378,.031,.04,'y')
- for(const s of [-1,1])box('dark',.24*s,-.106,-.376,.011,.036,.038)
+ soft('dark',0,.042,0,.561,.103,.794,.024)
+ hmi(0,-.111,0,.528,'cnc')
+ for(const s of [-1,1])cyl('steel',s*.224,-.016,-.352,.0075,.014,'y',6)
+ lettering('MC   /   01',0,-.011,-.355,.179,.023,'white')
  const lights=part('Estado_de_maquina',1.409,-.736,3.24)
  cyl('tire',0,0,.105,.032,.21)
  for(const [i,color] of ['teal','orange','wine'].entries()){

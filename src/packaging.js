@@ -1,5 +1,6 @@
 import {Quaternion,Vector3} from 'three'
-import {buildStrapper,strapStatus} from './strapping.js'
+import {buildStrapper,serviceDoor,strapStatus} from './strapping.js'
+import {shippingLabel} from './shipping.js'
 
 const origin=4.35,z=1.029,end=1200,period=150
 export const feedStart=7.02
@@ -22,6 +23,105 @@ const hide=(object,visible)=>{
  for(const key of object.userData.keys)if(!visible(key.frame))key.s=[.00001,.00001,.00001]
  object.scale.fromArray(object.userData.keys[0].s)
 }
+
+// A05 01 is supplied with 29 rollers, a floor frame and tall end posts.
+// In these machines the forming cabinet and the dual strap head support the
+// roller frame themselves. Keep whole rollers and cut their side rails at the
+// intervening gaps, rather than flattening every roller to fit a short module.
+// Coordinates in the packed SimReady meshes are in units of 10 micrometres.
+function clipX(poly,x,sign){
+ const result=[]
+ let prev=poly.at(-1)
+ for(const p of poly){
+  const inside=sign*(p[0]-x)>=0
+  if(inside!==(sign*(prev[0]-x)>=0)){
+   const t=(x-prev[0])/(p[0]-prev[0])
+   result.push([x,prev[1]+(p[1]-prev[1])*t,prev[2]+(p[2]-prev[2])*t])
+  }
+  if(inside)result.push(p)
+  prev=p
+ }
+ return result
+}
+function rollerFrame(source,count,crossing){
+ const pitch=source.size[0]*1e5/29
+ const a=(Math.floor((29-count)/2)-14.5)*pitch,b=a+count*pitch
+ const result=[]
+ for(const [partIndex,{color,vertices:v,triangles:i}] of source.result.entries()){
+  if(color==='tire')continue
+  if(color==='steel'){
+   const center=source.rollers.centers[partIndex]*1e5
+   if(center>=a&&center<b)result.push({color,triangles:i,vertices:v.map((n,j)=>j%3===0?n-(a+b)/2:n)})
+   continue
+  }
+  const vertices=[],triangles=[],indices=new Map()
+  function index([x,y,z,id]){
+   if(indices.has(id))return indices.get(id)
+   // The receiving rail at the T-junction has a lowered lip for lateral entry.
+   if(crossing&&y>0&&z>74700)z=74700+(z-74700)*.36
+   const k=vertices.length/3
+   vertices.push(x-(a+b)/2,y,z)
+   if(id!==undefined)indices.set(id,k)
+   return k
+  }
+  for(let j=0;j<i.length;j+=3){
+   const poly=[]
+   for(let h=j;h<j+3;h++){
+    const id=i[h],x=v[id*3],y=v[id*3+1],z=v[id*3+2]
+    // Drop the pedestal and its brackets, leaving the blue channels,
+    // fasteners, orange cross ties and existing markings on those channels.
+    if(z<59815||Math.abs(y)>(color==='blue'?50300:51300))break
+    poly.push([x,y,z,id])
+   }
+   if(poly.length!==3||color==='zinc'&&poly.every(p=>p[2]<=65827))continue
+   const clipped=clipX(clipX(poly,a,1),b,-1)
+   for(let j=2;j<clipped.length;j++)triangles.push(index(clipped[0]),index(clipped[j-1]),index(clipped[j]))
+  }
+  if(triangles.length)result.push({color,vertices,triangles})
+ }
+ return {meta:source.meta,size:[count*pitch*1e-5,...source.size.slice(1)],result}
+}
+
+function installRollers({cell,own,library,fitted,collider,box,cyl,shadow},belt){
+ const deck=1.0288
+ function section(name,a,b,count,sideways=false,crossing=false){
+  const span=b-a,mid=(a+b)/2,depth=sideways?.562:.555
+  const conveyor=cell('SimReady_A05_'+name,sideways?origin:mid,sideways?mid:0,deck,belt,sideways?-Math.PI/2:0)
+  own(conveyor)
+  const source=library.conveyorFine,{z,radius,yMin,yMax}=source.rollers
+  const crown=z+radius
+  const frame=rollerFrame(source,count,crossing),[length,width,height]=frame.size
+  const scale=span/length,key='conveyor_A05_'+name
+  // Use fitted's usual material batching and source attribution. The original
+  // library.conveyor is also used by other stations, so leave it untouched.
+  library[key]=frame
+  try{fitted(key,0,0,-crown*scale,span,width*depth/(yMax-yMin),height*scale)}
+  finally{delete library[key]}
+  const h=(crown-.59815)*scale
+  collider(conveyor,'fixed',42,'box',[span/2,depth/2,h/2],[0,0,-h/2])
+  return deck-h
+ }
+ const inlet=section('Entrada_lateral',.324,1.222,19,true)
+ const first=section('Encajonado',4.007,5.38,29,false,true)
+ const centre=section('Flejado',5.412,5.708,6)
+ const last=section('Salida',5.74,6.898,25)
+ own(belt)
+ // Support the four independent frames without bridging either 32 mm channel.
+ for(const s of [-1,1]){
+  for(const y of [.425,1.15])box('zinc',origin+s*.299,y,(inlet+.9045)/2,.028,.088,inlet-.9045)
+  for(const x of [4.1,4.59])box('zinc',x,s*.296,(first+.9045)/2,.088,.028,first-.9045)
+  for(const [x,top] of [[5.24,first],[5.56,centre],[5.856,last]])
+   box('zinc',x,s*.296,(top+.8385)/2,.114,.028,top-.8385)
+ }
+ for(const [x,top] of [[4.862,first],[6.055,last],[6.75,last]]){
+  for(const s of [-1,1]){
+   box('zinc',x,s*.293,(top+.074)/2,.063,.042,top-.074)
+   cyl('rubber',x,s*.293,.037,.046,.074)
+   shadow(x,s*.293,0,.148,.148)
+  }
+  box('steel',x,0,.285,.063,.548,.069)
+ }
+}
 export function buildPackaging(api){
  const {packing,cell,own,box,soft,cyl,pipe,lettering,animate,collider,shadow,beacon}=api
  const line=cell('Empaquetadora_PACK',0,0,0,packing)
@@ -33,22 +133,29 @@ export function buildPackaging(api){
  box('teal',0,-.33,.719,.65,.023,.131)
  lettering('05 / PACK',0,-.344,.715,.539,.075)
  for(const s of [-1,1]){
-  box('dark',s*.338,1.116,1.305,.053,.972,.804)
-  box('white',s*.365,1.114,1.253,.011,.975,.695)
-  box('polish',s*.305,.492,1.066,.022,.5,.043)
+  box('dark',s*.352,1.116,1.305,.053,.972,.804)
+  box('white',s*.384,1.114,1.253,.011,.975,.695)
+  box('zinc',s*.392,1.113,1.259,.005,.822,.554)
+  box('brushed',s*.398,1.113,1.259,.007,.805,.536)
+  for(const a of [-1,1])for(const b of [-1,1])
+   cyl('polish',s*.405,1.113+a*.367,1.259+b*.231,.009,.008,'x',6)
   for(const y of [-.235,1.217]){
+   cyl('rubber',s*.278,y,.006,.055,.012,'z',12)
    cyl('dark',s*.278,y,.034,.054,.044)
    cyl('steel',s*.278,y,.082,.022,.066)
+   cyl('zinc',s*.278,y,.081,.037,.017,'z',6)
   }
-  for(const k of [-1,1])box('zinc',s*.284,-.338,.43+k*.15,.022,.024,.051)
+  cyl('polish',s*.305,-.345,.719,.007,.008,'y',6)
+  box('brushed',s*.35,.623,1.299,.047,.014,.562)
+  for(const z of [1.052,1.551])cyl('polish',s*.35,.613,z,.009,.007,'y',6)
  }
- soft('white',0,1.121,1.687,.744,1.008,.215,.022)
+ soft('white',0,1.121,1.687,.78,1.008,.215,.022)
  box('teal',0,.612,1.697,.677,.018,.118)
  lettering('CF   /   06',0,.599,1.703,.416,.071)
  box('glass',0,1.597,1.45,.63,.043,.272)
  box('panel',0,1.59,1.093,.622,.045,.147)
  box('dark',0,1.235,1.11,.622,.016,.147)
- for(let i=0;i<6;i++)box('zinc',0,-.341,.351+i*.031,.305,.016,.013)
+ serviceDoor(api,{y:-.325,z:.387,w:.605,h:.47,vent:.322,width:.326,rows:5})
  beacon(.244,1.01,1.799)
  // Interlocked roll-up door opens only for transfer, screening the internal
  // conversion of the flat blank to a formed carton from the operator.
@@ -66,30 +173,19 @@ export function buildPackaging(api){
  // The outfeed and cross-transfer share one plane. Leave the two band
  // channels open all the way through the bed and its support flanges.
  const belt=setup('Transferencia_y_cinta',0,0,0)
- box('tire',origin,.79,.976,.573,.949,.1056)
- for(let j=0;j<10;j++)cyl('zinc',origin,.346+j*.09,.996,.0327,.592,'x',12)
- for(const [a,b] of [[4.007,5.38],[5.412,5.708],[5.74,6.901]]){
-  const x=(a+b)*.5,w=b-a
-  box('charcoal',x,0,.987,w,.611,.0836)
-  for(const s of [-1,1]){
-   box('steel',x,s*.31,.944,w,.028,.157)
-   box('dark',x,s*.323,.903,w,.009,.023)
-   const count=Math.floor(w/.108)
-   for(let i=0;i<count;i++)cyl('polish',a+(i+.5)*w/count,s*.327,.982,.008,.013,'y',6)
-  }
- }
- for(const x of [4.862,6.022]){
-  for(const s of [-1,1]){
-   box('zinc',x,s*.285,.502,.066,.059,.873)
-   cyl('rubber',x,s*.285,.037,.056,.074)
-  }
-  box('steel',x,0,.285,.063,.583,.069)
- }
+ installRollers(api,belt)
  for(const s of [-1,1]){
-  box('dark',4.938,s*.29,1.037,.043,.034,.256)
+  box('dark',4.938,s*.331,1.034,.043,.026,.23)
+  box('dark',4.938,s*.302,1.13,.043,.031,.034)
   box('orange',4.938,s*.265,1.13,.052,.044,.058)
   cyl('glass',4.938,s*.235,1.13,.018,.023,'y')
-  for(const [x,w] of [[4.905,.464],[6.26,.784]])box('steel',x,s*.225,1.085,w,.026,.043)
+  for(const [x,w] of [[4.905,.464],[6.26,.784]]){
+   box('steel',x,s*.225,1.085,w,.026,.043)
+   for(const u of [-1,1]){
+    box('zinc',x+u*w*.30,s*.331,1.038,.029,.026,.119)
+    box('zinc',x+u*w*.30,s*.278,1.085,.029,.08,.025)
+   }
+  }
  }
  const cartons=cycles.map(c=>{
   const carton=setup('Caja_en_proceso_'+(c+1),0,0,0)
@@ -103,9 +199,7 @@ export function buildPackaging(api){
   box('scarlet',-.08,-.179,.183,.209,.00081,.078)
   lettering('NOVA',-.08,-.1796,.185,.177,.042,'label')
   box('scarlet',0,-.179,.055,.519,.00079,.019)
-  box('label',.091,-.179,.176,.108,.00077,.103)
-  for(let i=0;i<18;i++)box('ink',.048+i*.005,-.1796,.16,.001+i%4*.00074,.00037,.047)
-  lettering('6 X PET',.091,-.1796,.207,.081,.013,'ink')
+  shippingLabel(api,carton,{x:0,y:0,z:0,w:.548,d:.357,h:.319,serial:c+1,brand:true,process:true})
   collider(carton,'kinematic',10,'box',[.274,.1785,.1595],[0,0,.1595])
   const poses=timeline([-15.001,-15,...range(-6,18),...range(138,164),...range(202,236),236.001].map(t=>t+period*c))
   animate(carton,poses.map(f=>[f,...caseRoute(f,c)]))
@@ -132,9 +226,9 @@ export function buildPackaging(api){
   const x=minor?.272*s:.411,y=minor?-.368:.1765*s
   const raised=!minor&&s>0?.23:.058
   const h=z+(minor?.311:.317)
-  box('dark',minor?x:.395,minor?y:y*1.63,.982,.068,.07,.224)
-  box('zinc',minor?x:.395,minor?y:y*1.63,1.248+raised*.5,.037,.049,.356+raised)
-  if(!minor)box('zinc',.395,y*1.31,1.38+raised,.04,.16,.038)
+  box('dark',minor?x:.395,minor?y:s*.34,.982,.068,minor?.07:.044,.224)
+  box('zinc',minor?x:.395,minor?y:s*.34,1.248+raised*.5,.037,.049,.356+raised)
+  if(!minor)box('zinc',.395,s*.258,1.38+raised,.04,.191,.038)
   const head=cell((minor?'Plegador_corto':'Plegador_largo')+(s>0?'_A':'_B'),x,y,h,bed)
   own(head)
   const move=repeated([...range(17,24),...range(109,147)])
@@ -168,14 +262,35 @@ export function buildPackaging(api){
  shadow(0,0,0,1.84,1.31)
  for(const s of [-1,1]){
   soft('white',0,s*.42,1.143,1.21,.039,2.106,.013)
-  for(const x of [-.568,.568])box('zinc',x,s*.39,1.154,.071,.056,2.185)
+  for(const x of [-.568,.568]){
+   box('zinc',x,s*.39,1.154,.071,.056,2.185)
+   cyl('rubber',x,s*.39,.01,.056,.02,'z',12)
+   cyl('brushed',x,s*.39,.031,.053,.022,'z',12,.48)
+   cyl('polish',x,s*.39,.051,.014,.022,'z',8)
+   cyl('zinc',x,s*.39,.055,.025,.014,'z',6)
+   box('brushed',x,s*.447,1.144,.046,.017,2.065)
+   box('zinc',x,s*.457,1.144,.011,.004,1.899)
+   for(const z of [.147,2.14])cyl('polish',x,s*.458,z,.01,.008,'y',6)
+  }
   box('white',s*.594,0,1.817,.036,.824,.816)
+  box('zinc',s*.615,0,1.828,.006,.651,.663)
+  box('brushed',s*.621,0,1.828,.007,.633,.645)
+  for(const a of [-1,1])for(const b of [-1,1])
+   cyl('polish',s*.628,a*.285,1.828+b*.29,.009,.008,'x',6)
  }
  soft('panel',0,0,2.239,1.249,.901,.092,.017)
+ box('zinc',0,.444,1.116,.98,.009,1.887)
+ box('brushed',0,.453,1.116,.958,.009,1.863)
  box('teal',0,-.442,1.91,1.107,.018,.174)
  lettering('06 / BUFFER',0,-.456,1.91,.79,.097)
  box('dark',0,-.446,1.637,.812,.026,.153)
- for(let i=0;i<7;i++)box('zinc',0,-.445,.313+i*.041,.703,.023,.018)
+ for(let i=0;i<6;i++)box('tire',(i-2.5)*.123,-.46,1.636,.103,.004,.072)
+ for(const s of [-1,1]){
+  cyl('polish',s*.384,-.462,1.637,.007,.007,'y',6)
+  cyl('polish',s*.514,-.454,1.91,.009,.007,'y',6)
+  for(const z of [.222,2.007])cyl('polish',s*.443,.461,z,.009,.008,'y',6)
+ }
+ serviceDoor(api,{y:-.4395,z:.831,w:.954,h:1.291,vent:.447,width:.596,rows:7})
  // Track individual conveyor entries and exits. Products inside this opaque
  // vertical accumulator are counted, not individually animated.
  const outgoing=[]

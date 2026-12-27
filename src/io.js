@@ -6,6 +6,7 @@ import {installCurtain} from './curtain.js'
 import {tankOptics} from './water-optics.js'
 import {installCables} from './cables.js'
 import {generate,packageUSD} from './write.js'
+import {texturePaths} from './surfaces.js'
 export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
 const usd=/\.usd[ac]?$/i
 function native(data){
@@ -284,9 +285,17 @@ export async function plainStage(doc){
 export async function writeStage(doc,fmt){
  const path=nameFor(doc)
  if(fmt==='usda')return plainStage(doc)
- const text=generate(doc)
+ const text=generate(doc,undefined,fmt==='usdz'&&doc.factory)
  if(fmt==='layer')return text
- if(fmt==='usdz')return packageUSD(path,text,filesFor(doc))
+ if(fmt==='usdz'){
+  const files=filesFor(doc)
+  if(doc.factory)await Promise.all(texturePaths(doc.root).map(async name=>{
+   const r=await fetch('./'+name)
+   if(!r.ok)throw Error('Falta el mapa de material '+name)
+   files[name]=new Uint8Array(await r.arrayBuffer())
+  }))
+  return packageUSD(path,text,files)
+ }
  return native({op:'binary',path,files:{...filesFor(doc),[path]:text}})
 }
 export function download(data,name){

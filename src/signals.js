@@ -338,7 +338,7 @@ function get(name){
  setInterval(()=>tick().catch(()=>{}),100)
  setInterval(()=>{if(host.open){status();table()}},1000)
  window.addEventListener('pagehide',()=>{for(const k of sessions.keys())forget(k)})
- return {reset,tick,async action(cmd,p){
+ return {reset,tick,read:get,variables:()=>rows.map(r=>r.name),async action(cmd,p){
   if(cmd==='signal.open'){open();return {open:true}}
   if(cmd==='signal.map')return bind(p)
   if(cmd==='signal.unmap'){const i=rows.findIndex(x=>x.name===p.name);if(i<0)throw Error('Variable desconocida.');rows.splice(i,1);values.delete(p.name);store();table();return {removed:true}}
