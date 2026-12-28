@@ -1,2 +1,2 @@
 @echo off
-call "%~dp0Iniciar visita.cmd" compartir
+call "%~dp0scripts\windows\Iniciar visita.cmd" compartir

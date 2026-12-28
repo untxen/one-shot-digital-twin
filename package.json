@@ -1,1 +1,28 @@
-{"name":"axis-openusd","private":true,"type":"module","scripts":{"build":"node build.mjs","start":"node server.mjs","test":"node teststudio.mjs && node testmodel.mjs && node testfmu.mjs && node testmesh.mjs && node testfactory.mjs && node testwalk.mjs && node testwalkpilot.mjs && node testdictation.mjs && node testspeechgate.mjs && node testconversation.mjs && node testshipping.mjs && node testmaterials.mjs && node testvisit.mjs && node testavatar.mjs && node testvoice.mjs && node testrollers.mjs && node testonboarding.mjs && node testgallery.mjs && node testwalls.mjs && node testcurtain.mjs && node testwater.mjs && node testwaves.mjs && node testspray.mjs && node testfoam.mjs && node testoptics.mjs && node testcpuwater.mjs && node testpouring.mjs && node --disable-wasm-trap-handler testdeform.mjs && node testcables.mjs && node testcnc.mjs && node testcncarm.mjs && node testsupply.mjs && node testbottling.mjs && node testpacking.mjs && node teststrap.mjs && node testline.mjs && node testtrace.mjs && node testlive.mjs && node testcategories.mjs && node testbridge.mjs"},"dependencies":{"three":"0.187.0","three-gpu-pathtracer":"0.0.24","three-mesh-bvh":"0.9.9","lucide":"1.96.0","@dimforge/rapier3d-compat":"0.21.0","@openusd-wasm/three-loader":"0.0.17","@openusd-wasm/pxr":"0.0.17","@openusd-wasm/core":"0.0.17","@openusd-wasm/utils":"0.0.17","fflate":"0.8.2","@fontsource-variable/inter":"5.2.8"},"devDependencies":{"esbuild":"0.28.2"},"packageManager":"pnpm@11.25.0"}
+{
+  "name": "axis-openusd",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node server/server.mjs",
+    "test": "node tests/editor/teststudio.mjs && node tests/automation/models/testmodel.mjs && node tests/automation/models/testfmu.mjs && node tests/scene/testmesh.mjs && node tests/factory/testfactory.mjs && node tests/visits/testwalk.mjs && node tests/copilot/testwalkpilot.mjs && node tests/copilot/testdictation.mjs && node tests/copilot/testspeechgate.mjs && node tests/copilot/testconversation.mjs && node tests/factory/logistics/testshipping.mjs && node tests/rendering/testmaterials.mjs && node tests/visits/testvisit.mjs && node tests/visits/testavatar.mjs && node tests/visits/testvoice.mjs && node tests/factory/logistics/testrollers.mjs && node tests/physics/fluids/testtank.mjs && node tests/visits/testpeer.mjs && node tests/visits/testhost.mjs && node tests/editor/testonboarding.mjs && node tests/factory/testoperators.mjs && node tests/factory/bottling/testproduction.mjs && node tests/factory/cnc/testoperatorcnc.mjs && node tests/factory/logistics/testwarehouse.mjs && node tests/factory/logistics/testzone.mjs && node tests/physics/testclamp.mjs && node tests/safety/testsafety.mjs && node tests/safety/testsafetychanges.mjs && node tests/safety/testsafetypilot.mjs && node tests/safety/testsafetyreview.mjs && node tests/electrical/testeplan.mjs && node tests/electrical/testeplancontroller.mjs && node tests/electrical/testeplandemo.mjs && node tests/electrical/testeplanlayer.mjs && node tests/factory/logistics/testconveyor.mjs && node tests/factory/logistics/testconveyordemo.mjs && node tests/factory/logistics/testbottleconveyor.mjs && node tests/factory/bottling/testquality.mjs && node tests/factory/bottling/testbottlefinish.mjs && node tests/robots/testreach.mjs && node tests/robots/testdome.mjs && node tests/people/testmotion.mjs && node tests/people/testpeople.mjs && node tests/people/testperson.mjs && node tests/industrial/testremote.mjs && node tests/editor/testgallery.mjs && node tests/copilot/testviewtarget.mjs && node tests/copilot/testvision.mjs && node tests/copilot/testcapture.mjs && node tests/copilot/testclaude.mjs && node tests/physics/testwalls.mjs && node tests/physics/testcurtain.mjs && node tests/physics/fluids/testwater.mjs && node tests/physics/fluids/testwaves.mjs && node tests/physics/fluids/testspray.mjs && node tests/physics/fluids/testfoam.mjs && node tests/physics/fluids/testoptics.mjs && node tests/rendering/testcpuwater.mjs && node tests/physics/fluids/testpouring.mjs && node --disable-wasm-trap-handler tests/openusd/testdeform.mjs && node tests/robots/testcables.mjs && node tests/factory/cnc/testcnc.mjs && node tests/factory/cnc/testcncarm.mjs && node tests/factory/bottling/testsupply.mjs && node tests/factory/bottling/testbottling.mjs && node tests/factory/bottling/testpacking.mjs && node tests/factory/bottling/teststrap.mjs && node tests/automation/flows/testline.mjs && node tests/rendering/testtrace.mjs && node tests/rendering/testlive.mjs && node tests/catalog/testcategories.mjs && node tests/copilot/testbridge.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@fontsource-variable/inter": "5.2.8",
+    "@openusd-wasm/core": "0.0.17",
+    "@openusd-wasm/pxr": "0.0.17",
+    "@openusd-wasm/three-loader": "0.0.17",
+    "@openusd-wasm/utils": "0.0.17",
+    "fflate": "0.8.2",
+    "lucide": "1.96.0",
+    "peerjs": "1.5.5",
+    "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.24",
+    "three-mesh-bvh": "0.9.9"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

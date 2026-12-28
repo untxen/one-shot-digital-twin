@@ -1,0 +1,144 @@
+#wiringPanel{
+ --ewMuted:#abb2c1;--ewEdge:#393e49;--ewTint:#ffab72;--ewGap:12px;
+ position:fixed;z-index:8;right:8px;top:61px;max-width:calc(100vw - 16px);
+ width:clamp(340px,26vw,398px);max-height:calc(100dvh - 95px);
+ display:flex;flex-direction:column;overflow:hidden;border:1px solid #444854;
+ border-radius:12px;background:#1c1e24;color:#edf0f7;
+ box-shadow:0 12px 40px #080a10a6;font-size:12px;line-height:1.45;
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+body.walking #wiringPanel,#wiringPanel.ewMin>:is(.ewHead,#ewBody){display:none}
+#wiringPanel.ewMin{width:auto;border-color:#805638}
+#wiringPanel #ewExpand{color:var(--ewTint);padding:0 12px;height:35px}
+#wiringPanel.ewDrop{outline:2px solid var(--orange);outline-offset:-3px}
+#wiringPanel :is(h2,h3,p,dl,dd){margin:0}
+#wiringPanel h2{font-size:15px;letter-spacing:-.025em;font-weight:630}
+#wiringPanel h3{font-size:14px;letter-spacing:-.02em;font-weight:590}
+#wiringPanel b{font-weight:600}
+#wiringPanel small{font-size:11px;color:var(--ewMuted)}
+#wiringPanel button{gap:6px;min-height:30px;font-size:12px;font-weight:535;border-radius:6px}
+#wiringPanel button:focus-visible,#wiringPanel summary:focus-visible{outline:2px solid #ffbc8f;outline-offset:-2px}
+#wiringPanel .ewHead,#wiringPanel .ewLine,#wiringPanel .ewFind{display:flex;align-items:center;gap:7px;min-width:0}
+#wiringPanel .ewHead{padding:9px 10px 9px 14px;background:#23262e;border-bottom:1px solid var(--ewEdge)}
+#wiringPanel .ewHead svg{color:var(--ewTint)}
+#wiringPanel .ewHead>span{margin-right:auto;letter-spacing:.045em;font-size:10px;font-weight:660;padding:2px 6px;border-radius:4px;background:#363a44;color:#c5ccda}
+#wiringPanel .ewHead button svg{color:#c4c9d4}
+#wiringPanel #ewBody,#wiringPanel #ewBrowse,#wiringPanel #ewLink{
+ display:flex;flex-direction:column;gap:var(--ewGap);min-height:0;
+ overflow:auto;overscroll-behavior:contain
+}
+#wiringPanel #ewBody{padding:var(--ewGap)}
+#wiringPanel #ewBody>*{flex-shrink:0}
+#wiringPanel #ewBody>:is(#ewIntro,#ewBrowse,#ewDetail,#ewLink){flex-shrink:1;min-height:120px}
+#wiringPanel :is(#ewIntro,#ewDetail,#ewRows,#ewObjects){overflow:auto;overscroll-behavior:contain}
+#wiringPanel #ewBody>#ewBrowse{min-height:210px}
+#wiringPanel #ewBody>#ewLink{min-height:280px}
+#wiringPanel #ewBrowse,#wiringPanel #ewLink{gap:9px}
+#wiringPanel #ewImport{display:flex;align-items:center;gap:8px}
+#wiringPanel #ewImport button{height:36px;border:1px solid var(--ewEdge);background:#292c35;flex:1}
+#wiringPanel #ewImport button:hover,#wiringPanel #ewExports button:hover{background:#393e49}
+#wiringPanel #ewImport button:first-child{color:var(--ewTint);border-color:#765339;background:#36291f}
+#wiringPanel #ewImport button:first-child:hover{background:#483223}
+#wiringPanel:not(.ewLoaded) #ewImport{flex-direction:column}
+#wiringPanel:not(.ewLoaded) #ewImport button{width:100%;flex:none}
+#wiringPanel:not(.ewLoaded) #ewImport button:first-child{
+ height:94px;gap:10px;font-size:14px;border:1px dashed #aa7855;background:#2d2624
+}
+#wiringPanel:not(.ewLoaded) #ewImport button:first-child:hover{background:#42312a}
+#wiringPanel:not(.ewLoaded) #ewImport button:first-child svg{height:23px;width:23px}
+#wiringPanel #ewImport small{display:block;color:#d0b3a3;font-size:11.5px;font-weight:440;margin-top:3px}
+#wiringPanel.ewLoaded #ewImport small{display:none}
+#wiringPanel #ewIntro{display:grid;gap:10px;padding-block:4px}
+#wiringPanel #ewIntro p{color:#bfc6d4;line-height:1.55}
+#wiringPanel #ewIntro b{color:#f3f5fa}
+#wiringPanel #ewStatus,#wiringPanel #ewWarnings,#wiringPanel #ewReplace{
+ padding:8px 10px;border-radius:7px;background:#363027;color:#ffd2a8;max-height:126px;overflow:auto;user-select:text
+}
+#wiringPanel #ewStatus{color:#98dec5;background:#233834;max-height:64px}
+#wiringPanel #ewStatus.ewError{background:#422c2a;color:#ffb69e}
+#wiringPanel #ewWarnings summary{cursor:pointer;font-weight:570}
+#wiringPanel #ewWarnings ul{padding:0 0 0 17px;margin:6px 0}
+#wiringPanel #ewReplace>div{display:flex;gap:6px;margin-top:7px;align-items:center}
+#wiringPanel #ewReplace button:first-child{margin-right:auto}
+#wiringPanel button:is([data-ew=link],[data-ew=replace]):enabled{
+ background:var(--orange);color:#28180f;font-weight:620;padding-inline:12px
+}
+#wiringPanel button:is([data-ew=link],[data-ew=replace]):enabled:hover{background:#ff985b}
+#wiringPanel #ewModes{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:2px;padding:3px;border-radius:8px;background:#13151a}
+#wiringPanel #ewModes button{color:#bec6d2;font-size:11.5px;gap:5px}
+#wiringPanel #ewModes button[aria-pressed=true]{background:#513521;color:#ffbd90}
+#wiringPanel .ewFind{padding-inline:10px;flex-shrink:0;background:#14161a;color:#9da5b6;border:1px solid var(--ewEdge);border-radius:7px}
+#wiringPanel .ewFind:focus-within,#wiringPanel fieldset label:focus-within{border-color:var(--orange)}
+#wiringPanel input{width:100%;height:32px;outline:none;padding:0;color:#e5e9f1;font-size:12px}
+#wiringPanel input::placeholder{color:#979ead}
+#wiringPanel #ewCable{height:31px;border:1px solid var(--ewEdge);background-color:#262932;flex:1;text-overflow:ellipsis}
+#wiringPanel .ewLine{justify-content:space-between;flex-shrink:0}
+#wiringPanel #ewCount{color:var(--ewMuted);font-size:11.5px}
+#wiringPanel #ewCount span:first-child{color:#d7deeb;font-weight:590}
+#wiringPanel #ewCount em,#wiringPanel .ewPending{font-style:normal;color:var(--ewTint)}
+#wiringPanel .ewResolved{color:#86dcbf}
+#wiringPanel #ewRows,#wiringPanel #ewObjects{flex:1 1 auto;min-height:60px;border-radius:7px;background:#181a20}
+#wiringPanel :is(#ewRows,#ewObjects)>p{padding:12px;color:var(--ewMuted)}
+#wiringPanel :is(#ewRows,#ewObjects) button{
+ width:100%;text-align:left;justify-content:flex-start;gap:9px;padding:9px;height:auto;
+ border-bottom:1px solid #2b2e37;border-radius:3px;color:#c9d0dc
+}
+#wiringPanel :is(#ewRows,#ewObjects) button:last-child{border-bottom:0}
+#wiringPanel :is(#ewRows,#ewObjects) button:hover{background:#282b34}
+#wiringPanel .ewSwatch{display:block;flex-shrink:0;width:5px;height:30px;box-shadow:0 0 0 1px #ffffff30;border-radius:4px}
+#wiringPanel .ewWire{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:3px 6px;flex:1;min-width:0}
+#wiringPanel .ewWire b,#wiringPanel #ewObjects b{color:#f0f3f9}
+#wiringPanel .ewWire>span{text-align:right;font-size:11px}
+#wiringPanel .ewWire small{grid-column:1/-1}
+#wiringPanel .ewWire>*,#wiringPanel #ewObjects :is(small,b){overflow:hidden;text-overflow:ellipsis;display:block}
+#wiringPanel #ewRows button[data-ew=more]{justify-content:center;color:var(--ewTint)}
+#wiringPanel #ewDetail{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:10px;user-select:text}
+#wiringPanel #ewDetail h3,#wiringPanel .ewRoute{display:flex;align-items:center;gap:9px}
+#wiringPanel #ewDetail h3{font-size:16px}
+#wiringPanel #ewDetail .ewSwatch{height:20px}
+#wiringPanel .ewRoute{color:#aec3ee;font-size:11.5px}
+#wiringPanel #ewDetail .ewLine button:last-child{color:var(--ewTint)}
+#wiringPanel .ewLinks{border-radius:8px;background:#252831;overflow:hidden}
+#wiringPanel .ewLinks button{
+ width:100%;text-align:left;white-space:normal;justify-content:space-between;height:auto;
+ padding:10px 12px;border-radius:0
+}
+#wiringPanel .ewLinks button+button{border-top:1px solid var(--ewEdge)}
+#wiringPanel .ewLinks button>span{display:grid;gap:3px;grid-template-columns:minmax(0,1fr);min-width:0}
+#wiringPanel .ewLinks button>span span{display:flex;align-items:center;gap:6px;font-size:11.5px}
+#wiringPanel .ewLinks button>svg{color:#b4bdcd}
+#wiringPanel dl{display:grid;grid-template-columns:30% minmax(0,1fr);gap:5px 8px;align-content:start;margin-bottom:3px}
+#wiringPanel dt{color:var(--ewMuted)}
+#wiringPanel #ewLink>button{align-self:flex-start;flex-shrink:0}
+#wiringPanel #ewObjects{min-height:105px;max-height:36dvh}
+#wiringPanel #ewObjects button span{min-width:0}
+#wiringPanel #ewObjects button[aria-pressed=true]{background:#503523;color:var(--ewTint)}
+#wiringPanel #ewChoice{font-size:11px;color:#a6dacb;max-height:52px;overflow:auto;flex-shrink:0;user-select:text}
+#wiringPanel fieldset{margin:0;padding:0;border:0;min-width:0}
+#wiringPanel legend{padding:0;font-size:11.5px;color:#bac1d0;margin-bottom:6px}
+#wiringPanel fieldset>div{display:flex;gap:6px}
+#wiringPanel fieldset label{
+ display:flex;min-width:0;align-items:center;gap:5px;background:#14161a;
+ color:#f6a495;border:1px solid var(--ewEdge);border-radius:6px;padding:0 6px;font-size:11px;font-weight:610
+}
+#wiringPanel fieldset label:nth-child(2){color:#9ed79b}
+#wiringPanel fieldset label:nth-child(3){color:#8ab9f3}
+#wiringPanel fieldset input{height:29px;font-weight:440;text-align:right}
+#wiringPanel #ewLink .ewLine button:first-child{margin-right:auto}
+#wiringPanel #ewExports{border-top:1px solid var(--ewEdge);padding-top:10px}
+#wiringPanel #ewExports span{color:var(--ewMuted);font-size:11px;margin-right:auto}
+#wiringPanel #ewExports button{background:#292d35;padding-inline:10px;font-size:11.5px}
+#wiringPanel .ewNote{color:var(--ewMuted);font-size:11px;line-height:1.45}
+@media(max-height:795px){
+ #wiringPanel{--ewGap:9px;top:53px;max-height:calc(100dvh - 84px)}
+ #wiringPanel .ewHead{padding-block:6px}
+ #wiringPanel #ewBrowse{gap:6px}
+}
+@media(max-width:750px){
+ #wiringPanel:not(.ewMin){top:auto;bottom:26px;max-height:65dvh;right:5px;max-width:calc(100vw - 10px)}
+ #wiringPanel #ewBody{max-height:calc(65dvh - 44px)}
+}
+@media(max-width:334px){
+ #wiringPanel #ewModes button>svg,#wiringPanel #ewExports span{display:none}
+ #wiringPanel #ewExports button{flex:1}
+}

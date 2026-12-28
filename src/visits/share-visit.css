@@ -1,0 +1,26 @@
+#tour #shareVisit{color:#8eebc8;padding-inline:5px}
+#sharePanel{background:#20232b;border:1px solid #474c58;padding:0;max-height:calc(100dvh - 26px);border-radius:15px;width:min(460px,calc(100vw - 28px));color:#f3f5f8;overflow:auto;box-shadow:0 20px 60px #090a0d99}
+#sharePanel::backdrop{background:#090c12b3;backdrop-filter:blur(4px)}
+#sharePanel h2,#sharePanel h3{margin:0;font-size:15px;font-weight:600}
+#sharePanel .svTitle,#sharePanel .svLink,#svRoom>div{display:flex;align-items:center;gap:10px}
+#sharePanel .svTitle{padding:10px 15px}
+#sharePanel .svTitle>svg,#sharePanel a{color:#8eebc8}
+#sharePanel .svTitle button{margin-left:auto}
+.svBanner{height:121px;display:flex;align-items:flex-end;background:linear-gradient(12deg,#0b141dec,#0c141c3b 80%),url('./gallery-visita.jpg') center 53%/cover}
+.svBanner div{padding:14px 19px}
+.svBanner strong,.svBanner span{display:block;color:white}
+.svBanner strong{font-size:21px;letter-spacing:-.03em}
+.svBanner span{font-size:12px;margin-top:3px}
+#sharePanel .svBody{padding:18px 20px}
+#sharePanel :is(p,small,output){display:block;font-size:13px;line-height:1.55;color:#c2c7d0;margin:6px 0 13px}
+#sharePanel small{color:#a7afbe;font-size:11.5px;margin:9px 0 0}
+#sharePanel .btn{min-height:35px;font-size:13px;justify-content:center}
+#sharePanel form,#sharePanel details{border-top:1px solid #41434f;padding-top:14px;margin-top:14px}
+#sharePanel label{font-size:13px;font-weight:550;margin-bottom:8px;display:block}
+#sharePanel input{min-width:0;width:100%;height:35px;border:1px solid #494d58;border-radius:6px;padding:8px;font-size:13px;background:#14171c;color:#fff}
+#svHost{width:100%}#sharePanel summary{cursor:pointer;color:#aec6da;font-size:12px}
+#sharePanel output:empty{display:none}#sharePanel output{color:#ffcba6;margin:11px 0 0}#svEnd{color:#f5a585}
+#svRoom>div{justify-content:space-between}#sharePanel a{font-size:13px}
+#svManual,#svEnd{margin-top:8px}
+@container(max-width:820px){#tour #shareVisit span{display:none}#tour #shareVisit svg{display:block}#tour #shareVisit{padding-inline:6px}}
+@media(max-height:675px){#sharePanel .svBanner{height:72px}}

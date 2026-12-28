@@ -1,0 +1,6 @@
+.cpSafetyRow{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 12px 1px;flex-wrap:wrap}
+#pilot .cpSafetyRow .send3d{padding:5px 0}
+#cpSafety{display:flex;align-items:center;gap:5px;flex-shrink:0;height:26px;padding:0 7px;font-size:11.5px;font-weight:550;color:#a6e2d4;background:#44766b33;border:1px solid #60978852;border-radius:6px}
+#cpSafety:hover{background:#44766b66;border-color:#86cdb29c}
+#cpChat .cpMsg.safety{border-left:2px solid #78c8ae;background:#73bbac0d;border-radius:0 7px 7px 0;padding:8px 10px}
+#cpChat .cpMsg.safety::first-line{color:#a6e2d4;font-size:11.5px;font-weight:600}

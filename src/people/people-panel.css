@@ -1,0 +1,156 @@
+#peoplePanel{
+ --ppPad:20px;--ppLine:#40434b;--ppAccent:#ffa56d;
+ width:min(744px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);
+ background:var(--bg);color:var(--text);border:1px solid #44474f;border-radius:16px;
+ overflow:hidden;font-size:13px;
+}
+#peoplePanel form{display:flex;flex-direction:column;max-height:calc(100dvh - 30px)}
+#peoplePanel .ppHead{
+ display:flex;align-items:center;gap:10px;padding:12px var(--ppPad);
+ border-bottom:1px solid var(--line);background:#202126;
+}
+#peoplePanel .ppHead>svg{color:var(--ppAccent)}
+#peoplePanel h2{flex:1;margin:0;font-size:16px;font-weight:625;letter-spacing:-.025em}
+#peoplePanel .ppClose{width:30px;color:#c0c3ce}
+#peoplePanel .ppBody{
+ min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,1.15fr);
+ overflow:auto;overscroll-behavior:contain;
+}
+#peoplePanel .ppScene{
+ --ppFoot:90%;--ppRuler:64%;position:relative;min-height:426px;isolation:isolate;
+ background:radial-gradient(ellipse at 52% 37%,#555c66,#353a43 53%,#21242a 95%);
+ border-right:1px solid var(--line);overflow:hidden;
+}
+#peoplePanel .ppScene:before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background-image:linear-gradient(#ccdfff0c 1px,transparent 1px),linear-gradient(90deg,#ccdfff0c 1px,transparent 1px);
+ background-size:32px 32px;background-position:center;
+ mask-image:radial-gradient(ellipse at center,#0002,#000);
+}
+#peoplePanel .ppScene:after{
+ content:"";position:absolute;top:var(--ppFoot);left:50%;width:70%;height:8%;
+ pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;
+ background:radial-gradient(ellipse,#08090bc7 0%,#10121588 32%,#8d98b407 65%);
+ border:1px solid #b1c2dc40;box-shadow:0 6px 12px #11141b45;
+}
+#peoplePanel .ppTarget{
+ position:absolute;z-index:1;inset:0;touch-action:pan-y;cursor:grab;outline-offset:-3px;
+}
+#peoplePanel .ppTarget:active{cursor:grabbing}
+#peoplePanel .ppTarget canvas{width:100%;height:100%;display:block}
+#peoplePanel .ppRuler{
+ position:absolute;z-index:2;left:25px;bottom:calc(100% - var(--ppFoot));height:var(--ppRuler);width:12px;
+ background:linear-gradient(90deg,transparent 5px,#dfedff77 5px,#dfedff77 6px,transparent 6px);
+ border-block:1px solid #e3eefaab;pointer-events:none;
+}
+#peoplePanel .ppRuler span{
+ position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ background:#161b22d6;border:1px solid #e2e8ff21;border-radius:6px;writing-mode:vertical-rl;
+ padding:8px 4px;white-space:nowrap;line-height:1;font-size:11px;font-weight:575;
+ font-variant-numeric:tabular-nums;color:#f1f5fc;
+}
+#peoplePanel .ppMode,#peoplePanel .ppTip{
+ color:#e4e6ed;font-size:11px;position:absolute;z-index:2;pointer-events:none;
+ display:flex;align-items:center;gap:6px;
+}
+#peoplePanel .ppMode{top:14px;left:13px;background:#13161c88;padding:5px 8px;border-radius:5px}
+#peoplePanel .ppPlay{
+ position:absolute;top:12px;right:13px;z-index:2;border-radius:50%;width:31px;height:31px;
+ background:#161b22ac;color:#f3f5fa;border:1px solid #ffffff24;
+}
+#peoplePanel .ppPlay:hover{background:#404550}
+#peoplePanel .ppTip{bottom:9px;justify-content:center;left:0;right:0;color:#c1c6d1}
+#peoplePanel .ppState{
+ position:absolute;inset:40% 15% auto 20%;z-index:3;text-align:center;
+ color:#e0e6f4;font-size:13px;line-height:1.55;pointer-events:none;
+}
+#peoplePanel fieldset{margin:0;padding:0;border:0;min-width:0}
+#peoplePanel .ppForm{padding:var(--ppPad);display:flex;flex-direction:column;gap:17px}
+#peoplePanel .ppChoices{display:grid;gap:6px}
+#peoplePanel .ppsex{grid-template-columns:repeat(2,minmax(0,1fr))}
+#peoplePanel .ppaction{grid-template-columns:repeat(3,minmax(0,1fr))}
+#peoplePanel .ppChoices legend,#peoplePanel .ppSlider label{font-size:13px;font-weight:580;line-height:18px;padding:0}
+#peoplePanel .ppChoices legend{margin-bottom:8px;float:left;grid-column:1/-1}
+#peoplePanel .ppChoices label{position:relative;cursor:pointer;min-width:0}
+#peoplePanel .ppChoices input{
+ position:absolute;width:100%;height:100%;inset:0;opacity:0;margin:0;cursor:inherit;
+}
+#peoplePanel .ppChoices span{
+ min-height:35px;font-size:12px;font-weight:490;display:flex;align-items:center;justify-content:center;gap:7px;
+ border:1px solid var(--ppLine);border-radius:7px;background:#26272d;color:#ced0d8;
+}
+#peoplePanel .ppaction span{flex-direction:column;min-height:54px;gap:5px;font-size:11.5px}
+#peoplePanel .ppChoices label:hover span{background:#31323a}
+#peoplePanel .ppChoices input:checked+span{
+ border-color:#f18a50b5;color:var(--ppAccent);background:#f9833e1a;
+}
+#peoplePanel .ppChoices input:focus-visible+span{outline:2px solid #ffe6bc;outline-offset:1px}
+#peoplePanel .ppSlider{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:5px}
+#peoplePanel .ppSlider label span{font-size:11px;color:#a6abb7;font-weight:450;margin-left:9px;white-space:nowrap}
+#peoplePanel .ppSlider input[type=range]{
+ grid-column:1/-1;margin:0;padding:0;width:100%;height:16px;
+ background:linear-gradient(to right,#ff914f var(--ppRatio),#474954 var(--ppRatio)) center/100% 4px no-repeat;
+ appearance:none;cursor:pointer;accent-color:var(--orange);
+}
+#peoplePanel .ppSlider input[type=range]::-webkit-slider-thumb{width:13px;height:13px;background:#fafafa}
+#peoplePanel .ppNumber{
+ height:28px;display:flex;align-items:baseline;line-height:26px;gap:5px;
+ border:1px solid var(--ppLine);border-radius:6px;background:#121316;padding-right:8px;font-size:12px;color:#b9bbc6;
+}
+#peoplePanel .ppNumber input{width:56px;padding:0;text-align:right;font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+#peoplePanel .ppNumber input:focus{outline:none}
+#peoplePanel .ppNumber:focus-within{border-color:var(--ppAccent)}
+#peoplePanel .ppNumber:has(input:invalid){border-color:#ff8676}
+#peoplePanel .ppHint{font-size:11.5px;color:#b5bac6;line-height:1.45;margin:-6px 0 0;min-height:34px}
+#peoplePanel .ppBottom{padding:13px var(--ppPad);background:#202126;border-top:1px solid var(--line)}
+#peoplePanel .ppError{font-size:12px;line-height:1.4;margin:0 0 10px;color:#ffad98;overflow-wrap:anywhere;max-height:60px;overflow:auto}
+#peoplePanel .ppButtons{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#peoplePanel .ppButtons button{height:36px}
+#peoplePanel .ppCopy{order:-1;margin-right:auto}
+#peoplePanel button:focus-visible,#peoplePanel .ppTarget:focus-visible{outline:2px solid #ffe6bc}
+#peoplePanel .ppForm:disabled{opacity:.6}
+@media(max-width:670px){
+ #peoplePanel{--ppPad:15px;width:min(470px,calc(100vw - 14px));max-height:calc(100dvh - 14px)}
+ #peoplePanel form{max-height:calc(100dvh - 16px)}
+ #peoplePanel .ppHead{padding-block:8px}
+ #peoplePanel .ppBody{display:flex;flex-direction:column}
+ #peoplePanel .ppScene{flex:none;min-height:0;height:clamp(177px,32dvh,288px);border-right:0}
+ #peoplePanel .ppScene:after{width:40%}
+ #peoplePanel .ppTip{display:none}
+ #peoplePanel .ppRuler{left:16%}
+ #peoplePanel .ppForm{flex:none;gap:13px}
+ #peoplePanel .ppBottom{padding-block:10px}
+ #peoplePanel .ppButtons{gap:5px}
+ #peoplePanel .ppButtons button{font-size:12px;padding:0 9px}
+}
+@media(max-width:414px){
+ #peoplePanel{--ppPad:11px}
+ #peoplePanel .ppButtons button{font-size:11.5px;padding:0 6px}
+ #peoplePanel .ppButtons svg{display:none}
+ #peoplePanel .ppaction span{font-size:11px}
+}
+@media(max-width:360px){
+ #peoplePanel .ppSlider label span{display:none}
+ #peoplePanel .ppButtons .ppCopy{width:100%}
+ #peoplePanel .ppButtons .ppCancel{margin-right:auto}
+}
+@media(max-height:500px){
+ #peoplePanel .ppHead{padding-block:5px}
+ #peoplePanel .ppBottom{padding-block:7px}
+ #peoplePanel .ppButtons button{height:31px}
+}
+
+/* Animated steps share the editor palette. Leave room for the name and ports. */
+#flow [data-f="operario"]{color:#8ce5ce;border-color:#509d8d85}
+#flow .node:has(.flowPen){--tone:#8ce5ce!important}
+#flow .node .flowPen{flex:none;margin:-5px -5px -5px auto;width:25px;height:25px;padding:0;background:#85e6ce13}
+#flow .node .flowPen:hover{background:#85e6ce33}
+#flowPop.flowActorEdit #nodeForm{grid-row:1}
+#flowPop.flowActorEdit #nodeForm .info{order:1}
+#flowPop.flowActorEdit .formnode{grid-template-columns:minmax(0,1fr)}
+#flowPop.flowActorEdit label{gap:0}
+#flowPop.flowActorEdit #nodeForm label{grid-template-columns:45% minmax(0,1fr)}
+#flowPop.flowActorEdit #nodeForm input,#flowPop.flowActorEdit #nodeForm select{min-width:0}
+@container(max-width:710px){#flow>.flowbar [data-f="line"] span{display:none}}
+@container(min-width:455px) and (max-width:610px){#flow>.flowbar [data-f="operario"] span{display:inline}}
+@container(max-width:342px){#flow>.flowbar{overflow-x:auto}#flow>.flowbar button{flex:none}}

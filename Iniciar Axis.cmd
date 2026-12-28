@@ -12,5 +12,5 @@ if not defined AXIS_NODE (
 )
 echo Axis se abrira en tu navegador. Cierra esta ventana para detener el servidor.
 start "" http://127.0.0.1:4173/
-"%AXIS_NODE%" server.mjs
+"%AXIS_NODE%" server\server.mjs
 if errorlevel 1 pause
