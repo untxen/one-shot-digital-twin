@@ -84,6 +84,18 @@ for(const r of cables.values()){
  const gap=Math.max(clearance(a,path[0]),clearance(b,path.at(-1)))
  maximum=Math.max(maximum,gap)
  assert.ok(gap<.001,r.cable+' disconnected by '+gap+' m')
+ // A point on the tank shell alone would pass the generic clearance check.
+ // Land the agitator status cables on the motor terminal boxes, and the
+ // level signals on the instrument heads. Approach from the service side.
+ if(b.userData.vessel){
+  const h=b.userData.vessel.shoulder
+  const local=b.worldToLocal(path.at(-1).clone())
+  const terminal=/^Tanque_T0[12]$/.test(b.name)
+   ?new T.Vector3(.268,.337,h+.825)
+   :new T.Vector3(.752,.286,h+.438)
+  assert.ok(local.distanceTo(terminal)<.001,r.cable+' not on instrument terminal')
+  assert.ok(b.worldToLocal(path.at(-2).clone()).x>terminal.x,r.cable+' wrong approach')
+ }
  let length=0
  // Internal runs through a device casing are intentional. Check that the
  // centre line avoids other stations at the starting pose of the plant.
