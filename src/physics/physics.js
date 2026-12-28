@@ -92,7 +92,7 @@ export async function simulate(doc,map,robot=null,{playback=false}={}){
    if(joint.setLimits&&['prismatic','revolute'].includes(j.type)){
     const unit=j.type==='prismatic'?1:Math.PI/180
     if(Number.isFinite(j.min)&&Number.isFinite(j.max))joint.setLimits(j.min*unit,j.max*unit)
-    if(j.drive)joint.configureMotorPosition(j.target*unit,j.stiffness||2400,j.damping||110)
+    if(j.drive)joint.configureMotorPosition(j.target*unit,j.stiffness??2400,j.damping??110)
    }
   }
  }catch(e){events.free();world.free();throw e}

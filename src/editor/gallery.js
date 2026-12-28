@@ -1,4 +1,5 @@
 export const gallery=[
+ ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],
  ['Fábrica','paseo','Paseo en primera persona','Haz clic para mirar con el ratón, camina con WASD y visita siete zonas de la nave.','?walk=1'],
  ['Fábrica','guia-voz','Guía de voz con Copilot','Pulsa V durante el paseo individual para preguntar por la máquina que miras. En el editor local puedes usar Codex o Claude Code.','?walk=1&guide=1'],
  ['Fábrica','operaria-linea','Supervisar la dosificación','Sigue la mirada de la operaria desde las botellas hasta el contador PET y el indicador de velocidad de la cinta.','?operator=production'],

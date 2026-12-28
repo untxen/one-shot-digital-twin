@@ -9,7 +9,9 @@ import {bridge} from '../../server/copilot/bridge.mjs'
 import {Claude} from '../../server/copilot/claude.mjs'
 import {findCli} from '../../server/copilot/codex.mjs'
 
-const photo=readFileSync(new URL('../../examples/cables.jpg',import.meta.url)).toString('base64')
+// Keep the yellow arm and green straps at the size sent by the viewport.
+// The documentation gallery can change resolution and camera independently.
+const photo=readFileSync(new URL('./fixtures/palletizer-vision.jpg',import.meta.url)).toString('base64')
 const image='data:image/jpeg;base64,'+photo
 const emit=m=>console.log(JSON.stringify(m))
 const prompt='¿Qué hay delante?'

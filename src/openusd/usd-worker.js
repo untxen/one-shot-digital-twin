@@ -64,7 +64,11 @@ export async function processUSD({files,path,op,variants=[]}){
   if(p.IsValid())p.GetVariantSets().GetVariantSet(v.setName).SetVariantSelection(v.selection)
  }
  const data=extractUSDSceneData(pxr,s,{sourcePath:path,rootLayerIdentifier:path})
- data.unit=Number(s.GetPseudoRoot().GetMetadata('metersPerUnit'))||.01
+ const pseudoRoot=s.GetPseudoRoot()
+ data.unit=Number(pseudoRoot.GetMetadata('metersPerUnit'))||.01
+ data.stageMetadata=Object.fromEntries(['defaultPrim','upAxis','metersPerUnit','startTimeCode','endTimeCode','timeCodesPerSecond','framesPerSecond']
+  .filter(key=>pseudoRoot.HasAuthoredMetadata(key)).map(key=>[key,pseudoRoot.GetMetadata(key)]))
+ pseudoRoot.delete()
  const layers=s.GetUsedLayers().filter(l=>!l.IsAnonymous())
  data.layers=layers.map(l=>l.GetIdentifier().replace(root,''))
  data.missing=[]

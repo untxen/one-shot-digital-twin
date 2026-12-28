@@ -4,6 +4,7 @@ import * as icons from 'lucide'
 mkdirSync('dist',{recursive:true})
 const src=[
  'src/editor/main.js',
+ 'src/rendering/record-panel.js',
  'src/editor/index.html',
  'src/rendering/trace.js',
  'src/automation/flows/flow.js',

@@ -566,7 +566,7 @@ article.programming #timeline{display:none}
 body.visitMode header,body.visitMode footer,body.visitMode main>aside,body.visitMode article>:not(#view),body.visitMode #view>:not(#stage,#walkHud){display:none!important}
 body.visitMode:not(.walking) #stage{visibility:hidden}
 /* Modo de paseo. El visor conserva su tamaño original al salir. */
-body.walking header,body.walking footer,body.walking main>aside,body.walking article>:not(#view),body.walking #view>:not(#walkHud,#stage){display:none!important}
+body.walking header,body.walking footer,body.walking main>aside,body.walking article>:not(#view),body.walking #view>:not(#walkHud,#stage,#recordStrip){display:none!important}
 #tour #walkButton{color:#8eebc8}
 #walkHud{position:absolute;inset:0;pointer-events:none;z-index:5;font-size:12px;color:#f6fafb}
 #walkHud button,#walkHud select{pointer-events:auto;font-weight:550;font-size:12px;min-height:32px}
@@ -605,6 +605,60 @@ body.walking #view:has(#walkHud.edgeLook) #stage{cursor:crosshair}
 #walkHud #walkCross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ffffffc9;box-shadow:0 0 0 1px #18213188,0 1px 5px #0006}
 body.walking #stage{cursor:grab}
 body.walking #stage:active{cursor:grabbing}
+
+/* These controls are DOM overlays. Only the renderer canvas is recorded. */
+#openRecord{border-left:1px solid #ffffff25;border-radius:0 5px 5px 0}
+.recDot{display:inline-block;width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#ff636e;box-shadow:0 0 0 2px #ff626c21}
+#recordPanel,#recordStrip{position:absolute;top:57px;z-index:9;left:50%;transform:translateX(-50%);border:1px solid #474a53;box-shadow:0 10px 24px #04060950;background:#202229f7;color:#e8e9ed;border-radius:9px}
+#recordPanel{width:min(310px,95%);padding:14px 16px;font-size:12px;max-height:calc(100% - 64px);overflow:auto}
+.recTitle{display:flex;align-items:center;font-size:14px;font-weight:625;gap:10px}
+#recordPanel p{color:#c6cbd6;margin:11px 0 14px;line-height:1.55}
+#recordPanel #recSource{font-variant-numeric:tabular-nums;color:#a6aebb;margin:2px 0 16px}
+.recOptions{display:grid;grid-template-columns:1.1fr 1fr;gap:12px}
+.recOptions label{display:grid;gap:6px;min-width:0;font-weight:500}
+.recOptions select{width:100%;height:33px;font-size:12px}
+#recStart,#recReplay{width:100%;justify-content:center;gap:8px;display:flex;align-items:center}
+#recStart{background:#ff6872;color:#250408;font-size:13px;font-weight:650;height:34px}
+#recStart:hover{background:#ff868e}
+#recStart .recDot{background:#39090c}
+#recReplay{background:#ffffff0d;font-size:12px;margin-top:12px;color:#c2f2e7}
+.recLimits{font-size:11px;color:#acb3bf;text-align:center;margin-top:9px}
+#recordStrip{padding:4px 5px 4px 13px;gap:8px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#recClock{font-weight:640}
+#recBytes{font-size:11px;color:#b9c1cf}
+#recStop{background:#ff616c20;color:#ff8792}
+#recStop:hover{background:#ff616c47}
+#recordStrip svg{fill:currentColor}
+#recordStrip.paused .recDot{background:#ffc271}
+#recordStrip.paused #recClock{color:#ffc271}
+#recordPreview{width:min(880px,94vw)}
+#recordPreview video{display:block;width:100%;max-height:68vh;object-fit:contain;background:#0d1016}
+.recFoot{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:10px;font-size:12px;color:#c7cbd4}
+.recFoot span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recFoot a{display:flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none}
+#modal:has(.isaacIntro) .content{gap:9px;padding-block:16px}
+.isaacIntro,.isaacHelp{display:grid;gap:5px;font-size:13px;overflow-wrap:anywhere}
+.isaacIntro span,.isaacFoot{color:#afb6c4;font-size:12px}
+.isaacGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:11px;margin:6px 0}
+.isaacGrid div{background:#2b2e36;padding:8px;border-radius:6px}
+.isaacGrid b{display:block;font-size:17px;font-weight:600;color:#a3eddb;margin-bottom:3px}
+.isaacHelp p,.isaacNotes p,.isaacFoot{margin:0;line-height:1.45}
+.isaacNotes{padding:9px 11px;background:#ffb6640e;border-left:2px solid #ffac60;display:grid;gap:5px;font-size:12px;color:#edd6bd;overflow-wrap:anywhere}
+@media(max-width:1100px){
+ #recordPanel,#recordStrip{top:102px}
+ #recordPanel{max-height:calc(100% - 109px)}
+}
+@container(max-width:785px){
+ .topview .sim{position:absolute;top:46px;left:50%;transform:translateX(-50%);white-space:nowrap}
+ #recordPanel,#recordStrip{top:102px}
+ #recordPanel{max-height:calc(100% - 109px)}
+}
+@container(max-width:480px){
+ .topview .sim{top:46px;padding:2px}
+ .topview .sim button{padding-inline:6px;font-size:11px}
+ #recBytes{display:none}
+}
+body.walking #recordStrip{top:72px}
 #walkHud.locked:not(.edgeLook) .walkBar:not(#walkHints){opacity:.76}
 #walkPad{display:none;pointer-events:auto;position:absolute;bottom:16px;left:16px;width:126px;height:126px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;touch-action:none}
 #walkPad button{background:#101820c9;color:#ecf4fa;border-radius:10px;border:1px solid #ffffff33;touch-action:none}

@@ -14,11 +14,13 @@ También puedes descargar [Filtros.model.json](../examples/Filtros.model.json) o
 
 1. Sigue la señal desde la entrada, cuyo valor inicial es **1**, hasta los dos filtros de primer orden. Cada rama recibe la misma entrada. Ambos filtros tienen una frecuencia de corte de **0,5 Hz**. El intervalo de integración es **0,005 s**.
 2. Pulsa **Probar**. El **Monitor** admite dos variables en la misma escala. En este ejemplo ya están seleccionadas `baja` y `alta`. El paso bajo suaviza el cambio inicial y su salida se aproxima a 1. El paso alto responde al cambio y luego decae hacia 0.
-3. Pulsa **Pausar**. Arrastra un nodo para moverlo. Para rehacer una conexión, elimina el enlace, pulsa el puerto de salida y luego el de entrada. También puedes arrastrar de un puerto a otro. Mantén cada filtro conectado a su propia salida.
+3. Pulsa **Pausar**. Arrastra un nodo para moverlo. Para rehacer una conexión, selecciona el enlace y pulsa **Quitar conexión**. Pulsa el puerto de salida y luego el de entrada o arrastra de un puerto al otro. Mantén cada filtro conectado a su propia salida.
 4. Selecciona el bloque **Paso bajo** y cambia **Corte (Hz)** a **1**. Consulta el cálculo en **Ecuaciones** y vuelve a probar desde el inicio. La curva `baja` se estabiliza antes. Para recuperar la comparación original, vuelve a **0,5 Hz**.
 5. Guarda el diagrama con **JSON** o **Exportar FMU**. Puedes [reabrir ambos archivos](#importar-o-exportar-una-fmu) en Easy Twin. Para usar las salidas en un objeto de la escena, configura [**Enlaces 3D**](#vincular-se%C3%B1ales-y-escena).
 
-**Conexiones.** Una señal puede alimentar varios bloques. Cada puerto de entrada admite una sola conexión. Conecta todos los puertos de entrada antes de probar. Los bloques de salida final cierran la rama. Para enviar el mismo resultado a otro bloque, saca la conexión desde el bloque anterior.
+**Conexiones.** Pulsa o arrastra un bloque de la biblioteca para añadirlo. Una señal puede alimentar varios bloques. Cada puerto de entrada admite una sola conexión. Conecta todos los puertos de entrada antes de probar. Los bloques de salida final cierran la rama. Para enviar el mismo resultado a otro bloque, saca la conexión desde el bloque anterior.
+
+**Conservar el diseño.** Puedes consultar las fórmulas en **Ecuaciones**. Si las reescribes a mano, el editor reconstruye el diagrama con bloques de fórmula y derivada. Guarda antes una copia JSON si necesitas conservar la disposición original. Para variar solo la frecuencia de corte, usa **Propiedades** en **Bloques**.
 
 **Otros bloques.** Puedes generar una señal con **Seno**, combinar dos señales con **Suma**, **Resta**, **Producto** o **División**, aplicar una **Ganancia**, acotar un valor con **Límite** o acumularlo con **Integrador**. Los bloques **Fórmula** y **Derivada** usan el nombre de las variables de la expresión para identificar sus entradas.
 
@@ -33,6 +35,8 @@ Con los ajustes originales, las dos salidas suman 1. Para un tiempo `t` en segun
 | 0 s | 0 | 1 |
 | 0,5 s | 0,7921 | 0,2079 |
 | 1 s | 0,9568 | 0,0432 |
+
+Para repetir la comparación, elige `baja` en el primer selector del monitor y `alta` en **Comparar…**. Pasa el puntero por las curvas para consultar el instante y las lecturas de la muestra más cercana.
 
 ## Ejemplos con ecuaciones
 
@@ -130,7 +134,7 @@ En [Nova Cola](LEEME.md#simular-en-nova-cola), **Simular** inicia el ciclo con l
 | Archivo | Qué hace Easy Twin |
 | --- | --- |
 | Modelo JSON de Easy Twin | Valida la definición y recupera las ecuaciones y el diagrama, si lo incluye. |
-| FMU exportada por Easy Twin | Contrasta la definición editable con la interfaz FMI. Permite recuperar el diagrama de bloques incluido en el modelo. |
+| FMU exportada por Easy Twin | Contrasta la definición editable con la interfaz FMI. Desde **Interfaz FMI**, pulsa **Editar ecuaciones**. Si la FMU incluye un diagrama, se abrirá **Bloques**. |
 | FMU externa o `modelDescription.xml` de FMI 2.0 o 3.x | Abre **Interfaz FMI** en modo de lectura. Muestra nombre, versión, modalidad, referencias, tipos, unidades, causalidad, variabilidad y valores iniciales cuando se declaran. El modelo activo de **Ecuaciones** sigue separado. |
 
 El inspector reconoce las modalidades declaradas de intercambio de modelos, cosimulación y ejecución planificada. Easy Twin no carga DLL ni ejecuta código C importado ni descompila modelos externos. Una interfaz de lectura no proporciona por sí sola las ecuaciones del proveedor.

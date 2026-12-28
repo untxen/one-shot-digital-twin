@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {buildUSDScene} from '@openusd-wasm/three-loader'
-import {unzipSync,strFromU8} from 'fflate'
+import {unzipSync,strFromU8,strToU8,zip} from 'fflate'
 import {readLight} from '../rendering/lighting.js'
 import {installCurtain} from '../physics/curtain.js'
 import {tankOptics} from '../physics/fluids/water-optics.js'
@@ -61,7 +61,17 @@ function unpack(source){
 function body(mode='fixed',mass=1){return {mode,shape:'box',mass:mass>0?mass:1,friction:.5,bounce:.05}}
 function joint(j,lookup){
  const rotation=a=>a&&[a[1],a[2],a[3],a[0]]
- return {a:lookup(j.body0)?.uuid||'',b:lookup(j.body1)?.uuid||'',type:j.jointType,enabled:j.enabled!==false,axis:j.axis||'X',min:Number.isFinite(j.lowerLimit)?j.lowerLimit:-180,max:Number.isFinite(j.upperLimit)?j.upperLimit:180,pos0:j.localPos0||[0,0,0],pos1:j.localPos1||[0,0,0],rot0:rotation(j.localRot0),rot1:rotation(j.localRot1),drive:!!j.drive,target:j.drive?.targetPosition??0,stiffness:j.drive?.stiffness,damping:j.drive?.damping,contact:!!j.collisionEnabled}
+ return {a:lookup(j.body0)?.uuid||'',b:lookup(j.body1)?.uuid||'',type:j.jointType,enabled:j.enabled!==false,axis:j.axis||'X',min:Number.isFinite(j.lowerLimit)?j.lowerLimit:-180,max:Number.isFinite(j.upperLimit)?j.upperLimit:180,pos0:j.localPos0||[0,0,0],pos1:j.localPos1||[0,0,0],rot0:rotation(j.localRot0),rot1:rotation(j.localRot1),drive:!!j.drive,target:j.drive?.targetPosition??0,stiffness:j.drive?.stiffness,damping:j.drive?.damping,contact:!!j.collisionEnabled,
+  targetVelocity:j.drive?.targetVelocity,maxForce:j.drive?.maxForce,driveType:j.drive?.type}
+}
+// Compare edited fields against authored data, including colliders that were
+// disabled on import. Do not mask weaker USD layers with the viewer defaults.
+function originalPhysics(o){
+ const u=o.userData
+ if(!u.orig)return
+ if(u.body||u.apis?.includes('PhysicsRigidBodyAPI'))u.bodyOriginal=structuredClone(u.body??null)
+ if(u.joint)u.jointOriginal=structuredClone(u.joint)
+ if(u.apis?.includes('PhysicsCollisionAPI'))u.collisionOriginal??=true
 }
 const textureFiles=/\.(jpg|jpeg|png|webp|avif|bmp)$/i
 function restoreLiquid(data,obj,warnings){
@@ -170,6 +180,8 @@ export function nativeScene(data,source,variants){
   else if(p.collision)restoreBox(obj(p.path),p.collision,warnings)
  }
  for(const c of ph.colliders){
+  const collider=obj(c.path)
+  if(collider)collider.userData.collisionOriginal={enabled:c.enabled,material:c.material}
   const o=obj(c.bodyPath||c.path)
   if(!c.enabled||!o)continue
   let a=o.parent
@@ -182,6 +194,7 @@ export function nativeScene(data,source,variants){
  }
  for(const p of data.view.prims){
   const o=obj(p.path)
+  originalPhysics(o)
   if(['Shader','Material','GeomSubset','NodeGraph'].includes(p.typeName))o.removeFromParent()
   if(o.userData.body&&o.children.some(c=>c.name.startsWith('Malla_')))o.userData.part=true
  }
@@ -196,7 +209,7 @@ export function nativeScene(data,source,variants){
   try{curtain=installCurtain(root);curtain.configure(JSON.parse(gate.curtain))}
   catch{warnings.push('No se pudo restaurar el ajuste de material flexible.')}
  }
- return {root,cables,curtain,liquid,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude||undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls}
+ return {root,cables,curtain,liquid,reserved:data.view.prims.filter(o=>!o.parentPath).map(o=>o.name),dp:st.defaultPrim?.slice(1),engine:'OpenUSD · WASM',layers:data.layers,axis:st.upAxis,unit:data.unit,physicsScene:ph.scenes[0]?.path,gravity:ph.scenes[0]?.gravityMagnitude??undefined,start:st.startTimeCode,end:st.endTimeCode,fps:st.timeCodesPerSecond,warnings:[...new Set(warnings)],variants:data.variants,urls,stageMetadata:data.stageMetadata}
 }
 async function basicScene(source){
  const {USDAParser}=await import('three/addons/loaders/usd/USDAParser.js')
@@ -255,7 +268,8 @@ async function basicScene(source){
     o.matrix.fromArray(matrix).decompose(o.position,o.quaternion,o.scale)
   }
   const api=JSON.stringify(meta?.apiSchemas||get('apiSchemas')||'')
-  if(api.includes('PhysicsRigidBodyAPI')||get('physics:mass')!=null)o.userData.body=body(get('physics:kinematicEnabled')===true?'kinematic':'dynamic',get('physics:mass'))
+  o.userData.apis=api.match(/[A-Za-z0-9_]+API(?::[A-Za-z0-9_]+)?/g)||[]
+  if(api.includes('PhysicsRigidBodyAPI')||get('physics:mass')!=null)o.userData.body=body(get('physics:rigidBodyEnabled')===false?'fixed':get('physics:kinematicEnabled')===true?'kinematic':'dynamic',get('physics:mass'))
   else if(api.includes('PhysicsCollisionAPI')){
    let a=o.parent
    while(a&&!a.userData.body)a=a.parent
@@ -281,10 +295,15 @@ async function basicScene(source){
   if(get('visibility')==='invisible')o.visible=false
   if(meta?.typeName?.endsWith('Joint')){
    const prop=i=>specsByPath[p+'.physics:body'+i]?.fields?.targetPaths?.[0]
-   o.userData.joint=joint({jointType:meta.typeName.replace('Physics','').replace('Joint','').toLowerCase(),body0:prop(0),body1:prop(1),axis:get('physics:axis'),localPos0:get('physics:localPos0'),localPos1:get('physics:localPos1'),lowerLimit:get('physics:lowerLimit'),upperLimit:get('physics:upperLimit')},x=>index.get(x))
+   const jointType=meta.typeName.replace('Physics','').replace('Joint','').toLowerCase()
+   const dof=jointType==='prismatic'?'linear':'angular'
+   const drive=Object.fromEntries(['type','targetPosition','targetVelocity','stiffness','damping','maxForce'].map(n=>[n,get('drive:'+dof+':physics:'+n)]))
+   o.userData.joint=joint({jointType,body0:prop(0),body1:prop(1),axis:get('physics:axis'),localPos0:get('physics:localPos0'),localPos1:get('physics:localPos1'),localRot0:get('physics:localRot0'),localRot1:get('physics:localRot1'),lowerLimit:get('physics:lowerLimit'),upperLimit:get('physics:upperLimit'),enabled:get('physics:jointEnabled'),collisionEnabled:get('physics:collisionEnabled'),
+    drive:api.includes('PhysicsDriveAPI:'+dof)||Object.values(drive).some(v=>v!=null)?drive:null},x=>index.get(x))
   }
+  originalPhysics(o)
  }
- return {root,axis:info.upAxis||'Y',unit:info.metersPerUnit||.01,dp:info.defaultPrim,start:info.startTimeCode||0,end:info.endTimeCode||0,fps:info.timeCodesPerSecond||24,engine:'USD · Compatible',warnings,layers:[...seen]}
+ return {root,axis:info.upAxis||'Y',unit:info.metersPerUnit||.01,dp:info.defaultPrim,start:info.startTimeCode||0,end:info.endTimeCode||0,fps:info.timeCodesPerSecond||24,engine:'USD · Compatible',warnings,layers:[...seen],stageMetadata:info}
 }
 export async function readStage(input,variants){
  const source=unpack(input)
@@ -296,7 +315,8 @@ export async function readStage(input,variants){
  doc.name=input.path.split('/').pop();doc.source=source
  if(!doc.root.children.length&&!canNative())throw Error('No se encontraron prims legibles. Comprueba el formato o usa el servidor local con OpenUSD.')
  if(!(doc.end>doc.start))doc.end=doc.start+Math.max(240,...doc.root.animations.map(a=>a.duration*doc.fps))
- if(!(doc.gravity>0&&doc.gravity<1e10))doc.gravity=9.81/doc.unit
+ if(!(doc.gravity>=0&&doc.gravity<1e10))doc.gravity=9.81/doc.unit
+ doc.stageInitial={start:doc.start,end:doc.end,fps:doc.fps,axis:doc.axis,unit:doc.unit,dp:doc.dp}
  doc.root.traverse(o=>{o.userData.initial={p:o.position.toArray(),s:o.scale.toArray(),q:o.quaternion.toArray()}})
  return doc
 }
@@ -322,15 +342,36 @@ export async function plainStage(doc){
 export async function writeStage(doc,fmt){
  const path=nameFor(doc)
  if(fmt==='usda')return plainStage(doc)
- const text=generate(doc,undefined,fmt==='usdz'&&doc.factory)
+ const isaac=fmt==='isaac'
+ let text=generate(doc,undefined,(isaac||fmt==='usdz')&&doc.factory,{dynamicArticulations:isaac&&!!doc.factory})
+ if(isaac&&doc.factory){
+  const {addIsaacCameras}=await import('./isaac-cameras.js')
+  text=addIsaacCameras(text,doc)
+ }
  if(fmt==='layer')return text
- if(fmt==='usdz'){
+ if(isaac||fmt==='usdz'){
   const files=filesFor(doc)
   if(doc.factory)await Promise.all(texturePaths(doc.root).map(async name=>{
    const r=await fetch('./'+name)
    if(!r.ok)throw Error('Falta el mapa de material '+name)
    files[name]=new Uint8Array(await r.arrayBuffer())
   }))
+  // An unpacked project allows Kit to resolve relative layers and non-USDZ
+  // assets such as MDL. Keep the source files unmodified next to the overlay.
+  if(isaac){
+   const names=new Set(Object.keys(files).map(n=>n.toLowerCase()))
+   let entry='EasyTwin.usda'
+   for(let i=1;names.has(entry.toLowerCase());i++)entry='EasyTwin_'+i+'.usda'
+   // Compress the large generated text layer asynchronously. The ZIP is
+   // extracted before opening and doesn't need USDZ's 64-byte alignment.
+   const entries=Object.create(null)
+   entries[entry]=[strToU8(text),{level:3,consume:true}]
+   for(const [name,data] of Object.entries(files)){
+    if(!pathOk(name))throw Error('Ruta de dependencia no válida.')
+    entries[name]=[data,{level:0}]
+   }
+   return new Promise((resolve,reject)=>zip(entries,(err,bytes)=>err?reject(err):resolve(bytes)))
+  }
   return packageUSD(path,text,files)
  }
  return native({op:'binary',path,files:{...filesFor(doc),[path]:text}})

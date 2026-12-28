@@ -27,7 +27,7 @@ El [canal de datos WebRTC](https://www.rfc-editor.org/rfc/rfc8831.html) protege 
 
 ## Preparar el servidor local opcional
 
-Para las alternativas con servidor, el anfitrión necesita una copia descomprimida de la [versión descargable](https://github.com/untxen/one-shot-digital-twin/releases/latest) y Node.js 22.15 o posterior. Los lanzadores de Windows también buscan el Node.js incluido con Codex. La versión descargable contiene la aplicación ya compilada en `dist`. Si partes del código fuente, ejecuta `pnpm install` y `pnpm build` después de clonar el repositorio.
+Para las alternativas con servidor, el anfitrión necesita una copia descomprimida del [ZIP actual de la rama principal](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip) y Node.js 22.15 o posterior. Los lanzadores de Windows también buscan el Node.js incluido con Codex. El ZIP de `main` contiene la aplicación ya compilada en `dist`. La versión histórica **v1.0.0** corresponde a la primera publicación. Si partes del código fuente, ejecuta `pnpm install` y `pnpm build` después de clonar el repositorio.
 
 ## Enviar un enlace a otra casa
 
@@ -75,13 +75,15 @@ La opción `--quick` pide un [Quick Tunnel de Cloudflare](https://developers.clo
 | Hablar | **Micrófono** y permiso del navegador |
 | Salir de la sala | Con el cursor libre y los paneles cerrados, pulsa **Esc** o **Salir** |
 
-**T** y **L** liberan el cursor automáticamente al abrir sus paneles. Cierra el panel y haz clic en la escena para retomar la mirada. El acceso **V · Copilot** está disponible en el [paseo individual](PASEO.md#gu%C3%ADa-de-voz-con-copilot).
+**T** y **L** liberan el cursor automáticamente al abrir sus paneles. Cierra el panel y haz clic en la escena para retomar la mirada. Si la barra inferior indica **Esc · Soltar**, la tecla recupera el cursor. Si indica **Esc · Salir**, con los paneles cerrados abandonarás la sala. El acceso **V · Copilot** está disponible en el [paseo individual](PASEO.md#gu%C3%ADa-de-voz-con-copilot).
 
 El movimiento se detiene ante obstáculos y evita al otro visitante. Los dos navegadores interpolan el movimiento entre los mensajes recibidos. La animación de cada avatar depende de su desplazamiento. Por la latencia de red pueden verse pequeñas diferencias de tiempo y posición.
 
 Esta versión comparte la fábrica de demostración incluida, sin subir archivos USD personales ni los cambios sin guardar del editor. No permite editar, controlar máquinas ni cambiar el tiempo común. El [paseo individual](PASEO.md) conserva los controles de reproducción de la demo.
 
 ## Escribir en el chat
+
+![Chat de texto entre dos visitantes de la fábrica](../examples/chat-paseo.jpg)
 
 Cuando estéis los dos en la sala, pulsa **Chat** o **T**. Escribe una línea de hasta 280 caracteres y pulsa **Intro**. Los dos veréis el mensaje con el alias que usabas al enviarlo. Puedes seguir escribiendo o pulsar **Esc** para cerrar el panel y volver a caminar. Con el panel cerrado, el botón **Chat** indica cuántos mensajes tienes pendientes de leer.
 

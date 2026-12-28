@@ -28,6 +28,9 @@ function mesh(g,clip){
  if(g.attributes.uv)parts.push(attr('texCoord2f[] primvars:st',g.attributes.uv)+' (\n    interpolation = "vertex"\n)')
  return parts
 }
+function driveAxis(j){
+ if(j?.drive)return {prismatic:'linear',revolute:'angular'}[j.type]
+}
 function jointFields(j,paths){
  const out=[]
  for(const [i,n] of ['a','b'].entries()){
@@ -38,16 +41,118 @@ function jointFields(j,paths){
  out.push('bool physics:jointEnabled = '+!!j.enabled,'bool physics:collisionEnabled = '+!!j.contact)
  if(['prismatic','revolute'].includes(j.type)){
   out.push('uniform token physics:axis = '+str(j.axis),'float physics:lowerLimit = '+num(j.min),'float physics:upperLimit = '+num(j.max))
-  if(j.drive){
-   const drive='float drive:'+(j.type==='revolute'?'angular':'linear')+':physics:'
-   out.push(drive+'targetPosition = '+num(j.target),drive+'stiffness = '+(j.stiffness||2400),drive+'damping = '+(j.damping||110))
+  const axis=driveAxis(j)
+  if(axis){
+   const drive='drive:'+axis+':physics:'
+   if(j.driveType)out.push('uniform token '+drive+'type = '+str(j.driveType))
+   const values={targetPosition:j.target??0,stiffness:j.stiffness??2400,damping:j.damping??110,targetVelocity:j.targetVelocity,maxForce:j.maxForce}
+   for(const [name,value] of Object.entries(values))if(Number.isFinite(value))out.push('float '+drive+name+' = '+num(value))
   }
  }
  return out
 }
-export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured=false){
+// The stage reads these fields from its root layer, not from subLayers.
+// In particular a preview timeline may extend a source with no authored end.
+function stageHeader(doc,overlay,defaultPrim){
+ const source=overlay&&doc.source,metadata=source&&doc.stageMetadata
+ const fields={defaultPrim,metersPerUnit:doc.unit,upAxis:doc.axis,startTimeCode:doc.start,endTimeCode:doc.end,timeCodesPerSecond:doc.fps,framesPerSecond:doc.fps}
+ if(metadata){
+  const keys={defaultPrim:'dp',metersPerUnit:'unit',upAxis:'axis',startTimeCode:'start',endTimeCode:'end',timeCodesPerSecond:'fps',framesPerSecond:'fps'}
+  for(const [field,key] of Object.entries(keys)){
+   if(doc.stageInitial&&doc.stageInitial[key]!==doc[key])continue
+   if(field==='defaultPrim'&&doc.removed?.includes('/'+metadata.defaultPrim))continue
+   fields[field]=metadata[field]
+  }
+ }
+ let out='#usda 1.0\n(\n'
+ for(const [key,value] of Object.entries(fields)){
+  if(typeof value==='string'&&(key==='defaultPrim'||key==='upAxis'))out+='    '+key+' = '+str(value)+'\n'
+  else if(Number.isFinite(value))out+='    '+key+' = '+value+'\n'
+ }
+ if(source)out+='    subLayers = [@./'+source.path+'@]\n'
+ return out+')\n\n'
+}
+function keyMatrix(k){
+ return new T.Matrix4().compose(new T.Vector3(...k.p),new T.Quaternion(...k.q),new T.Vector3(...k.s))
+}
+// Nova Cola's arms store sibling links with synchronized transforms. Measure
+// the relative twist between their two joint frames, in USD angular degrees.
+// The unwrapped angle is independent of the quaternion hemisphere.
+function angularTargets(a,b,j){
+ const qa=new T.Quaternion(),qb=new T.Quaternion()
+ const localA=new T.Quaternion(...(j.rot0||[0,0,0,1])),localB=new T.Quaternion(...(j.rot1||[0,0,0,1]))
+ const axis=j.axis.toLowerCase(),targets=[]
+ let previous=0
+ for(const [i,key] of b.userData.keys.entries()){
+  const parent=a.userData.keys?.[i]
+  if(a.userData.keys?.length&&parent?.frame!==key.frame)return
+  if(parent)qa.fromArray(parent.q)
+  else qa.copy(a.quaternion)
+  const relative=qa.multiply(localA).invert().multiply(qb.fromArray(key.q).multiply(localB)).normalize()
+  const angle=T.MathUtils.radToDeg(2*Math.atan2(relative[axis],relative.w))
+  previous=angle+360*Math.round((previous-angle)/360)
+  if(!Number.isFinite(previous)||previous<j.min-1e-4||previous>j.max+1e-4)return
+  targets.push({frame:key.frame,value:num(Math.abs(previous)<1e-9?0:previous)})
+ }
+ return targets
+}
+function dynamicArms(root){
+ const overrides=new Map()
+ root.traverse(arm=>{
+  if(!arm.userData.articulation||arm.userData.orig)return
+  const links=new Map(arm.children.filter(o=>o.userData.body&&!o.userData.orig).map(o=>[o.uuid,o]))
+  const axes=[]
+  arm.traverse(o=>{if(o.userData.joint&&!o.userData.orig)axes.push(o)})
+  const pending=new Map(),moving=new Set()
+  for(const o of axes){
+   const j=o.userData.joint,a=links.get(j.a),b=links.get(j.b)
+   if(!j.enabled||driveAxis(j)!=='angular'||!a||!b?.userData.keys?.length)return
+   const samples=angularTargets(a,b,j)
+   if(!samples)return
+   pending.set(o,{joint:{...j,target:samples[0].value},samples})
+   moving.add(b)
+  }
+  // Convert the entire arm or leave the original keyframed assembly intact.
+  if(!axes.length||moving.size!==axes.length||links.size!==axes.length+1)return
+  const base=[...links.values()].find(o=>!moving.has(o))
+  overrides.set(arm,{base})
+  for(const [o,data] of pending)overrides.set(o,data)
+  for(const o of links.values()){
+   overrides.set(o,{body:{...o.userData.body,mode:'dynamic',shape:'hull'},first:o.userData.keys?.[0]})
+  }
+ })
+ return overrides
+}
+// A fixed-base articulation has a dynamic root link tied to the world.
+// Match the authored stage transforms, excluding the viewer's root transform.
+function worldAnchor(base,root,first){
+ const world=new T.Matrix4(),local=new T.Matrix4()
+ for(let o=base;o&&o!==root;o=o.parent){
+  world.premultiply(o===base&&first?keyMatrix(first):local.compose(o.position,o.quaternion,o.scale))
+ }
+ const p=new T.Vector3(),q=new T.Quaternion()
+ world.decompose(p,q,new T.Vector3())
+ return {type:'fixed',enabled:true,b:base.uuid,pos0:p.toArray(),rot0:q.normalize().toArray()}
+}
+// Trim and stamped markings may be planar. Keep those meshes visible but
+// exclude them from convex cooking, which needs four non-coplanar points.
+function hasVolume(g){
+ const p=g.attributes.position
+ if(p.count<4)return false
+ const origin=new T.Vector3().fromBufferAttribute(p,0),v=new T.Vector3()
+ let edge,normal
+ for(let i=1;i<p.count;i++){
+  v.fromBufferAttribute(p,i).sub(origin)
+  if(!edge){if(v.lengthSq()>1e-12)edge=v.clone().normalize()}
+  else if(!normal){if(v.cross(edge).lengthSq()>1e-12)normal=v.clone().normalize()}
+  else if(Math.abs(normal.dot(v))>1e-6)return true
+ }
+ return false
+}
+export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured=false,options={}){
  const paths=new Map(),materials=new Map(),phys=new Map(),names=new Map(),defs=[]
  const root=doc.root,clips=doc.source?new Map():deformationClip(doc)
+ const arms=options.dynamicArticulations&&doc.factory&&!doc.source?dynamicArms(root):null
  const defsName=unique('AxisLooks'),sceneName=unique('AxisPhysics')
  function unique(n){while(root.children.some(o=>o.name===n)||doc.reserved?.includes(n))n+='_';return n}
  function assign(o,path){
@@ -61,10 +166,41 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
  assign(root,'')
  const dp=(doc.dp&&root.children.find(c=>c.name===doc.dp))||root.children[0]
  if(overlay&&doc.source&&/[@\r\n]/.test(doc.source.path))throw Error('Renombra la capa de origen sin el carácter @.')
- let out='#usda 1.0\n(\n'+(dp?'    defaultPrim = '+str(names.get(dp))+'\n':'')+'    metersPerUnit = '+num(doc.unit)+'\n    upAxis = '+str(doc.axis)+'\n    startTimeCode = '+doc.start+'\n    endTimeCode = '+doc.end+'\n    timeCodesPerSecond = '+doc.fps+'\n    framesPerSecond = '+doc.fps+'\n'+(overlay&&doc.source?'    subLayers = [@./'+doc.source.path+'@]\n':'')+')\n\n'
+ let out=stageHeader(doc,overlay,names.get(dp))
  const removed=new Set(doc.removed||[])
+ // A variant can live on a Material or another prim omitted from Three's
+ // scene tree. Build the missing over path without recreating that geometry.
+ const selections=new Map(),extraChildren=new Map()
+ if(overlay&&doc.variants?.length){
+  const present=new Set(paths.values())
+  for(const {primPath,setName,selection} of doc.variants){
+   if(!selection||!primPath?.startsWith('/')||[...removed].some(p=>primPath===p||primPath.startsWith(p+'/')))continue
+   if(!selections.has(primPath))selections.set(primPath,new Map())
+   selections.get(primPath).set(setName,selection)
+   for(let p=primPath;p&&!present.has(p);){
+    const parent=p.slice(0,p.lastIndexOf('/'))
+    if(!extraChildren.has(parent))extraChildren.set(parent,new Set())
+    extraChildren.get(parent).add(p)
+    p=parent
+   }
+  }
+ }
+ function variantMeta(path,indent){
+  const entries=selections.get(path)
+  if(!entries)return ''
+  return 'variants = {\n'+[...entries].map(([set,value])=>indent+'    string '+str(set)+' = '+str(value)).join('\n')+'\n'+indent+'}'
+ }
+ function extraVariants(path,pad){
+  let text=''
+  for(const child of extraChildren.get(path)||[]){
+   const indent=pad+'    ',meta=variantMeta(child,indent)
+   text+=pad+'over '+str(child.slice(child.lastIndexOf('/')+1))+(meta?' (\n'+indent+meta+'\n'+pad+')':'')+'\n'
+   text+=pad+'{\n'+extraVariants(child,indent)+pad+'}\n'
+  }
+  return text
+ }
  function prim(o,depth,ancestor=null){
-  const u=o.userData,j=u.joint,b=u.body,orig=overlay&&u.orig
+  const u=o.userData,arm=arms?.get(o),j=arm?.joint||u.joint,b=arm?.body||u.body,orig=overlay&&u.orig
   const path=paths.get(o.uuid),n=names.get(o),pad='    '.repeat(depth),ii=pad+'    '
   const attributes=[],meta=[],apis=[],del=[]
   if(u.liquid&&!orig)attributes.push('custom bool easyTwin:liquid = true')
@@ -85,24 +221,33 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
   if(u.shipping?.length)attributes.push('custom string easyTwin:shipping = '+str(JSON.stringify(u.shipping)))
   if(u.catalog)attributes.push('custom string axis:source = '+str(u.catalog.url),'custom string axis:license = '+str(u.catalog.license))
   if(u.label)meta.push('displayName = '+str(String(u.label)))
-  if(overlay){
-   const vars=doc.variants?.filter(v=>v.primPath===path&&v.selection)
-   if(vars?.length)meta.push('variants = {\n'+vars.map(x=>ii+'    string '+id(x.setName)+' = '+str(x.selection)).join('\n')+'\n'+ii+'}')
-  }
+  if(selections.has(path))meta.push(variantMeta(path,ii))
   if(orig&&doc.gravityEdit&&doc.physicsScene===path)attributes.push('float physics:gravityMagnitude = '+num(doc.gravity))
-  const body=b||(ancestor?.disabled?null:ancestor)
-  const authorBody=!orig||u.bodyEdit||ancestor?.edited
+  const oldBody=orig&&u.bodyOriginal,oldJoint=orig&&u.jointOriginal
+  // Only edits of contact properties should reach existing colliders. A
+  // visual mesh below an imported rigid body must remain purely visual.
+  const added=!orig||u.bodyEdit&&!oldBody
+  const removedBody=orig&&u.bodyEdit&&!b&&oldBody
+  const pass=b?{
+   body:b,arm:!!arm,create:added,shape:u.bodyEdit&&b.shape!==oldBody?.shape,
+   friction:u.bodyEdit&&b.friction!==oldBody?.friction,bounce:u.bodyEdit&&b.bounce!==oldBody?.bounce
+  }:removedBody?{disabled:true}:ancestor
   if(j){
    if(!orig||u.jointEdit){
-    attributes.push(...jointFields(j,paths))
-    if(j.drive)apis.push('PhysicsDriveAPI:'+(j.type==='prismatic'?'linear':'angular'))
-    else if(orig)del.push('PhysicsDriveAPI:angular','PhysicsDriveAPI:linear')
+    const inherited=oldJoint&&new Set(jointFields(oldJoint,paths))
+    for(const field of jointFields(j,paths))if(!inherited||!inherited.has(field))attributes.push(field)
+    if(arm?.samples)attributes.push('float drive:angular:physics:targetPosition.timeSamples = {\n'+arm.samples.map(k=>ii+'    '+k.frame+': '+k.value+',').join('\n')+'\n'+ii+'}')
+    const axis=driveAxis(j),previous=driveAxis(oldJoint)
+    if(axis!==previous){
+     if(axis)apis.push('PhysicsDriveAPI:'+axis)
+     if(previous)del.push('PhysicsDriveAPI:'+previous)
+    }
    }
   }else{
    if(!orig||u.transformed){
-    o.updateMatrix()
-    attributes.push('matrix4d xformOp:transform:axis = '+mat4(o.matrix))
-    if(u.keys?.length)attributes.push('matrix4d xformOp:transform:axis.timeSamples = {\n'+u.keys.map(k=>ii+'    '+k.frame+': '+mat4(new T.Matrix4().compose(new T.Vector3(...k.p),new T.Quaternion(...k.q),new T.Vector3(...k.s)))+',').join('\n')+'\n'+ii+'}')
+    if(!arm?.first)o.updateMatrix()
+    attributes.push('matrix4d xformOp:transform:axis = '+mat4(arm?.first?keyMatrix(arm.first):o.matrix))
+    if(!arm?.body&&u.keys?.length)attributes.push('matrix4d xformOp:transform:axis.timeSamples = {\n'+u.keys.map(k=>ii+'    '+k.frame+': '+mat4(keyMatrix(k))+',').join('\n')+'\n'+ii+'}')
     attributes.push('uniform token[] xformOpOrder = ["xformOp:transform:axis"]')
    }
    if(!o.visible&&!orig||u.visEdit)attributes.push('token visibility = '+str(o.visible?'inherited':'invisible'))
@@ -110,36 +255,54 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
    if((!orig||u.lightEdit)&&o.isLight)attributes.push('float inputs:intensity = '+num(o.intensity),'color3f inputs:color = '+tuple(o.color.toArray()))
    if(!orig&&type==='Camera')attributes.push('float focalLength = 42')
    if(!orig&&u.articulation)apis.push('PhysicsArticulationRootAPI')
-   if(b&&authorBody){
+   const hasAPI=api=>orig&&u.apis?.includes(api)
+   if(b&&(added||u.bodyEdit)){
     if(b.mode!=='fixed'){
-     apis.push('PhysicsRigidBodyAPI','PhysicsMassAPI')
-     attributes.push('bool physics:rigidBodyEnabled = true','bool physics:kinematicEnabled = '+(b.mode==='kinematic'),'float physics:mass = '+num(b.mass))
-    }else if(orig)attributes.push('bool physics:rigidBodyEnabled = false')
-   }else if(orig&&u.bodyEdit&&!b)attributes.push('bool physics:rigidBodyEnabled = false','bool physics:collisionEnabled = false')
-   if(o.isMesh){
-    if(!orig||u.geometryEdit)attributes.push(...mesh(o.geometry,clips.get(o)))
-    if(body&&authorBody&&!u.cable&&!u.cableAnchor){
-     apis.push('PhysicsCollisionAPI','MaterialBindingAPI')
-     if(!orig||u.kind==='Mesh'){
-      apis.push('PhysicsMeshCollisionAPI')
-      attributes.push('token physics:approximation = '+str(({ball:'boundingSphere',box:'boundingCube',hull:'convexHull'})[body.shape]||'convexHull'))
+     if(added||oldBody.mode==='fixed'){
+      if(!hasAPI('PhysicsRigidBodyAPI'))apis.push('PhysicsRigidBodyAPI')
+      attributes.push('bool physics:rigidBodyEnabled = true')
      }
+     if(added||oldBody.mode!==b.mode)attributes.push('bool physics:kinematicEnabled = '+(b.mode==='kinematic'))
+     if(added||oldBody.mass!==b.mass||oldBody.mode==='fixed'&&!hasAPI('PhysicsMassAPI')){
+      if(!hasAPI('PhysicsMassAPI'))apis.push('PhysicsMassAPI')
+      attributes.push('float physics:mass = '+num(b.mass))
+     }
+    }else if(oldBody&&oldBody.mode!=='fixed')attributes.push('bool physics:rigidBodyEnabled = false')
+   }else if(removedBody&&hasAPI('PhysicsRigidBodyAPI'))attributes.push('bool physics:rigidBodyEnabled = false')
+   const collider=orig&&(u.collisionOriginal||hasAPI('PhysicsCollisionAPI'))
+   if(pass?.disabled&&collider)attributes.push('bool physics:collisionEnabled = false')
+   if(pass?.body&&!u.cable&&!u.cableAnchor){
+    const body=pass.body,create=o.isMesh&&(!orig||pass.create&&!collider)&&(!pass.arm||hasVolume(o.geometry))
+    const edit=collider&&collider.enabled!==false
+    if(create){
+     apis.push('PhysicsCollisionAPI')
      attributes.push('bool physics:collisionEnabled = true')
-     const key=body.friction+'_'+body.bounce
+    }
+    if((create||edit&&pass.shape)&&(!orig||u.kind==='Mesh')){
+     if(!hasAPI('PhysicsMeshCollisionAPI'))apis.push('PhysicsMeshCollisionAPI')
+     attributes.push('token physics:approximation = '+str(({ball:'boundingSphere',box:'boundingCube',hull:'convexHull'})[body.shape]||'convexHull'))
+    }
+    if(create||edit&&(pass.friction||pass.bounce)){
+     if(!hasAPI('MaterialBindingAPI'))apis.push('MaterialBindingAPI')
+     // Keep the original material's other properties, including vendor APIs,
+     // without changing any other bodies sharing the material.
+     const base=path===u.orig&&collider?.material||''
+     const friction=!base||pass.friction,bounce=!base||pass.bounce
+     const key=[base,friction?body.friction:'',bounce?body.bounce:''].join('|')
      if(!phys.has(key)){
       const name='Fisica_'+phys.size
       phys.set(key,name)
-      defs.push(`    def Material "${name}" (
-        prepend apiSchemas = ["PhysicsMaterialAPI"]
-    )
-    {
-        float physics:staticFriction = ${num(body.friction)}
-        float physics:dynamicFriction = ${num(body.friction)}
-        float physics:restitution = ${num(body.bounce)}
-    }`)
+      const props=[]
+      if(friction)props.push('float physics:staticFriction = '+num(body.friction),'float physics:dynamicFriction = '+num(body.friction))
+      if(bounce)props.push('float physics:restitution = '+num(body.bounce))
+      const ref=base?'\n        prepend references = <'+base+'>':''
+      defs.push('    def Material '+str(name)+' (\n        prepend apiSchemas = ["PhysicsMaterialAPI"]'+ref+'\n    )\n    {\n        '+props.join('\n        ')+'\n    }')
      }
      attributes.push('rel material:binding:physics = </'+defsName+'/'+phys.get(key)+'>')
-    }else if(orig&&ancestor?.disabled)attributes.push('bool physics:collisionEnabled = false')
+    }
+   }
+   if(o.isMesh){
+    if(!orig||u.geometryEdit)attributes.push(...mesh(o.geometry,clips.get(o)))
     if(!orig||u.painted){
      const m=[].concat(o.realMat||o.material)[0]
      const color=tuple(m.color?.toArray()||[.5,.5,.5])
@@ -174,17 +337,24 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
   if(apis.length)meta.push('prepend apiSchemas = '+JSON.stringify([...new Set(apis)]))
   if(del.length)meta.push('delete apiSchemas = '+JSON.stringify(del))
   let children=''
-  const pass=b?{...b,edited:u.bodyEdit}:u.bodyEdit?{disabled:true}:ancestor
   for(const c of o.children)children+=prim(c,depth+1,pass)
-  if(overlay)children+=deletions(path,ii)
+  if(arm?.base){
+   // Keep the sole ArticulationRootAPI on the existing parent Xform.
+   let name='Anclaje_mundo'
+   while(o.children.some(c=>names.get(c)===name))name+='_'
+   const joint=worldAnchor(arm.base,root,arms.get(arm.base).first)
+   children+=ii+'def PhysicsFixedJoint '+str(name)+'\n'+ii+'{\n'
+   children+=jointFields(joint,paths).map(field=>ii+'    '+field+'\n').join('')+ii+'}\n'
+  }
+  if(overlay)children+=extraVariants(path,ii)+deletions(path,ii)
   if(orig&&!attributes.length&&!meta.length&&!children)return ''
-  return pad+(orig?(u.ref?'def ':'over ')+(j&&u.jointEdit?type+' ':''):'def '+type+' ')+str(n)+(meta.length?' (\n'+ii+meta.join('\n'+ii)+'\n'+pad+')':'')+'\n'+pad+'{\n'+attributes.map(a=>ii+a+'\n').join('')+children+pad+'}\n'
+  return pad+(orig?(u.ref?'def ':'over ')+(j&&u.jointEdit&&oldJoint?.type!==j.type?type+' ':''):'def '+type+' ')+str(n)+(meta.length?' (\n'+ii+meta.join('\n'+ii)+'\n'+pad+')':'')+'\n'+pad+'{\n'+attributes.map(a=>ii+a+'\n').join('')+children+pad+'}\n'
  }
  function deletions(path,pad){
   return [...removed].filter(x=>x.slice(0,x.lastIndexOf('/'))===path).map(x=>pad+'over '+str(x.split('/').pop())+' (\n'+pad+'    active = false\n'+pad+')\n'+pad+'{\n'+pad+'}\n').join('')
  }
  for(const c of root.children)out+=prim(c,0)+'\n'
- if(overlay)out+=deletions('','')
+ if(overlay)out+=extraVariants('','')+deletions('','')
  if(defs.length)out+='def Scope '+str(defsName)+'\n{\n'+defs.join('\n')+'\n}\n'
  const dir=doc.axis==='Z'?'(0, 0, -1)':'(0, -1, 0)'
  if(!overlay||!doc.source||!doc.physicsScene&&doc.gravityEdit)out+='def PhysicsScene '+str(sceneName)+'\n{\n    vector3f physics:gravityDirection = '+dir+'\n    float physics:gravityMagnitude = '+num(doc.gravity??9.81/doc.unit)+'\n}\n'

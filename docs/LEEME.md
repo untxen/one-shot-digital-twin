@@ -1,6 +1,6 @@
 # Easy Twin · Guía del editor Axis
 
-[Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Modelos FMI](FMI.md) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descarga de la aplicación](https://github.com/untxen/one-shot-digital-twin/releases/latest)
+[Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Modelos FMI](FMI.md) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descargar el ZIP actual](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip)
 
 Empieza por la fábrica para ver una instalación completa o por el [brazo de aprendizaje](https://untxen.github.io/one-shot-digital-twin/?demo=arm) para practicar con cinco ejes. Si quieres crear un proyecto vacío, elige **Archivo → Nueva escena**. Los cambios de escena se mantienen en la memoria de cada pestaña. **Guarda antes de recargar o cerrar.**
 
@@ -13,6 +13,8 @@ Empieza por la fábrica para ver una instalación completa o por el [brazo de ap
 | Trabajar sin WebGL 2 | Usa el [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu). Abre la fábrica en pausa con sombreado simplificado. Pulsa Espacio para reproducirla. |
 | Usar [Copilot con IA](#elegir-proveedor-y-modelo) o conectar un cliente MCP | Inicia el servidor local incluido en la descarga. Para las preguntas en lenguaje natural elige Codex o Claude Code con sesión activa en tu PC. |
 | Explorar un servidor OPC UA o leer protocolos industriales | Sigue la [guía de conexiones](SENALES.md). Los controladores usan un proceso Python en la copia local. |
+
+Usa el ZIP de la rama `main` para seguir esta guía. **v1.0.0** corresponde a la primera versión publicada y conserva las funciones de aquel momento.
 
 En Windows descomprime el ZIP y abre **Iniciar Axis.cmd**. Deja abierta la consola mientras uses Easy Twin. El lanzador busca Node.js en el equipo y en el entorno de Codex. En cualquier plataforma con Node.js 22.15 o posterior puedes ejecutar `node server/server.mjs` en la carpeta del proyecto, visitar [Easy Twin local](http://127.0.0.1:4173/) y cerrar el servidor con Ctrl+C. El servicio escucha en la dirección local de bucle invertido `127.0.0.1`.
 
@@ -31,7 +33,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 61 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 62 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. **Abrir demo** lleva la prueba a otra pestaña.
 
@@ -253,9 +255,14 @@ Puedes consultar el [calendario por fotograma](PALETS.md) y las [trayectorias pr
 | Formato de salida | Cuándo usarlo |
 | --- | --- |
 | USDZ | Para llevar la escena y sus dependencias. Incluye la capa de edición, los archivos compatibles cargados, materiales, referencias y mapas disponibles. Una carpeta puede contener más archivos de los que usa la escena. |
+| Isaac Sim · Proyecto con capas (.zip) | Para trasladar las capas de una escena y los archivos compatibles que importaste manteniendo sus rutas. Descomprime el ZIP antes de abrir la capa raíz. |
 | USDA | Para leer y editar el texto. El motor de OpenUSD combina las capas de una escena importada. Las texturas pueden seguir siendo externas. |
 | USD y USDC binarios | Para compartir una escena binaria aplanada con el motor OpenUSD activo. Conserva las texturas externas junto al archivo. |
 | USDA · Solo capa de edición | Para superponer cambios al original en sus rutas relativas. Se ofrece al abrir una escena de origen sin paquetes adicionales de catálogo. |
+
+**Preparar un proyecto para Isaac Sim.** Abre la carpeta completa de origen para que Easy Twin pueda incluir los recursos compatibles. En [**Archivo → OpenUSD e Isaac Sim…**](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0), revisa las capas, los ejes y los enlaces pendientes. Pulsa **Guardar proyecto…** y confirma **Isaac Sim · Proyecto con capas (.zip)** en **Guardar como**. Extrae el ZIP completo y abre `EasyTwin.usda` en Isaac Sim. Si ese nombre ya existía, la nueva capa se llama `EasyTwin_1.usda` o lleva el siguiente sufijo libre.
+
+También puedes usar `/scene.compatibility {}` y `/scene.export {"format":"isaac"}` en Copilot. La [guía de intercambio](ISAAC.md) explica cómo revisar las referencias externas, la escala, el eje vertical, los materiales y las articulaciones. La validación en Isaac Sim sigue pendiente.
 
 La fábrica incluye **21 mallas animadas de líquido**. Seis corresponden a la cuba y quince a los tres cabezales de dosificación. El USDZ conserva la geometría animada, incluidas las gotas, la espuma y las burbujas. Los materiales de agua de la cuba incluyen el índice de refracción en `UsdPreviewSurface`. El sombreador de pantalla de WebGL 2 queda fuera del archivo. Al reconocer la superficie y la pared de su propia cuba, Easy Twin vuelve a aplicar el efecto en el visor. Otros visores USD pueden representar el agua de manera distinta.
 
@@ -286,6 +293,23 @@ En **Escena** busca por nombre o filtra por mallas, cuerpos y articulaciones. Pu
 El menú de cámara permite cambiar entre perspectiva y ortográfica. Crea una cámara en **Añadir → Cámara** a partir de la vista actual. Usa **Alámbrico**, **Sólido** o **Materiales** para inspeccionar la escena.
 
 **FPS del visor.** Junto a **WebGL** o **CPU** verás cuántos fotogramas dibuja el visor por segundo. En reposo aparece un guion (—). Para comprobar la fluidez, gira la cámara con la reproducción en pausa. La cifra puede cambiar mientras la línea de tiempo permanece en el mismo fotograma.
+
+**Grabar el visor 3D.** Pulsa **Grabar** junto a **Simular** o abre [la fábrica en pausa con el panel de grabación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1). El enlace solo abre los controles. El vídeo incluye el lienzo 3D y excluye el audio, las demás ventanas y los paneles del editor.
+
+1. Cierra el render de imagen fija si está abierto. En **Formato**, elige **Automático**, **MP4** o **WebM** según las opciones de tu navegador. En **Frecuencia**, selecciona **24**, **30** o **60 FPS**. El rendimiento del visor determina cuántos fotogramas se capturan realmente.
+2. Encuadra la cámara y pulsa **Iniciar grabación**. Para poner en marcha la línea, pulsa **Simular** o inicia la reproducción por separado. También puedes grabar un recorrido de cámara con la escena detenida.
+3. Usa **Pausar grabación** antes de preparar otra vista y **Continuar grabación** al terminar. La simulación sigue su propio reloj.
+4. Pulsa **Finalizar y descargar** antes de cerrar la pestaña. La aplicación conserva el vídeo en memoria y solicita el cierre automático al alcanzar 30 minutos de grabación o unos 256 MiB. En la misma pestaña, usa **Grabar → Ver último vídeo** para revisarlo.
+
+Desde la consola de Copilot o por MCP, ejecuta las órdenes de una en una. `recording.status` muestra los formatos disponibles y el estado. Deja que el visor dibuje la parte que quieres guardar entre las órdenes de inicio y pausa, y entre la reanudación y el final.
+
+| Acción | Orden en la consola |
+| --- | --- |
+| Consultar el estado | `/recording.status {}` |
+| Iniciar en formato automático a 30 FPS | `/recording.start {"format":"auto","fps":30}` |
+| Pausar | `/recording.pause {}` |
+| Continuar | `/recording.resume {}` |
+| Finalizar y descargar | `/recording.stop {}` |
 
 **Ritmo de reproducción.** Abre el menú de **fps** de la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. Prueba `/timeline.set {"rate":1,"playing":true}` para ver un ciclo de la fábrica a velocidad normal y `/timeline.set {"rate":0.45}` para recuperar el ritmo inicial. **Impacto** usa un reloj independiente. La sala compartida sincroniza a los dos visitantes a 0,45×.
 
@@ -515,7 +539,7 @@ En EPLAN 2025, si tu módulo admite la función, prepara un esquema con una fila
 | Otros datos | Designación de conexión, cable, bornes de origen y destino, función, color, potencial, sección y longitud |
 | Texto | CSV, TXT o TSV separados por comas, punto y coma o tabuladores. UTF-8, Windows-1252 y UTF-16 |
 | Hoja de cálculo | Primera hoja visible de XLSX con las columnas necesarias. Se omiten las fórmulas y sus resultados almacenados |
-| Límites | 8 MiB por archivo, 2.000 conexiones y 64 puntos por ruta |
+| Límites | 8 MiB por lista de conexiones, 2.000 conexiones y 64 puntos por ruta. Los proyectos JSON de Easy Twin admiten hasta 32 MiB. |
 
 Para archivos `.elk` o copias `.zw1`, prepara primero la lista desde EPLAN. Si tienes una hoja `.xls`, guárdala en XLSX o CSV.
 
@@ -748,11 +772,12 @@ Abre **Copilot** en el panel derecho. Pulsa el botón del terminal para consulta
 /light.create {"type":"spot","name":"Principal","position":[2,-2,4],"aim":[0,0,1],"temperature":4300,"intensity":30}
 ```
 
-Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse la selección. Los índices de caras y vértices empiezan en cero. Los índices de ejes y los de las fichas del catálogo empiezan en uno. El [registro de 114 comandos](../src/copilot/commands.js) incluye campos, ejemplos y valores admitidos. Un signo de admiración ante el tipo indica que el campo es obligatorio.
+Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse la selección. Los índices de caras y vértices empiezan en cero. Los índices de ejes y los de las fichas del catálogo empiezan en uno. El [registro de 120 comandos](../src/copilot/commands.js) incluye campos, ejemplos y valores admitidos. Un signo de admiración ante el tipo indica que el campo es obligatorio.
 
 | Familia | Operaciones |
 | --- | --- |
-| `scene.*` | Consultar la escena y sus capas, cambiar variantes, leer o aplicar USDA y descargar formatos. |
+| `scene.*` | Consultar la escena y sus capas, cambiar variantes, leer o aplicar USDA, revisar la compatibilidad y descargar formatos. |
+| `recording.*` | [Grabar el lienzo 3D](#visor-y-animaci%C3%B3n), consultar el estado, pausar, continuar y descargar el vídeo. |
 | `factory.*` | Abrir la fábrica, elegir cámaras, caminar por la nave, observar procesos, configurar la cortina y ejecutar los ciclos CNC, de palés y de impacto. |
 | `model.*` | [Configurar bloques y ecuaciones](FMI.md#comandos-de-copilot-y-mcp), enlazar señales y objetos, avanzar, consultar la interfaz FMI o descargar JSON, CSV y FMU. |
 | `person.*` | [Añadir una persona](#personas-en-la-escena) y modificar modelo, altura, animación, recorrido o velocidad. [Consultar o cambiar las tareas](#tareas-de-los-operarios) y programar movimientos en un flujo. |
@@ -815,14 +840,14 @@ Un cliente puede invocar `initialize`, `notifications/initialized`, `tools/list`
 
 ## Compatibilidad
 
-- **USD e Isaac Sim.** Verifica unidades, eje vertical, composición, texturas, variantes, límites de motores y avisos en el simulador de destino. Las redes complejas, instancias y animaciones pueden representarse de forma distinta. El navegador no ejecuta Kit, servicios Nucleus, scripts incrustados ni redes MDL.
+- **[USD e Isaac Sim](ISAAC.md).** Verifica unidades, eje vertical, composición, texturas, variantes, límites de motores y avisos en el simulador de destino. Las redes complejas, instancias y animaciones pueden representarse de forma distinta. El navegador no ejecuta Kit, servicios Nucleus, scripts incrustados ni redes MDL.
 - **Cinemática.** La cadena automática usa juntas fijas, revolutas y prismáticas existentes. El solucionador busca una posición. La orientación final, los recorridos libres de colisiones, los mecanismos cerrados y los acoplamientos específicos de fabricante pueden exigir herramientas externas. Las juntas esféricas se simulan en el modo libre.
 - **Física.** Rapier utiliza colisionadores aproximados y un suelo opcional para la vista previa. Los brazos controlados se mueven cinemáticamente. La dinámica puede diferir de PhysX o Newton. La parada del flujo es una demostración virtual sin función de seguridad industrial.
 - **Memoria y catálogo.** La descarga directa admite paquetes públicos de hasta 640 MiB y menos de 1000 entradas. Para proyectos mayores abre una carpeta local. El lector limita la expansión de USDZ a 1 GiB. Las escenas densas pueden superar la memoria de WebAssembly. Las categorías y la disponibilidad de los modelos dependen del servicio de NVIDIA.
 
 ## Desarrollo y pruebas
 
-El código fuente está en `src` y las dependencias se fijan en `pnpm-lock.yaml`. Para reconstruir y ejecutar las 74 pruebas de `pnpm test` desde la raíz del proyecto usa los comandos siguientes.
+El código fuente está en `src` y las dependencias se fijan en `pnpm-lock.yaml`. Para reconstruir y ejecutar las 76 pruebas de `pnpm test` desde la raíz del proyecto usa los comandos siguientes.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -836,6 +861,9 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | --- | --- |
 | `node tests/editor/teststudio.mjs` y `node tests/scene/testmesh.mjs` | Nodos, validación, UsdLux, capas, render CPU, creación, extrusión, movimiento de vértices y exportación USD. |
 | `node tests/factory/testfactory.mjs` y `node tests/automation/flows/testline.mjs` | Modelos y ejes de la fábrica, transferencia de cajas, colisiones del MiR y ramas de parada y continuidad del programa. |
+| `node tests/rendering/testrecording.mjs` | Selección de formato de vídeo, pausa y reanudación, descarga y gestión de errores con un grabador simulado. |
+| `node --disable-wasm-trap-handler tests/openusd/testinterop.mjs` | Intercambio de USDZ, USDC y ZIP con OpenUSD. Comprueba atributos de cuerpos, colisionadores, articulaciones y materiales. |
+| [Verificador opcional para Isaac Sim](../tests/openusd/validar_isaac.py) | Con `--usd-only` inspecciona el archivo y sus relaciones mediante OpenUSD. Para avanzar pasos de simulación necesita el Python de Isaac Sim. La inspección por sí sola no acredita la estabilidad dinámica. |
 | `node tests/factory/bottling/testvessels.mjs` | Cotas y separación de T01–T04, unión al colector, acabado del acero e interferencias con los soportes. |
 | `node tests/factory/bottling/testroofs.mjs` | Geometría, materiales y separación de los equipos sobre BLOW, RINSE, FILL, CAP y LABEL. |
 | `node tests/visits/testavatar.mjs --room` | Marcha y saludo de los avatares, colisiones y sincronización de dos clientes con una sala local. |

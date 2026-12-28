@@ -4,7 +4,9 @@
 
 [![Abrir Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/)
 
-[**Guía rápida**](https://untxen.github.io/one-shot-digital-twin/?guide=1) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Caminar](https://untxen.github.io/one-shot-digital-twin/?walk=1) · [Recorrido por la línea](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1) · [Modo CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) · [Descargar la aplicación](https://github.com/untxen/one-shot-digital-twin/releases/latest) · [Fábrica en USDZ](examples/Nova_Cola_07.usdz) · [Guía de uso](docs/LEEME.md)
+[**Guía rápida**](https://untxen.github.io/one-shot-digital-twin/?guide=1) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Caminar](https://untxen.github.io/one-shot-digital-twin/?walk=1) · [Recorrido por la línea](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1) · [Modo CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) · [Descargar la aplicación actual en ZIP](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip) · [Fábrica en USDZ](examples/Nova_Cola_07.usdz) · [Guía de uso](docs/LEEME.md)
+
+El ZIP incluye el estado de la rama `main` en el momento de la descarga. La versión histórica **v1.0.0** conserva la primera publicación. Para probar las funciones de esta guía, abre la web o descarga el ZIP actual.
 
 La primera vez que abras Easy Twin, la **Guía rápida** te mostrará las herramientas del editor en 18 pasos. Puedes saltar a un tema o repetirla desde **Ayuda → Guía rápida**.
 
@@ -63,7 +65,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 61 demos. Esta página incluye 77 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 62 demos. Esta página incluye 83 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 
@@ -71,9 +73,21 @@ El contador **FPS** junto a **WebGL** o **CPU** mide los fotogramas que dibuja e
 
 **Simular en Nova Cola** pone la línea en marcha con la física de Rapier. Para intervenir en un robot, pulsa **Control de ejes**. El ciclo se pausa en el fotograma actual y puedes mover las articulaciones o usar la cinemática inversa. **Reanudar línea** recupera la trayectoria programada en ese fotograma. **Detener** termina la simulación. Consulta los [controles y comandos](docs/LEEME.md#simular-en-nova-cola).
 
+| [Arrancar la fábrica con Simular](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0) | [Mover un robot y reanudar la línea](docs/LEEME.md#simular-en-nova-cola) |
+| --- | --- |
+| ![Línea de embotellado en simulación con el botón Control de ejes](examples/simular.jpg) | ![Controles del robot en la fábrica y opción Reanudar línea](examples/control-ejes.jpg) |
+
+**Grabar el visor 3D.** Abre [el panel de grabación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1) o pulsa **Grabar** junto a **Simular**. Elige un formato disponible y 24, 30 o 60 FPS. Pulsa **Iniciar grabación** y pon la línea en marcha cuando quieras. Se guarda solo el vídeo del lienzo 3D, sin audio ni paneles del editor.
+
+[![Panel de grabación de vídeo del visor 3D con selección de formato y fotogramas por segundo](examples/grabar.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1)
+
+[Ver el vídeo grabado en Easy Twin](examples/Nova-Cola-recorrido.mp4) · MP4 de 24 segundos a 1600 × 806 píxeles. El recorrido pasa por la llenadora, la cuba móvil, el CNC y el paletizador.
+
+Usa **Pausar grabación** y **Continuar grabación** para omitir un tramo. **Finalizar y descargar** guarda el vídeo en MP4 o WebM según el navegador. Para revisarlo, pulsa **Grabar → Ver último vídeo**. También puedes [controlar la grabación desde Copilot o MCP](docs/LEEME.md#visor-y-animaci%C3%B3n).
+
 | [Caminar en primera persona](https://untxen.github.io/one-shot-digital-twin/?walk=1) | [Invitar a otra persona](https://untxen.github.io/one-shot-digital-twin/?share=1) |
 | --- | --- |
-| ![Vista desde la pasarela peatonal en el interior de la nave](examples/paseo.jpg) | ![Dos visitantes recorren la misma fábrica con avatares de robot](examples/visita.jpg) |
+| ![Vista desde la pasarela peatonal en el interior de la nave](examples/paseo.jpg) | ![Visita compartida en primera persona por la fábrica](examples/visita.jpg) |
 
 **Caminar y mirar.** Haz clic izquierdo en el visor o pulsa **Capturar ratón** para mirar sin arrastrar. **W** avanza en la dirección horizontal de la mirada, **S** retrocede y **A** y **D** te desplazan de lado. Mantén **Mayús** para correr y pulsa **M** para ver el plano. Ajusta la sensibilidad de **0,25×** a **3×** con los botones **−** y **+** o con la rueda durante la captura. Si el navegador bloquea la captura, acerca el cursor al borde para girar. El giro se detiene al volver al interior o perder el foco. También puedes arrastrar con el ratón o el dedo.
 
@@ -84,6 +98,8 @@ Usa **Pantalla completa** para ampliar la vista. En el paseo individual puedes s
 **[Visita compartida](docs/VISITAS.md).** En la barra inferior de la fábrica, junto a **Caminar**, pulsa **Compartir → Crear visita**. Mantén abierta la pestaña del anfitrión, elige **Copiar invitación** y envía el enlace en privado. La otra persona entra desde su navegador. Podéis recorrer juntos la misma fábrica en marcha, en modo de solo lectura y sin instalar nada si la red permite WebRTC.
 
 Pulsa el lápiz junto a tu nombre, elige **Robot**, **Hombre** o **Mujer** y guarda tu perfil. Los avatares humanos admiten alturas de **1,40 a 2,15 m**. El otro visitante verá tu nombre sobre el avatar. Pulsa **H** para saludar y **T** para abrir el chat. Envía con **Intro** y vuelve al paseo con **Esc**. La conversación es temporal. Podéis activar la voz 3D para oíros según la posición y la distancia. El micrófono empieza apagado y requiere permiso.
+
+[![Dos visitantes usan el chat de texto en la misma sala de Nova Cola](examples/chat-paseo.jpg)](docs/VISITAS.md#escribir-en-el-chat)
 
 ### Preguntar a Copilot durante el paseo
 
@@ -244,6 +260,11 @@ Prueba la [demo de operarios](https://untxen.github.io/one-shot-digital-twin/?pe
 - **Archivos.** Abre USD, USDA, USDC y USDZ, incluidas carpetas con dependencias. Revisa capas y variantes, modifica el texto USDA y exporta la escena. Si el origen lo permite, guarda solo la capa de edición.
 - **[Catálogo](docs/LEEME.md#simready-central).** Amplía el panel inferior desde su borde superior. Elige una categoría del árbol, busca `roller conveyor` o `pallet rack` y arrastra una ficha a la escena. Las consultas al catálogo de NVIDIA en Hugging Face requieren conexión a internet.
 - **Intercambio.** La [fábrica en USDZ](examples/Nova_Cola_07.usdz) conserva 30 cámaras, las pistas de los brazos, la deformación de las mangueras y las tiras, y 21 mallas animadas de líquido. El sombreador de refracción es propio del visor. Los flujos y las conexiones se guardan por separado.
+- **Proyecto para Isaac Sim.** Entra en [**Archivo → OpenUSD e Isaac Sim…**](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0) y pulsa **Guardar proyecto…**. En **Guardar como**, elige **Isaac Sim · Proyecto con capas (.zip)**. Descomprime el paquete y abre `EasyTwin.usda` en Isaac Sim. Si ese nombre ya existía, busca `EasyTwin_1.usda` o el siguiente sufijo libre.
+
+[![Panel de compatibilidad OpenUSD e Isaac Sim con los ejes, los actuadores y los avisos de la fábrica](examples/isaac.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0)
+
+La [guía de intercambio con Isaac Sim](docs/ISAAC.md) explica cómo comprobar las capas y los actuadores. En Nova Cola, el proyecto ZIP prepara los brazos para el control por actuadores. El USDZ de demostración conserva las trayectorias cinemáticas.
 
 <details>
 <summary><strong>Modelar, animar y editar materiales</strong></summary>
@@ -379,7 +400,9 @@ La demostración usa tres módulos A05 de SimReady con 87 rodillos. En la fábri
 
 ### Cableado eléctrico
 
-[![Lista de conexiones eléctricas y conductores de la fábrica en 3D](examples/eplan.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1)
+| [Ver solo los cables](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1) | [Seguir el circuito de llenado](docs/LEEME.md#cableado-el%C3%A9ctrico) |
+| --- | --- |
+| [![Lista de conexiones y rutas de los cables sin la geometría de la nave](examples/eplan.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1) | [![Detalle de un conductor entre el armario del PLC y el panel de llenado](examples/eplan-circuito.jpg)](docs/LEEME.md#cableado-el%C3%A9ctrico) |
 
 Abre [el ejemplo de conexiones de Nova Cola](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1) o usa **Archivo → Cableado eléctrico · EPLAN…**. El [CSV de demostración](examples/Nova_Cola_07_EPLAN.csv) reúne 147 conductores en 40 cables y enlaza 41 objetos de la planta. Activa **Solo cables**, selecciona `W-FILL-01` y sigue el conductor `NC07-FILL-01-1` desde el armario del PLC hasta la pantalla de llenado. Puedes asociar los extremos a objetos 3D y guardar el resultado en JSON.
 
@@ -415,7 +438,7 @@ Desde la consola de Copilot o por MCP, ejecuta `/safety.audit {"profile":"all"}`
 | Uso | Requisitos |
 | --- | --- |
 | Editor web, demo y flujos | [Abre Easy Twin](https://untxen.github.io/one-shot-digital-twin/) en un navegador moderno. Con WebGL 2, la fábrica empieza en movimiento. El [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) la abre en pausa. |
-| Editor local y MCP | Descomprime la [versión descargable](https://github.com/untxen/one-shot-digital-twin/releases/latest). En Windows abre **Iniciar Axis.cmd**. Con Node.js 22.15 o posterior también puedes ejecutar `node server/server.mjs` y abrir [Easy Twin local](http://127.0.0.1:4173/). La compilación está incluida en `dist`. |
+| Editor local y MCP | Descomprime el [ZIP de la rama principal](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip). En Windows abre **Iniciar Axis.cmd**. Con Node.js 22.15 o posterior también puedes ejecutar `node server/server.mjs` y abrir [Easy Twin local](http://127.0.0.1:4173/). La compilación está incluida en `dist`. |
 | [Visitas remotas](docs/VISITAS.md) | Dos navegadores compatibles con WebRTC y conexión a internet. Si la red impide conectar, usa **Crear con Cloudflare** en la copia local del anfitrión con `cloudflared` instalado, o la [alternativa con Tailscale](docs/VISITAS.md#alternativa-privada-con-tailscale). El invitado solo necesita el enlace y un navegador para la visita por Cloudflare. |
 | [Copilot con IA](docs/LEEME.md#elegir-proveedor-y-modelo) | En el PC que ejecuta la copia local necesitas Codex o Claude Code instalado y con la sesión iniciada. El servicio del proveedor puede ser remoto y recibe las consultas, los datos de escena pertinentes y la vista que autorices. |
 | [Dictado en el editor y en el paseo individual](docs/LEEME.md#dictado-local) | Windows con reconocimiento de voz en español de España. En Windows x64, **scripts/windows/Preparar dictado.cmd** permite añadir Whisper a la carpeta de la aplicación con una descarga verificada de unos 200 MB. El dictado funciona en CPU y el audio permanece en el PC. |
@@ -423,12 +446,17 @@ Desde la consola de Copilot o por MCP, ejecuta `/safety.audit {"profile":"all"}`
 
 ## Compatibilidad y pruebas
 
-Easy Twin usa OpenUSD en WebAssembly, Three.js y Rapier. El navegador no ejecuta Kit, servicios Nucleus, scripts incrustados ni redes MDL. Las variantes, la iluminación y la dinámica pueden diferir en Isaac Sim. La cinemática inversa de posición no garantiza una orientación final ni un recorrido sin colisiones.
+| Área | Disponible hoy | Límites y comprobaciones pendientes |
+| --- | --- | --- |
+| [OpenUSD e Isaac Sim](docs/ISAAC.md) | Apertura y edición en el navegador, exportación USDZ y proyecto ZIP. Comprobaciones con OpenUSD en Python y WebAssembly. | Probar el proyecto en Isaac Sim y comparar capas, materiales, juntas y dinámica. El navegador no ejecuta Kit, Nucleus, scripts incrustados ni redes MDL. |
+| Robots y física | Trayectorias programadas, cinemática inversa de posición y contactos con Rapier | La orientación final y las rutas sin colisiones requieren comprobaciones adicionales. La parada de Línea 07 solo actúa en la simulación. |
+| Señales | OPC UA con un servidor local y MQTT y Modbus TCP con servicios de prueba | Probar EtherNet/IP y TwinCAT ADS con equipos físicos. El acceso a EtherCAT pasa por un maestro TwinCAT. |
+| Render | Visor WebGL 2 o CPU y trazado progresivo para imágenes fijas | Los reflejos en vivo dependen de lo visible en pantalla. El acceso a RTX nativo queda pendiente. |
 
-Se ha probado la lectura OPC UA con un servidor local que mueve un eje virtual, y MQTT y Modbus TCP con servicios de prueba. **Falta validar EtherNet/IP y TwinCAT ADS con equipos físicos.** La parada de Línea 07 solo afecta a la simulación. Revisa las [limitaciones de intercambio](docs/LEEME.md#compatibilidad) y comprueba los resultados en el motor de destino.
+Revisa las [limitaciones de intercambio](docs/LEEME.md#compatibilidad) y comprueba los resultados en el motor de destino.
 
 - [Cómo se podría usar RTX nativo mediante Omniverse Kit y WebRTC](docs/RTX.md) · Estudio técnico de una futura integración
-- [Código, compilación y 74 pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [114 comandos del editor](src/copilot/commands.js)
+- [Código, compilación y 76 pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [120 comandos del editor](src/copilot/commands.js)
 - [Inventario y adaptaciones de la fábrica](docs/GEOMETRIA.md) · [Fuentes y licencias de la fábrica](assets/plant/simready.txt) · [Licencias de las bibliotecas](dist/credits.txt)
 
 Los [operarios y avatares humanos](docs/PERSONAS.md) usan recursos de MakeHuman. La fábrica ficticia incorpora adaptaciones de 24 modelos de NVIDIA con licencia CC BY 4.0, del AGIBOT G2 OmniPicker con licencia Apache 2.0 y del MiR 100 del proyecto `mir_robot` de DFKI con licencia BSD de tres cláusulas. Cada modelo adicional del catálogo conserva sus propias condiciones de uso.
@@ -487,6 +515,8 @@ Desde la raíz, ejecuta `pnpm install --frozen-lockfile`, `pnpm build` y `pnpm t
 | Programar la línea con bloques y texto estructurado | [`flow.js`](src/automation/flows/flow.js) · [`flow-engine.js`](src/automation/flows/flow-engine.js) · [`structured-text.js`](src/automation/flows/structured-text.js) | [`testline.mjs`](tests/automation/flows/testline.mjs) |
 | Seguir la integración de un modelo matemático | [`models.js`](src/automation/models/models.js) · [`model-engine.js`](src/automation/models/model-engine.js) · [`model-runtime.js`](src/automation/models/model-runtime.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
 | Editar el diagrama de bloques FMI y sus filtros | [`model-diagram.js`](src/automation/models/model-diagram.js) · [`model-blocks.js`](src/automation/models/model-blocks.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
+| Grabar y revisar un vídeo del visor | [`record-panel.js`](src/rendering/record-panel.js) · [`recording.js`](src/rendering/recording.js) | [`testrecording.mjs`](tests/rendering/testrecording.mjs) |
+| Exportar un proyecto para Isaac Sim | [`compatibility.js`](src/openusd/compatibility.js) · [`write.js`](src/openusd/write.js) · [`isaac-cameras.js`](src/openusd/isaac-cameras.js) | [`testinterop.mjs`](tests/openusd/testinterop.mjs) |
 | Conectar señales con un modelo remoto | [`signals.js`](src/industrial/signals.js) · [`remote-model.js`](src/industrial/remote-model.js) | [`testremote.mjs`](tests/industrial/testremote.mjs) |
 | Localizar un comando de Copilot | [`commands.js`](src/copilot/commands.js) · [`mcp.js`](src/copilot/mcp.js) · [`pilot.js`](src/copilot/pilot.js) | [`testbridge.mjs`](tests/copilot/testbridge.mjs) |
 | Identificar el objeto que mira un visitante | [`capture.js`](src/copilot/capture.js) · [`view-target.js`](src/copilot/view-target.js) | [`testviewtarget.mjs`](tests/copilot/testviewtarget.mjs) |

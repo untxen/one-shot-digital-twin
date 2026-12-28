@@ -8,6 +8,8 @@ Haz clic izquierdo en el visor o pulsa **Capturar ratón**. Mueve el ratón para
 
 La barra inferior muestra **V · Copilot** en el paseo individual y **T · Chat** en la sala compartida. **L · Luces** aparece en ambos. Puedes usar estos botones o pulsar la tecla indicada incluso mientras miras con el ratón. Al abrir el panel se libera el cursor automáticamente.
 
+Fíjate en la indicación de **Esc**. Si dice **Soltar**, la tecla libera el ratón. Si dice **Salir** y no hay un panel abierto, la tecla termina el paseo. Con un panel abierto, **Esc** cierra primero ese panel.
+
 En la nave de 35 × 20 m puedes ver a los cuatro [operarios de Nova Cola](LEEME.md#tareas-de-los-operarios). Busca la pantalla de dosificación junto a la llenadora, la balanza de control de calidad y la salida de piezas del CNC. En el extremo este, el pasillo W07 llega hasta la estantería R05, donde trabaja el operario de la carretilla. Estos personajes siguen la simulación incluso en el paseo individual.
 
 ## Controles
@@ -50,7 +52,7 @@ En **Almacén** sigue las vigas hasta sus uniones y busca los anclajes al pie de
 
 ![Panel de preguntas de Copilot durante la visita individual](../examples/guia-voz.jpg)
 
-1. Ejecuta **Iniciar Axis.cmd** en tu PC y abre el [paseo local](http://127.0.0.1:4173/?walk=1&guide=1). Necesitas una sesión activa de [Codex o Claude Code](LEEME.md#elegir-proveedor-y-modelo). La guía solo puede consultar la escena. La sala compartida se mantiene aislada del Copilot.
+1. Descomprime el [ZIP actual de Easy Twin](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip), ejecuta **Iniciar Axis.cmd** en tu PC y abre el [paseo local](http://127.0.0.1:4173/?walk=1&guide=1). Necesitas una sesión activa de [Codex o Claude Code](LEEME.md#elegir-proveedor-y-modelo). La guía solo puede consultar la escena. La sala compartida se mantiene aislada del Copilot.
 2. En **Paletizado**, mira hacia un brazo amarillo. Pulsa **V** o **Copilot**, elige el proveedor, conecta y selecciona un modelo. Con **Enviar vista 3D** activo, la pregunta irá acompañada de una captura del visor y una descripción del objetivo.
 3. Para preguntar mientras caminas, pulsa **Conversación continua** y concede permiso al micrófono. Cuando aparezca **Escuchando**, pregunta «¿Qué hace este brazo?». Haz una pausa para enviar la frase. Fíjate en la respuesta, la miniatura y el objeto identificado. Si una valla oculta el brazo, cambia el ángulo y vuelve a preguntar.
 4. Haz clic sobre la fábrica para ocultar el panel y seguir caminando. El micrófono continúa abierto. Puedes interrumpir una respuesta hablando, volver al panel con **V** y desactivar la escucha con **Mayús + V**. La transcripción y la respuesta requieren tiempo. Para evitar el eco, usa auriculares.

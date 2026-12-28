@@ -8,6 +8,8 @@ import {dispatchPanel} from '../factory/logistics/dispatch.js'
 import {mountWalk} from '../visits/walk.js'
 import {onboarding,firstVisit} from './onboarding.js'
 import {captureView} from '../copilot/capture.js'
+import {mountRecorder} from '../rendering/record-panel.js'
+import {compatibility,compatibilityPanel} from '../openusd/compatibility.js'
 import {inspectView} from '../copilot/view-target.js'
 import {mountPeople} from '../people/people-panel.js'
 import {createPerson,posePerson,setPerson,handPose} from '../people/person.js'
@@ -65,7 +67,7 @@ const vec=v=>new T.Vector3().fromArray(v)
 const pose=o=>({p:o.position.toArray(),q:o.quaternion.toArray(),s:o.scale.toArray()})
 function applyPose(o,a){o.position.fromArray(a.p);o.quaternion.fromArray(a.q);o.scale.fromArray(a.s)}
 let doc,sel,view,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
-let safetyUI,wiringUI,domes,rate=1
+let safetyUI,wiringUI,domes,recordUI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
 const modal=$('#modal'),popup=$('#popup')
 function notice(s,delay=3300){const t=$('#toast');clearTimeout(toastTimer);t.textContent=s;t.hidden=false;toastTimer=setTimeout(()=>t.hidden=true,delay)}
@@ -93,7 +95,7 @@ function menu(list,el,x,y){
 }
 function menus(a){
  const list={
- Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['wiring','Cableado eléctrico · EPLAN…','Cable'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
+ Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['wiring','Cableado eléctrico · EPLAN…','Cable'],['compatibility','OpenUSD e Isaac Sim…','Layers'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Añadir:[['catalog','SimReady Central','Boxes'],['person','Persona…','PersonStanding'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
  Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
@@ -121,6 +123,7 @@ function setup(){
   if(b&&!b.disabled){popup.hidden=true;route(b.dataset.act,b)}
  })
  view=new Viewer($('#view'),{pick:o=>{if(!visitMode&&!walkUI?.active)select(o)},before:()=>{pause();bookmark=snapshot()},after:()=>{if(bookmark){markTransform();commit(bookmark);bookmark=null}},move:()=>{updateTF();view.invalidate()},context:(o,e)=>{if(visitMode||walkUI?.active)return;select(o);menu(menus(o?'more':'add'),null,e.clientX,e.clientY)}})
+ recordUI=mountRecorder({view,download,notice,icon,scene:()=>doc,blocked:()=>!!trace||busy||visitMode})
  $('#axes').onclick=e=>{let a=e.target.closest('[data-axis]');if(a)view.orient(a.dataset.axis)}
  $('#filter').oninput=renderTree
  $('#files').onchange=$('#folder').onchange=e=>{const files=Array.from(e.target.files);e.target.value='';openFiles(files)}
@@ -183,6 +186,8 @@ function setup(){
   if(factoryRequested){
    const auto=welcome&&!view.software&&!options.has('model')&&!options.has('gallery')&&!panel&&options.get('play')!=='0'
    await loadFactory(auto||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1')
+   if(!visitMode&&options.get('record')==='1')return recordUI.show(true)
+   if(!visitMode&&panel==='isaac')return showCompatibility()
    if(!visitMode&&!options.has('walk')&&(['1','safety'].includes(options.get('guide'))||(!location.search&&!location.hash&&firstVisit()))){openTour(options.get('guide'));return}
    if(options.get('walk')==='1'){
     await walkUI.action({enabled:true})
@@ -366,7 +371,7 @@ function renderTree(){
  for(let a of ['tree','layers'])control(a).classList.toggle('active',treeMode===a)
  $('.find').hidden=treeMode==='layers'
  if(treeMode==='layers'){
-  el.innerHTML=`<div class="empty">${act('source','Editar USDA','FileCode2','wide')}<h4>Capas de la escena</h4>${icon('Layers')} Ediciones de Axis<br>${(doc.layers||[doc.name]).map(n=>'<p>'+esc(n)+'</p>').join('')}${doc.variants?.length?'<h4>Variantes</h4>'+doc.variants.map((v,i)=>' <p>'+esc(v.primName)+' · '+esc(v.setName)+selectHtml('variant'+i,v.variantNames.map(a=>[a,a]),v.selection)+'</p>').join(''):''}${doc.warnings?.length?'<h4 class="orange">Avisos</h4>'+doc.warnings.map(x=>'<p>'+esc(x)+'</p>').join(''):''}</div>`
+  el.innerHTML=`<div class="empty">${act('source','Editar USDA','FileCode2','wide')}${act('compatibility','OpenUSD e Isaac Sim…','Layers','wide')}<h4>Capas de la escena</h4>${icon('Layers')} Ediciones de Axis<br>${(doc.layers||[doc.name]).map(n=>'<p>'+esc(n)+'</p>').join('')}${doc.variants?.length?'<h4>Variantes</h4>'+doc.variants.map((v,i)=>' <p>'+esc(v.primName)+' · '+esc(v.setName)+selectHtml('variant'+i,v.variantNames.map(a=>[a,a]),v.selection)+'</p>').join(''):''}${doc.warnings?.length?'<h4 class="orange">Avisos</h4>'+doc.warnings.map(x=>'<p>'+esc(x)+'</p>').join(''):''}</div>`
   doc.variants?.forEach((v,i)=>{$('#variant'+i).onchange=e=>{const n=e.target.value;e.target.value=v.selection;confirmReplace(()=>run('Componiendo la variante…',async()=>{await loadSource(doc.source,doc.variants.map((a,j)=>j===i?{...a,selection:n}:a));revision=++counter;header()}))}})
   return
  }
@@ -839,7 +844,7 @@ function animate(now){
  walkUI?.tick(dt)
  if(view.dirty){wiringUI?.update();safetyUI?.paint();domes?.update()}
  const draw=!trace&&view.dirty
- if(draw){if(plantAO)plantAO.update(frame);view.draw()}
+ if(draw){if(plantAO)plantAO.update(frame);view.draw();recordUI?.frame?.()}
  sampleViewport(performance.now(),draw)
 }
 function leaveRobot(){
@@ -938,24 +943,35 @@ async function loadSource(source,variants){
  if(data.warnings?.length)notice('Escena abierta con avisos. Revisa la pestaña Capas.',7000)
  else notice('Escena abierta · '+data.name)
 }
-function save(){
+function showCompatibility(){
+ const report=compatibility(doc)
+ dialog('OpenUSD e Isaac Sim',compatibilityPanel(report,esc),'Guardar proyecto…',()=>{
+  modal.close();save('isaac')
+  return false
+ })
+}
+function save(preferred){
  pause()
  const linkedAssets=!!doc.source||activeAssets().length>0||!!doc.extraFiles
- const opts=[['usda','USDA · Texto'],['usdz','USDZ · Paquete'],['layer','USDA · Solo capa de edición']]
+ const opts=[['usda','USDA · Texto'],['usdz','USDZ · Paquete'],['isaac','Isaac Sim · Proyecto con capas (.zip)'],['layer','USDA · Solo capa de edición']]
  if(canNative())opts.splice(1,0,['usdc','USDC · Binario'],['usd','USD · Binario'])
  if(!doc.source||activeAssets().length)opts.splice(opts.findIndex(o=>o[0]==='layer'),1)
  const name=doc.name.replace(/\.usd[acz]?$/i,'')
- dialog('Guardar como',`<label class="modalField">Nombre del archivo<input id="savename" value="${esc(name)}"></label><label class="modalField">Formato${selectHtml('format',opts,linkedAssets?'usdz':'usda')}</label><div class="info" id="saveinfo"></div>`,'Descargar',async()=>{
+ dialog('Guardar como',`<label class="modalField">Nombre del archivo<input id="savename" value="${esc(name)}"></label><label class="modalField">Formato${selectHtml('format',opts,preferred==='isaac'?'isaac':linkedAssets?'usdz':'usda')}</label><div class="info" id="saveinfo"></div>`,'Descargar',async()=>{
   const fmt=$('#format').value,n=$('#savename').value.trim().replace(/\.usd[acz]?$/i,'').replace(/[\\/:*?"<>|]/g,'_')||'Escena'
   await run('Escribiendo la escena…',async()=>{
    const out=await writeStage(doc,fmt)
-   download(out,n+(fmt==='layer'?'_edicion.usda':'.'+fmt))
+   download(out,n+(fmt==='layer'?'_edicion.usda':fmt==='isaac'?'_Isaac.zip':'.'+fmt))
    if(fmt!=='layer'){saved=revision;header()}
    notice('Archivo generado. Revisa las descargas del navegador.')
   })
  })
  $('#format').onchange=()=>{
   const a=$('#format').value
+  if(a==='isaac'){
+   $('#saveinfo').textContent='Descomprime el ZIP y abre EasyTwin.usda en Isaac Sim. Incluye los archivos locales compatibles de la selección. Revisa las dependencias externas y los avisos en Capas.'+(doc.factory?' Los brazos de la fábrica se exportan para control por actuadores.':'')
+   return
+  }
   $('#saveinfo').textContent=a==='usdz'?(activeAssets().length?'Incluye las capas originales de los objetos de SimReady, texturas, referencias y avisos de licencia.':doc.source?'Incluye la capa de edición y los '+Object.keys(doc.source.files).length+' archivos compatibles seleccionados, incluidas las texturas. Revisa su contenido antes de compartir.':'Paquete USDZ con la escena, materiales y mapas de entorno añadidos.'):a==='layer'?'Conserva esta capa junto al archivo original y sus dependencias.':linkedAssets?canNative()?'Se combinarán las capas en una única escena. Las texturas seguirán siendo externas. Para conservar las variantes y referencias usa USDZ.':'Se reconstruirán las mallas, las transformaciones y los materiales básicos. Usa USDZ para conservar los originales.':'Se guardarán las mallas, materiales, articulaciones, propiedades físicas y claves de la escena.'
  }
  $('#format').onchange()
@@ -1090,6 +1106,7 @@ function route(a,b){
  if(a==='wallTest')return impact().catch(error)
  if(a==='flexTest')return processReplay('curtain').catch(error)
  if(a==='wiring')return wiringUI.action('wiring.open',{}).catch(error)
+ if(a==='compatibility')return showCompatibility()
  if(a==='safety')return safetyUI.open()
  if(a==='clamp')return openClamps()
  if(a==='personTask'&&sel?.userData.operator)return execute('person.task',{role:sel.userData.operator.role,auto:!sel.userData.operator.auto}).catch(error)
@@ -1181,6 +1198,7 @@ function updateRayStats(){
  if(gpu.textContent!==label)gpu.textContent=label
 }
 async function startRender(opts){
+ if(recordUI?.status().state!=='idle')throw Error('Finaliza primero la grabación del visor 3D.')
  if(sim||trace||busy)throw Error('Detén primero la operación activa.')
  if(opts.width!=null&&(opts.width<240||opts.width>1920))throw Error('Usa un ancho entre 240 y 1920 px.')
  pause();busy=true
@@ -1235,6 +1253,12 @@ function showRobot(){
  const rigName=e=>{let p=e.b;while(p?.parent&&p.parent!==doc.root&&!p.userData.catalog&&!p.userData.articulation)p=p.parent;return label(p)}
  const selected=robot.ends.find(e=>robot.chain(e).some(a=>a.o===sel||a.b===sel||a.a===sel))||robot.ends.find(e=>{for(let a=e.b;a;a=a.parent)if(a===sel)return true;return false})
  if(selected)robot.choose(selected)
+ else if(doc.factory&&camIndex>0){
+  // A close camera may be following a different arm from the first one in
+  // the USD hierarchy. Keep the requested view when taking manual control.
+  const nearest=robot.ends.map(e=>({e,d:e.b.getWorldPosition(new T.Vector3()).distanceToSquared(view.orbit.target)})).sort((a,b)=>a.d-b.d)[0]
+  if(nearest)robot.choose(nearest.e)
+ }
  const html=block('ik','Cinemática inversa',field('Efector',selectHtml('tcp',ends.map(e=>[e.b.uuid,rigName(e)+' / '+label(e.b)]),robot.end.b.uuid))+
  '<div class="info">Arrastra el manipulador en el visor o edita el objetivo en coordenadas globales.</div>'+ 
  '<div class="field tf"><label>Objetivo · '+(doc.unit===1?'m':doc.unit===.01?'cm':'ud')+'</label><div class="xyz">'+[0,1,2].map(i=>'<span><em>'+'XYZ'[i]+'</em>'+num('goal'+i,0,view.step/100)+'</span>').join('')+'</div></div><div id="residual" class="info"></div><details class="tcpoffset"><summary>Ajustar punto de herramienta</summary><div class="field tf"><label>Desplazamiento local</label><div class="xyz">'+[0,1,2].map(i=>'<span><em>'+'XYZ'[i]+'</em>'+num('offset'+i,0,view.step/100)+'</span>').join('')+'</div></div></details>')+
@@ -1245,7 +1269,8 @@ function showRobot(){
  view.scene.add(target);target.position.copy(robot.forward());$('.catalogBtn').hidden=true
  view.tr.setSpace('world');view.tr.setMode('translate')
  view.ik=()=>syncRig(robot.inverse(target.position));view.tr.attach(target)
- const pt=target.position.clone().project(view.camera);if(Math.abs(pt.x)>.8||Math.abs(pt.y)>.8)view.focus(sel&&sel.userData.catalog?sel:doc.root)
+ const pt=target.position.clone().project(view.camera)
+ if((!doc.factory||camIndex===0)&&(Math.abs(pt.x)>.8||Math.abs(pt.y)>.8))view.focus(sel&&sel.userData.catalog?sel:doc.root)
  $('#tcp').onchange=e=>{robot.choose(ends.find(t=>t.b.uuid===e.target.value));target.position.copy(robot.worldTip());syncRig()}
  robot.axes.forEach((edge,i)=>{
   const change=e=>{target.position.copy(robot.set(edge,+e.target.value));syncRig()}
@@ -1801,6 +1826,8 @@ async function execute(name,p={},signal){
  if(walkUI?.active&&!['scene.info','help','factory.walk'].includes(name))throw Error('Sal del paseo antes de editar la escena.')
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
+ if(name==='scene.compatibility')return compatibility(doc)
+ if(name.startsWith('recording.'))return recordUI.action(name,p)
  if(name==='robot.reaches')return domes.list()
  if(name==='robot.reach')return changeReach(p)
  if(name==='conveyor.list')return conveyorList()
@@ -1938,7 +1965,7 @@ async function execute(name,p={},signal){
   const fmt=p.format||'usdz'
   if(fmt==='layer'&&(!doc.source||activeAssets().length))throw Error('Se requiere una capa de origen sin modelos añadidos.')
   if(['usd','usdc'].includes(fmt)&&!canNative())throw Error('Se requiere OpenUSD WASM.')
-  const n=(p.name||doc.name).replace(/\.usd[acz]?$/i,'').replace(/[\\/:*?"<>|]/g,'_')+(fmt==='layer'?'_edicion.usda':'.'+fmt)
+  const n=(p.name||doc.name).replace(/\.usd[acz]?$/i,'').replace(/[\\/:*?"<>|]/g,'_')+(fmt==='layer'?'_edicion.usda':fmt==='isaac'?'_Isaac.zip':'.'+fmt)
   busy=true
   try{download(await writeStage(doc,fmt),n)}finally{busy=false}
   return {downloadRequested:n}
