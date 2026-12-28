@@ -185,6 +185,7 @@ export function tankHardware(root,spec){
  cyl(satin,0,0,587.5,31,3,40)
  cyl(chrome,0,0,589.4,28,.9,40)
  cyl(blue,0,0,590.2,17,.95,32)
+ number((x,y,w,h)=>add(ivory,new T.PlaneGeometry(w,h),x,y,590.98),'02',0,0,3.8)
  // A short capped bottom outlet runs in the axial space left by the
  // baseplate. The handle sits across the pipe when the valve is closed.
  axial(chrome,-269,51,13,35)
@@ -210,6 +211,57 @@ export function tankHardware(root,spec){
  box(signal,-314,-65,104,16,56,10,0,4)
  box(seat,-314,-38,97,5,37,2)
  cyl(satin,-314,0,108,5,4,6)
+
+ // Remote-reading thermometer on the front-left tie rod. No pressure
+ // gauge on a vented vessel. The 20 °C pointer is a nominal marking,
+ // independent of the mechanical free-surface simulation.
+ {
+  const t=-pi/4,centre=277
+  const radial=(m,x,r,z,radius,depth,n=24)=>
+   add(m,new T.CylinderGeometry(radius,radius,depth,n),x,-r,z,t)
+  cyl(satin,0,-271,centre,11,30,16,t)
+  for(const s of [-1,1])cyl(seat,0,-271,centre+14*s,11.5,2,16,t)
+  box(seat,0,-283,centre,14,9,20,t)
+  radial(satin,0,294,centre,36,14,32)
+  radial(chrome,0,302,centre,37,4,32)
+  radial(epdm,0,304,centre,34,2,32)
+  radial(ivory,0,305,centre,32,1,32)
+  const ink=(x,z,w,h,b=0,m=epdm,r=305.9)=>
+   add(m,new T.PlaneGeometry(w,h).rotateX(pi/2).rotateY(b),x,-r,centre+z,t)
+  const dial=v=>(v-30)*pi/40
+  for(let v=0;v<=60;v+=2){
+   const b=dial(v),u=Math.sin(b),w=Math.cos(b),major=v%10===0
+   const d=major?27.5:29
+   ink(d*u,d*w,major?1.4:.75,major?5:2,b)
+   if(v%20===0)number(ink,v,u*19.5,w*19.5,1.42)
+  }
+  ink(-2.2,-11,1,7)
+  for(const s of [-1,1])ink(.3,-11+3*s,4.2,1)
+  add(epdm,new T.TorusGeometry(1.05,.42,4,10).rotateX(pi/2),-5.8,-305.95,centre-8,t)
+  const b=dial(20)
+  ink(10*Math.sin(b),10*Math.cos(b),2.1,30,b,signal,306.65)
+  radial(seat,0,306.5,centre,3.8,2.4,14)
+  radial(chrome,0,308,centre,2,1,12)
+
+  // Armoured capillary with a short service bend, two clips and a
+  // compression elbow at the thermowell in the lower stainless seat.
+  cyl(chrome,0,-294,237,6.6,11,6,t)
+  cyl(seat,0,-294,229,4.7,6,12,t)
+  const path=[[0,294,227],[0,294,211],[-6,282,192],[-10,271,166],
+   [-10,271,143],[-12,271,122],[-27,270,105],[-48,269,91],[-50,269,70]]
+  const line=new T.CatmullRomCurve3(path.map(([x,r,z])=>new T.Vector3(x,-r,z)))
+  add(epdm,new T.TubeGeometry(line,30,2.35,7,false),0,0,0,t)
+  for(const z of [141,165]){
+   cyl(chrome,0,-271,z,8,6,14,t)
+   cyl(satin,-10,-271,z,4,6,12,t)
+  }
+  radial(seat,-50,253,49,10,5,16)
+  radial(chrome,-50,259,49,9.5,8,6)
+  radial(satin,-50,267,49,7,10,14)
+  cyl(satin,-50,-269,54,7,20,14,t)
+  cyl(chrome,-50,-269,66,8,8,6,t)
+  cyl(seat,-50,-269,72,5,5,12,t)
+ }
 
  // Nominal charge and calibration are separate. A 62 L orange line
  // denotes the prescribed mass. The meniscus moves relative to it.

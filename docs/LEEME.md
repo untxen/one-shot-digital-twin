@@ -31,7 +31,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 53 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 60 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. **Abrir demo** lleva la prueba a otra pestaña.
 
@@ -54,9 +54,24 @@ En la ficha **Visita para dos** puedes abrir el panel de invitaciones o pulsar *
 
 La planta ficticia Nova Cola usa metros y eje Z vertical. Cada ciclo representa 50 segundos simulados a 24 fotogramas por segundo. La reproducción inicial a 0,45× tarda alrededor de 1 minuto y 51 segundos en completar el ciclo. Cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 suman 30 ejes articulados. Tres vehículos MiR 100 recorren la planta, dos apiladores trabajan en expedición y un tercero en el almacén W07. El [inventario por zonas](GEOMETRIA.md) distingue las piezas propias de las adaptaciones de 24 modelos de NVIDIA, del AGIBOT G2 OmniPicker y del MiR 100 de DFKI. Consulta las [fuentes y licencias](../assets/plant/simready.txt).
 
-Pulsa **Visita** para hacer un recorrido. Elige una de las 37 cámaras del selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
+Pulsa **Visita** para hacer un recorrido. Elige una de las 43 cámaras del selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
 
-La [escena USDZ](../examples/Nova_Cola_07.usdz) conserva geometría, materiales, cámaras, luces, juntas y pistas de animación. El agua, las mangueras y las tiras flexibles se exportan con muestras de posición de los vértices. También hay claves de transformación, por ejemplo para la inclinación del líquido en las botellas. La comparación interactiva de muros, las lecturas en pantalla y los cálculos de Rapier se ejecutan en Easy Twin. El [programa de Línea 07](../examples/linea.axisflow.json) se distribuye por separado.
+La [escena USDZ](../examples/Nova_Cola_07.usdz) conserva geometría, materiales, 30 cámaras, luces, juntas y pistas de animación. El agua, las mangueras y las tiras flexibles se exportan con muestras de posición de los vértices. También hay claves de transformación, por ejemplo para la inclinación del líquido en las botellas. La comparación interactiva de muros, las lecturas en pantalla y los cálculos de Rapier se ejecutan en Easy Twin. El [programa de Línea 07](../examples/linea.axisflow.json) se distribuye por separado.
+
+### Cámaras de detalle
+
+Abre una vista desde la tabla o elige su nombre al pie del visor. Con la fábrica abierta, también puedes escribir `/factory.camera {"index":37}` en la consola de Copilot. Los índices empiezan en cero.
+
+| Índice | Cámara web | Qué observar |
+| --- | --- | --- |
+| 37 | [T01–T04 · Depósitos de proceso](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks) | Agitadores, tapas de inspección, respiraderos y columnas de nivel. Sigue el retorno desde el fondo cónico hasta la entrada lateral. |
+| 38 | [BLOW · Soplado PET](https://untxen.github.io/one-shot-digital-twin/?detailView=blow) | Depósito horizontal de aire comprimido, manómetro y bloque de seis electroválvulas. |
+| 39 | [RINSE · Enjuague](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse) | Motor, filtro y tres líneas de pilotaje sobre el cabezal. |
+| 40 | [FILL · Llenado](https://untxen.github.io/one-shot-digital-twin/?detailView=fill) | Colector sanitario, retorno y conexiones de las válvulas. |
+| 41 | [CAP · Taponado](https://untxen.github.io/one-shot-digital-twin/?detailView=cap) | Rampa en espiral con tapones rojos y guía de salida hacia el conducto vertical. |
+| 42 | [LABEL · Etiquetado](https://untxen.github.io/one-shot-digital-twin/?detailView=label) | Bobina, rodillos tensores, marcas de registro sobre la banda y rebobinador. |
+
+Las lecturas de los depósitos y los equipos instalados sobre las cinco máquinas son referencias visuales fijas. Para observar el caudal y el nivel de agua en las botellas, abre la [dosificación en cámara lenta](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1).
 
 ### Paseo individual y visita para dos
 
@@ -140,7 +155,9 @@ El recorrido, el arranque de material, las virutas, las transferencias y los enc
 
 **Cuba sobre un MiR.** Pulsa **Agua** o abre la [cuba de 62 L en cámara lenta](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&slow=1). Observa qué pared alcanza primero la cresta al acelerar y cómo cambia al girar y frenar. La onda se refleja y sigue moviéndose con el vehículo parado. Si apartas la cámara, **Seguir** vuelve a centrarla.
 
-**Escala de la cuba.** Espera a que el MiR se detenga y el agua se asiente. En el visor de policarbonato hay dos escalas de 5 a 78 L, graduadas de litro en litro. La línea naranja marca los **62 L** en reposo. Durante un giro, la cresta sube por encima de esa marca a un lado y desciende al otro. La tapa transparente incorpora un respiradero y el conjunto lleva abrazaderas, tirantes y rejilla de desagüe. La válvula inferior es visual. El vaciado queda fuera de esta simulación.
+**Escala de la cuba.** Espera a que el MiR se detenga y el agua se asiente. En el visor de policarbonato hay dos escalas de 5 a 78 L, graduadas de litro en litro. La línea naranja marca los **62 L** en reposo. Durante un giro, la cresta sube por encima de esa marca a un lado y desciende al otro.
+
+El termómetro con capilar muestra una referencia fija de **20 °C**. La tapa transparente incorpora un respiradero y el conjunto lleva abrazaderas, tirantes y rejilla de desagüe. La simulación omite los cambios de temperatura y el vaciado por la válvula inferior.
 
 **Herrajes.** Localiza la tapa transparente con respiradero, las abrazaderas, los tirantes, las juntas y las tuercas de las bridas. En la base se ven la rejilla, los apoyos y la válvula de descarga. Los [herrajes de la demo](../src/physics/fluids/tank-hardware.js) son geometría propia. El diseño toma como referencias los [visores de CRP](https://crp-us.com/product-types/azeotropic-separation-sight-glasses/) y las [válvulas de mariposa de Alfa Laval](https://assets.alfalaval.com/documents/pc37b47ff/alfa-laval-lkb-and-lkb-f-us-product-leaflet-en-us.pdf). La válvula es un detalle visual y no vacía la cuba.
 
@@ -265,6 +282,8 @@ En **Escena** busca por nombre o filtra por mallas, cuerpos y articulaciones. Pu
 | Maximizar el visor y consultar atajos | Tab y ? |
 
 El menú de cámara permite cambiar entre perspectiva y ortográfica. Crea una cámara en **Añadir → Cámara** a partir de la vista actual. Usa **Alámbrico**, **Sólido** o **Materiales** para inspeccionar la escena.
+
+**FPS del visor.** Junto a **WebGL** o **CPU** verás cuántos fotogramas dibuja el visor por segundo. En reposo aparece un guion (—). Para comprobar la fluidez, gira la cámara con la reproducción en pausa. La cifra puede cambiar mientras la línea de tiempo permanece en el mismo fotograma.
 
 **Ritmo de reproducción.** Abre el menú de **fps** de la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. Prueba `/timeline.set {"rate":1,"playing":true}` para ver un ciclo de la fábrica a velocidad normal y `/timeline.set {"rate":0.45}` para recuperar el ritmo inicial. **Impacto** usa un reloj independiente. La sala compartida sincroniza a los dos visitantes a 0,45×.
 
@@ -487,11 +506,21 @@ Para archivos `.elk` o copias `.zw1`, prepara primero la lista desde EPLAN. Si t
 
 Pulsa **Alt+S** o el botón **Análisis de seguridad** con un escudo, a la derecha de **Flujos**. También puedes usar **Copilot → Seguridad** o **Física → Revisión de seguridad…**. Para practicar, entra en [la revisión de una celda robotizada](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots) y localiza el acceso de la zona de paletizado.
 
-1. Detén la simulación si está activa. En **Perfil de revisión**, elige **ISO 10218 · Robots y celdas**. El campo **País, uso y documentación** permite añadir hasta 3.000 caracteres de contexto. Evita incluir claves o datos sensibles.
-2. Pulsa **Analizar escena**. Filtra por **Observados** o **Por verificar**. En un hallazgo con ubicación, pulsa [**Ver en escena**](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2). El visor destaca la zona con una superposición roja pulsante. Pulsa **Anterior** o **Siguiente** para recorrer los puntos con ubicación. Usa **Volver al informe** para recuperar la lista. En **Ir al hallazgo**, elige directamente un número del informe. Los puntos con el icono de documento se abren en el texto y carecen de posición en la escena. Por ejemplo, ver una puerta en el modelo 3D no demuestra cómo actúa el enclavamiento en la máquina real.
-3. Consulta **Fuentes del perfil** y las evidencias pendientes. Pulsa **Markdown** para descargar el informe local o **Imprimir** para archivarlo en PDF si el navegador lo permite. Estas opciones funcionan sin una cuenta de IA.
-4. Si necesitas apoyo del asistente, elige proveedor y modelo en la aplicación local. Revisa lo que vas a compartir y pulsa **Pedir revisión a Copilot**. El proveedor recibe el informe y el contexto como texto en una sesión temporal de solo lectura, sin imágenes ni herramientas. Necesitas las credenciales de Codex o Claude Code en el equipo. El chat normal puede estar desconectado.
-5. En los hallazgos que admiten una propuesta, pulsa **Ver borrador 3D**. Revisa los paneles de resguardo y los marcadores. Puedes **Descartar y volver al informe** o confirmar con **Añadir borrador a la escena**. Si modificas la escena, repite el análisis.
+Detén la simulación si está activa. Elige el modo antes de analizar y pulsa el botón que corresponda al perfil seleccionado, por ejemplo **ISO 10218 · Robots y celdas**, o al conjunto de los nueve perfiles.
+
+| Modo | Perfil elegido | Informe conjunto |
+| --- | --- | --- |
+| **Sin IA** (predeterminado) | **Analizar escena sin IA** | [**Analizar los 9 perfiles sin IA**](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1) |
+| **Con IA · Copilot** | **Analizar escena con IA** | **Analizar los 9 perfiles con IA** |
+
+En ambos modos el navegador aplica reglas deterministas a la pose actual. Las reglas no interpretan la nota de contexto. **Sin IA**, la nota queda disponible para revisión manual y el análisis no transmite datos.
+
+Para usar **Con IA · Copilot**, [configura Codex o Claude Code en el PC](#elegir-proveedor-y-modelo). Solo al pulsar un botón de análisis con IA se envían el informe y la nota de contexto como texto al proveedor elegido. La revisión usa una sesión aislada de solo lectura, sin imágenes ni herramientas. Si la consulta falla, el panel conserva e identifica el informe local sin IA. Ni los enlaces ni los comandos de seguridad solicitan una revisión a la IA.
+
+1. En el informe conjunto, los hallazgos comunes se cuentan una vez. Filtra por perfil y por estado, **Observados** o **Por verificar**. La descarga incluye los nueve perfiles.
+2. En un hallazgo con ubicación, pulsa [**Ver en escena**](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2). El visor destaca la zona con una superposición roja pulsante. Pulsa **Anterior** o **Siguiente** para recorrer los puntos con ubicación. Usa **Volver al informe** para recuperar la lista. En **Ir al hallazgo**, elige directamente un número del informe. Los puntos con el icono de documento se abren en el texto y carecen de posición en la escena. Por ejemplo, ver una puerta en el modelo 3D no demuestra cómo actúa el enclavamiento en la máquina real.
+3. Consulta **Fuentes del perfil** y las evidencias pendientes. Pulsa **Markdown** para descargar el informe o **Imprimir** para archivarlo en PDF si el navegador lo permite. Estas opciones funcionan sin una cuenta de IA.
+4. En los hallazgos que admiten una propuesta, pulsa **Ver borrador 3D**. Revisa los paneles de resguardo y los marcadores. Puedes **Descartar y volver al informe** o confirmar con **Añadir borrador a la escena**. Si modificas la escena, repite el análisis.
 
 | Perfiles disponibles | Opciones del panel |
 | --- | --- |
@@ -502,12 +531,13 @@ Pulsa **Alt+S** o el botón **Análisis de seguridad** con un escudo, a la derec
 
 Los [criterios y enlaces de los nueve perfiles](../src/safety/safety-rules.js) se incluyen con la aplicación. La [inspección de la escena](../src/safety/safety-audit.js) utiliza nombres, metadatos y geometría. Un objeto mal identificado o ausente del modelo puede alterar el resultado.
 
-Desde Copilot o MCP puedes listar los perfiles, analizar la escena y obtener el informe. Después, usa `safety.locate` con el número del hallazgo que quieras ver. La numeración empieza en 1 y se conserva al filtrar la lista. La confirmación de un borrador exige un clic en el visor.
+En la consola de Copilot o por MCP, usa `/safety.audit {"profile":"all"}` para el análisis conjunto o elige un perfil como en el ejemplo. `safety.report` devuelve Markdown o JSON. `safety.locate` usa el número original del hallazgo, desde 1, incluso al filtrar la lista.
 
 ```text
 /safety.profiles {}
 /safety.audit {"profile":"robots","context":"Celda de paletizado de Nova Cola"}
 /safety.report {"format":"markdown"}
+/safety.report {"format":"json"}
 /safety.report {"index":1}
 /safety.locate {"index":1}
 ```
@@ -652,7 +682,9 @@ El navegador recuerda la elección del editor. Al cambiar de proveedor, la aplic
 
 ### Enviar vista 3D
 
-Para probarlo, sitúate frente a un brazo de la estación de **Paletizado** y pregunta «¿Qué está haciendo este robot?». Mira la miniatura y el nombre junto a tu pregunta. Gira hacia otro puesto y repite la pregunta. Con **Enviar vista 3D** activo, cada mensaje del chat de texto o voz incluye su propia vista. La [revisión de seguridad](#revisi%C3%B3n-de-seguridad) se envía por separado y solo contiene texto. Si una valla tapa el brazo, busca otro ángulo o especifica el nombre del robot.
+Para probarlo, sitúate frente a un brazo de la estación de **Paletizado** y pregunta «¿Qué está haciendo este robot?». Mira la miniatura y el nombre junto a tu pregunta. Gira hacia otro puesto y repite la pregunta. Con **Enviar vista 3D** activo, cada mensaje del chat de texto o voz incluye su propia vista. Si una valla tapa el brazo, busca otro ángulo o especifica el nombre del robot.
+
+La [revisión de seguridad](#revisi%C3%B3n-de-seguridad) usa **Sin IA** por defecto. Si eliges **Con IA · Copilot** y pulsas el botón de análisis para un perfil o para los nueve, el proveedor recibe solo texto, sin captura.
 
 - La aplicación toma un JPEG de hasta **960 × 720 píxeles** del lienzo 3D. La captura deja fuera el escritorio, las otras pestañas y los paneles del editor. Puede mostrar cualquier dato visible en la escena, incluidas las etiquetas de cajas y las pantallas industriales.
 - El texto adjunto describe el objeto de la mira, la distancia, las máquinas visibles cercanas y el fotograma. La selección del editor se indica por separado. Pasa el ratón por la miniatura para leer estos datos. Cada captura representa un instante de la simulación. El modelo puede equivocarse si hay varias máquinas juntas.
@@ -698,7 +730,7 @@ Abre **Copilot** en el panel derecho. Pulsa el botón del terminal para consulta
 /light.create {"type":"spot","name":"Principal","position":[2,-2,4],"aim":[0,0,1],"temperature":4300,"intensity":30}
 ```
 
-Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse la selección. Los índices de caras y vértices empiezan en cero. Los índices de ejes y los de las fichas del catálogo empiezan en uno. El [registro de comandos](../src/copilot/commands.js) incluye campos, ejemplos y valores admitidos. Un signo de admiración ante el tipo indica que el campo es obligatorio.
+Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse la selección. Los índices de caras y vértices empiezan en cero. Los índices de ejes y los de las fichas del catálogo empiezan en uno. El [registro de 114 comandos](../src/copilot/commands.js) incluye campos, ejemplos y valores admitidos. Un signo de admiración ante el tipo indica que el campo es obligatorio.
 
 | Familia | Operaciones |
 | --- | --- |
@@ -772,7 +804,7 @@ Un cliente puede invocar `initialize`, `notifications/initialized`, `tools/list`
 
 ## Desarrollo y pruebas
 
-El código fuente está en `src` y las dependencias se fijan en `pnpm-lock.yaml`. Para reconstruir y ejecutar las 72 pruebas de `pnpm test` desde la raíz del proyecto usa los comandos siguientes.
+El código fuente está en `src` y las dependencias se fijan en `pnpm-lock.yaml`. Para reconstruir y ejecutar las 74 pruebas de `pnpm test` desde la raíz del proyecto usa los comandos siguientes.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -786,13 +818,15 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | --- | --- |
 | `node tests/editor/teststudio.mjs` y `node tests/scene/testmesh.mjs` | Nodos, validación, UsdLux, capas, render CPU, creación, extrusión, movimiento de vértices y exportación USD. |
 | `node tests/factory/testfactory.mjs` y `node tests/automation/flows/testline.mjs` | Modelos y ejes de la fábrica, transferencia de cajas, colisiones del MiR y ramas de parada y continuidad del programa. |
+| `node tests/factory/bottling/testvessels.mjs` | Cotas y separación de T01–T04, unión al colector, acabado del acero e interferencias con los soportes. |
+| `node tests/factory/bottling/testroofs.mjs` | Geometría, materiales y separación de los equipos sobre BLOW, RINSE, FILL, CAP y LABEL. |
 | `node tests/visits/testavatar.mjs --room` | Marcha y saludo de los avatares, colisiones y sincronización de dos clientes con una sala local. |
 | `node tests/visits/testvoice.mjs --room` | Voz 3D con muestras sintéticas entre dos clientes locales, sin micrófono real. |
 | `node tests/visits/testpeer.mjs` y `node tests/visits/testhost.mjs` | Sala de dos visitantes con transporte simulado y control de un servidor local con un conector de prueba. Estas comprobaciones no abren un túnel público. |
 | `node tests/editor/testgallery.mjs` | Capturas del README, enlaces de detalle, tarjetas interactivas y ejemplos de comandos de modelos, personas y guía. |
 | `node tests/editor/testonboarding.mjs` | Los 18 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
 | `node tests/visits/testvisit.mjs` | Sala de visitas local, plazas, reloj, saludos, chat, reconexión, caducidad y separación respecto al editor. La prueba usa solo el equipo local. |
-| `node tests/visits/testwalk.mjs` | Recorrido en primera persona, siete zonas de destino, movimientos y obstáculos fijos y móviles. |
+| `node --disable-wasm-trap-handler tests/visits/testwalk.mjs` | Recorrido en primera persona, siete zonas de destino, movimientos y obstáculos fijos y móviles. |
 | `node tests/copilot/testwalkpilot.mjs` | Dictado y lectura simulados, alternativa escrita, selección de modelo, aislamiento de la consulta y cierre sin acceder al micrófono. |
 | `node tests/copilot/testdictation.mjs` | Origen local, duración y formato del audio, cancelación, exclusión de solicitudes simultáneas y rechazo de un ZIP alterado. En Windows, añade `--speech` para probar el reconocedor de español o `--whisper` con el modelo instalado. Ambas integraciones usan la voz sintética Helena en memoria, con el micrófono y los altavoces apagados. |
 | `node tests/copilot/testspeechgate.mjs` y `node tests/copilot/testconversation.mjs` | Detección de voz y pausas, conversación con una sola pista y orden de apagado. Para comprobar la transcripción local con voz sintética en Windows, ejecuta `node tests/copilot/testconversation.mjs --speech`. |
@@ -804,7 +838,7 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | `node tests/robots/testreach.mjs` y `node tests/robots/testdome.mjs` | Radio estimado de los cinco brazos de la fábrica, unidades de archivos USDA, selección de eslabones y visualización de cúpulas en CPU y GPU. |
 | `node tests/factory/logistics/testconveyor.mjs` y `node tests/factory/logistics/testconveyordemo.mjs` | Contacto, arrastre y cargas dinámicas. Con `node --disable-wasm-trap-handler tests/factory/logistics/testconveyor.mjs --usd` comprueba también la exportación y reimportación de las cintas. |
 | `node tests/factory/logistics/testbottleconveyor.mjs` | Transporte guiado de las botellas, sincronización con la línea y transferencia a la pinza. |
-| `node tests/factory/bottling/testquality.mjs` y `node tests/factory/bottling/testbottlefinish.mjs` | Retirada, pesaje y retorno de las muestras y geometría de los tapones. |
+| `node --disable-wasm-trap-handler tests/factory/bottling/testquality.mjs` y `node tests/factory/bottling/testbottlefinish.mjs` | Retirada, pesaje y retorno de las muestras y geometría de los tapones. |
 | `node tests/factory/bottling/testproduction.mjs` | Recorrido de las manos de la operaria en el panel de dosificación, distancias, cámaras y pasillo. |
 | `node tests/factory/cnc/testoperatorcnc.mjs` | Salida de la pieza, contacto de ambas manos, recorrido y depósito del bloque mecanizado. |
 | `node tests/factory/logistics/testzone.mjs` y `node tests/factory/logistics/testwarehouse.mjs` | Ampliación de la nave, acceso a las estanterías, apoyo de los palés y movimiento del apilador en W07. |

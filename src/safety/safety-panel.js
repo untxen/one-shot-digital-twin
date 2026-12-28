@@ -1,7 +1,8 @@
-import {profiles} from './safety-rules.js'
+import {profiles,allProfiles} from './safety-rules.js'
 
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const profileById=id=>profiles.find(p=>p.id===id)
+const profileById=id=>id==='all'?allProfiles:profiles.find(p=>p.id===id)
+const profileNames=f=>f.profileIds?.map(id=>profileById(id).title).join(' · ')||''
 const priorities={high:'Alta',medium:'Media',info:'Informativa'}
 const labels={robots:'Robots',guards:'Resguardos',gates:'Accesos',stops:'Paradas',vehicles:'Vehículos',people:'Personas',joints:'Articulaciones',connections:'Conexiones',probes:'Direcciones sondeadas',openProbes:'Direcciones abiertas'}
 const metrics=r=>Object.entries(r.metrics||{}).filter(([k,v])=>Object.hasOwn(labels,k)&&Number.isFinite(v)).map(([k,v])=>[labels[k],v])
@@ -30,16 +31,22 @@ function locationLabel(location){
 function reportSections(r){
  const p=profileById(r.profile.id)
  const count=metrics(r).map(([k,v])=>k+' · '+v).join('     ')
+ const combined=p.id==='all'
  return [
   ['Revisión de seguridad · Easy Twin',p.title,date(r),r.stale?stale:'',limits,p.limits],
-  ['Alcance',p.scope,...p.checks],
-  ['Contexto aportado',r.context||'Sin documentación adicional.'],
-  ['Análisis local',r.summary,count,'La prioridad indica por dónde empezar a revisar. Una observación no basta para declarar un incumplimiento.'],
+  ['Alcance',p.scope,...(combined?[]:p.checks)],
+  ['Nota adjunta · Sin interpretar por las reglas',r.context||'Sin documentación adicional.'],
+  ['Análisis local sin IA',r.summary,count,'La prioridad indica por dónde empezar a revisar. Una observación no basta para declarar un incumplimiento.'],
+  ...(r.coverage||[]).map(c=>['Perfil · '+profileById(c.id).title,
+   c.observed+' observados · '+c.unknown+' por verificar',c.summary,
+   'Hallazgos relacionados · '+r.findings.flatMap((f,i)=>f.profileIds.includes(c.id)?[number(i)]:[]).join(', '),
+   ...profileById(c.id).checks,profileById(c.id).limits]),
   ...r.findings.map((f,i)=>['Hallazgo '+(i+1),f.title,status(f)+' · Prioridad '+priorities[f.severity],
+   profileNames(f),
    locationLabel(f.location)+(f.location?' · En Easy Twin, abre el hallazgo '+number(i)+' de esta revisión y pulsa «Ver en escena».':''),f.observation,
    ...(f.objects||[]).map(o=>'Objeto · '+o.name+' ('+o.id+')'),'Medida propuesta · '+f.action,
    f.proposal?'Borrador 3D disponible · '+proposalName(f.proposal):'']),
-  ['Revisión de Copilot',r.ai||'Sin revisión de Copilot.'],
+  ...(r.ai?[['Revisión de Copilot',r.aiProvider||'',r.ai]]:[]),
   ['Evidencias que conviene comprobar',...p.evidence],
   ['Referencias consultables',...sources(p).map(s=>s.title+'\n'+s.url)]
  ]
@@ -77,7 +84,7 @@ function printReport(r){
  try{window.print()}finally{article.remove()}
 }
 
-export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,locate:locateFinding,unlocate}){
+export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,service,locate:locateFinding,unlocate}){
  const dialog=document.createElement('dialog')
  dialog.id='safetyPanel'
  dialog.setAttribute('aria-labelledby','safetyTitle')
@@ -97,15 +104,25 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
  </div>
  <div id="safetyMain">
   <div class="sfSetup">
+   <fieldset class="sfMode"><legend>Modo de análisis</legend>
+    <div>
+     <label><input type="radio" name="safetyMethod" value="local" checked><span>${icon('ScanSearch',15)}Sin IA</span></label>
+     <label><input type="radio" name="safetyMethod" value="ai"><span>${icon('Sparkles',15)}Con IA · Copilot</span></label>
+    </div>
+   </fieldset>
    <label for="safetyProfile">Perfil de revisión</label>
-   <select id="safetyProfile" autofocus>${groups.map(([group,ids])=>
+   <select id="safetyProfile" autofocus><option value="all">${esc(allProfiles.title)}</option>${groups.map(([group,ids])=>
     `<optgroup label="${group}">${ids.map(profileById).filter(Boolean).map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</optgroup>`
    ).join('')}</select>
+   <div class="sfLocal">
+    <button id="safetyRun" class="btn accent">${icon('ScanSearch',16)}Analizar escena sin IA</button>
+    <button id="safetyAll" class="btn muted">${icon('ListChecks',16)}Analizar los ${profiles.length} perfiles sin IA</button>
+    <p id="safetyMethodInfo" aria-live="polite"></p>
+   </div>
    <div id="safetyScope"></div>
    <label for="safetyContext">País, uso y documentación <small>Opcional</small></label>
-   <textarea id="safetyContext" rows="4" maxlength="3000" spellcheck="false" placeholder="España, 2026. Célula de paletizado. Extracto de un plano o del procedimiento de acceso…" aria-describedby="safetyPrivacy"></textarea>
-   <p id="safetyPrivacy">Omite claves y datos sensibles. El análisis local usa la escena. Copilot podrá leer el contexto cuando le pidas la revisión.</p>
-   <button id="safetyRun" class="btn accent">${icon('ScanSearch',16)}Analizar escena</button>
+   <textarea id="safetyContext" rows="2" maxlength="3000" spellcheck="false" placeholder="España, 2026. Célula de paletizado…" aria-describedby="safetyPrivacy"></textarea>
+   <p id="safetyPrivacy">La nota se adjunta al informe. Las reglas no interpretan el texto. Omite claves y datos sensibles.</p>
    <p class="sfTip">${icon('Info',14)}Los cambios 3D son borradores y requieren tu aprobación.</p>
    <div id="safetySources"></div>
   </div>
@@ -116,14 +133,18 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
  document.body.append(dialog)
  const select=q('#safetyProfile'),context=q('#safetyContext'),results=q('#safetyResults'),note=q('#safetyNotice')
  const inspect=q('#safetyInspect'),main=q('#safetyMain')
- let filter='all',mode=null,busy=false,lastReport='',displayedKey='',markerVisible=false,request=0
+ const localButton=q('[name="safetyMethod"][value="local"]'),aiButton=q('[name="safetyMethod"][value="ai"]')
+ let filter='all',scope='all',mode=null,busy=false,lastReport='',displayedKey='',markerVisible=false,request=0
+ const inScope=f=>scope==='all'||f.profileIds?.includes(scope)
+ const visible=f=>inScope(f)&&(filter==='all'||f.status===filter)
  function notice(value='',error=false){
   note.textContent=value
   note.classList.toggle('sfError',error)
  }
  function matched(){
   const {report:r}=read()
-  return r&&select.value===r.profile.id&&context.value.trim()===(r.context||'').trim()?r:null
+  if(!r||select.value!==r.profile.id||context.value.trim()!==(r.context||'').trim())return null
+  return r.ai&&!aiButton.checked?{...r,ai:'',aiProvider:''}:r
  }
  function relevant(){
   const r=matched()
@@ -133,6 +154,18 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
  function key(r){return r?JSON.stringify([r.profile.id,r.at,r.context]):''}
  function setup(p){
   select.title=p.title
+  const ai=aiButton.checked
+  const svc=service?.()
+  const method=ai?'con IA':'sin IA'
+  q('#safetyRun').innerHTML=icon(ai?'Sparkles':'ScanSearch',16)+'Analizar escena '+method
+  q('#safetyAll').innerHTML=icon(ai?'Sparkles':'ListChecks',16)+'Analizar los '+profiles.length+' perfiles '+method
+  dialog.classList.toggle('sfWithAI',ai)
+  q('#safetyMethodInfo').textContent=!ai?'Las reglas se ejecutan en este navegador. El análisis local no envía datos a Copilot.':
+   svc?.local?'Al pulsar Analizar, '+svc.name+' recibirá el informe local y tu nota como texto. La revisión es de solo lectura. Puedes elegir proveedor y modelo en Copilot.':
+   'La IA requiere el editor local y Codex o Claude Code en tu PC. Abre Iniciar Axis.cmd. En la web puedes analizar sin IA.'
+  q('#safetyPrivacy').textContent=ai?'Con IA, tu nota se incluye en la consulta. Omite claves y datos sensibles.':'La nota se adjunta al informe. Las reglas no interpretan el texto. Omite claves y datos sensibles.'
+  q('#safetyRun').hidden=p.id==='all'
+  q('#safetyAll').className='btn '+(p.id==='all'?'accent':'muted')
   q('#safetyScope').innerHTML=`<h3>${esc(p.title)}</h3><p>${esc(p.scope)}</p>`
   q('#safetySources').innerHTML=`<details><summary>${icon('BookOpen',14)}Fuentes del perfil (${sources(p).length})${icon('ChevronRight',14)}</summary>
     ${sources(p).map(({title,url})=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink',13)}${esc(title)}</a>`).join('')}
@@ -145,7 +178,8 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
  function finding(f,i,disabled){
   return `<article class="sfFinding" id="sfFinding${i}" tabindex="-1">
     <div class="sfMeta"><span>${number(i)} · ${status(f)}</span>${severity(f)}</div>
-    <h4>${esc(f.title)}</h4><p>${esc(f.observation)}</p>
+    <h4>${esc(f.title)}</h4>
+    ${f.profileIds?'<p class="sfOrigins">'+esc(profileNames(f))+'</p>':''}<p>${esc(f.observation)}</p>
     ${f.objects?.length?`<div class="sfTargets">${f.objects.map((o,j)=>
      `<button data-focus="${i}" data-idx="${j}" ${disabled} title="Enfocar ${esc(o.name)}" aria-label="Enfocar ${esc(o.name)}">${icon('Focus',14)}<span>${esc(o.name)}</span></button>`).join('')}</div>`:''}
     <p class="sfAction"><b>Qué revisar</b> ${esc(f.action)}</p>
@@ -165,36 +199,49 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
    return `<button ${f.location?'data-locate':'data-article'}="${i}" ${f.location?disabled:''} title="${esc(label)}" aria-label="${esc(label)}">${icon(f.location?'MapPin':'FileText',13)}${number(i)}</button>`
   }).join('')}</div>`
  }
+ function scopePicker(r){
+  const detail=r.coverage.find(c=>c.id===scope)
+  return `<div class="sfAllProfiles">
+    <label for="sfScope">Filtrar informe por perfil</label>
+    <select id="sfScope"><option value="all">Todos los perfiles · ${r.findings.length} hallazgos únicos</option>
+     ${r.coverage.map(c=>`<option value="${esc(c.id)}" ${scope===c.id?'selected':''}>${esc(c.title)} · ${c.observed+c.unknown}</option>`).join('')}
+    </select>
+    <p>${detail?esc(profileById(scope).limits):'Los hallazgos compartidos se cuentan una vez. Los filtros solo cambian la vista. La descarga incluye los nueve perfiles.'}</p>
+   </div>`
+ }
  function render(){
   const p=profileById(select.value),r=matched()
+  const chosen=scope!=='all'&&r?.coverage?profileById(scope):p
   const disabled=r?.stale?'disabled':''
-  const checks=`<h3>${icon('ListChecks',17)}Criterios de revisión</h3>${list(p.checks)}`
-  const evidence=`<h3>${icon('ClipboardList',17)}Evidencias que conviene comprobar</h3>${list(p.evidence)}`
+  const checks=`<h3>${icon('ListChecks',17)}${p.id==='all'?'Perfiles incluidos':'Criterios de revisión'}</h3>${list(p.checks)}`
+  const evidence=`<h3>${icon('ClipboardList',17)}Evidencias que conviene comprobar</h3>${list(chosen.evidence)}`
   displayedKey=key(r)
   q('#safetyExport').hidden=!r||!!mode
-  q('#safetyRun').innerHTML=r?icon('RefreshCw',15)+'Repetir análisis':icon('ScanSearch',16)+'Analizar escena'
   if(!r){
    results.innerHTML=`<div class="sfKicker">Antes del análisis</div>${checks}${evidence}
     <div class="sfBounds"><b>Límites de la revisión</b><p>${esc(p.limits)}</p><p>${limits}</p></div>`
    return
   }
   const filters=[['all','Todos'],['observed','Observados'],['unknown','Por verificar']]
-  const matches=(f,k)=>k==='all'||f.status===k
-  results.innerHTML=`<div class="sfKicker">Informe local · ${esc(date(r))}</div>
+  const combined=!!r.coverage
+  const matches=(f,k)=>inScope(f)&&(k==='all'||f.status===k)
+  results.innerHTML=`<div class="sfKicker">${r.ai?'Informe local y revisión de Copilot':'Informe local sin IA'} · ${esc(date(r))}</div>
    ${r.stale?`<p class="sfStale">${icon('TriangleAlert',16)}${stale}</p>`:''}
    <h3 id="safetySummary">${esc(r.summary)}</h3>
    <div class="sfMetrics">${metrics(r).map(([k,v])=>`<span>${k} <strong>${v}</strong></span>`).join('')}</div>
-   <div class="sfCopilot">
-    ${r.ai?`<h3>${icon('Sparkles',16)}Revisión de Copilot</h3>${shortcuts(r,disabled)}<div class="sfAI">${esc(r.ai)}</div>`:''}
-    <button id="safetyAsk" class="btn muted" ${disabled}>${icon('Sparkles',16)}${r.ai?'Volver a consultar a Copilot':'Pedir revisión a Copilot'}</button>
-    <p>Enviarás el informe y el contexto como texto al proveedor seleccionado, Codex o Claude Code. La respuesta es orientativa.</p>
-   </div>
+   ${r.ai?`<div class="sfCopilot"><h3>${icon('Sparkles',16)}Revisión de Copilot · ${esc(r.aiProvider||'IA')}</h3>${shortcuts(r,disabled)}<div class="sfAI">${esc(r.ai)}</div></div>`:''}
+   ${combined?scopePicker(r):''}
    <div class="sfFilters" role="group" aria-label="Filtrar hallazgos">${filters.map(([k,label])=>
     `<button data-filter="${k}" aria-pressed="${k===filter}">${label} · ${r.findings.filter(f=>matches(f,k)).length}</button>`).join('')}</div>
    <p class="sfHelp">La prioridad indica por dónde empezar a revisar. Las observaciones por sí solas no demuestran un incumplimiento.</p>
-   ${r.findings.map((f,i)=>matches(f,filter)?finding(f,i,disabled):'').join('')||'<p class="sfEmpty">No hay hallazgos en esta selección. Comprueba también la documentación y la instalación real.</p>'}
-   <details><summary>${icon('ListChecks',15)}Criterios aplicados${icon('ChevronRight',14)}</summary>${list(p.checks)}</details>
-   ${evidence}<div class="sfBounds"><b>Límites de la revisión</b><p>${esc(p.limits)}</p><p>${limits}</p></div>`
+   ${r.findings.map((f,i)=>visible(f)?finding(f,i,disabled):'').join('')||'<p class="sfEmpty">No hay hallazgos en esta selección. Comprueba también la documentación y la instalación real.</p>'}
+   <details><summary>${icon('ListChecks',15)}Criterios de revisión${icon('ChevronRight',14)}</summary>${list(chosen.checks)}</details>
+   ${evidence}<div class="sfBounds"><b>Límites de la revisión</b><p>${esc(chosen.limits)}</p><p>${limits}</p></div>`
+  if(combined)q('#sfScope').onchange=e=>{
+   scope=e.target.value;filter='all'
+   render()
+   q('#sfScope').focus({preventScroll:true})
+  }
  }
  function validPreview(){
   const r=matched(),{previewId}=read()
@@ -204,7 +251,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
  function showArticle(i){
   if(!matched()?.findings[i])return
   const selector='#sfFinding'+i
-  if(!q(selector)){filter='all';render()}
+  if(!q(selector)){filter=scope='all';render()}
   const card=q(selector)
   card?.focus({preventScroll:true})
   card?.scrollIntoView({block:'nearest'})
@@ -235,9 +282,11 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
     select.value=r.profile.id
     context.value=r.context||''
     displayedKey=lastReport=source
-    filter='all'
+    aiButton.checked=!!r.ai;localButton.checked=!r.ai
+    filter=scope='all'
     setup(r.profile)
    }
+   if(!visible(f))filter=scope='all'
    notice()
    setMode({kind:'location',id,key:source})
    return result
@@ -267,7 +316,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
    return
   }
   const f=r.findings[i]
-  const stops=r.findings.map((item,k)=>item.location?k:-1).filter(k=>k>=0)
+  const stops=r.findings.map((item,k)=>item.location&&visible(item)?k:-1).filter(k=>k>=0)
   const position=stops.indexOf(i)
   const previous=stops[position-1],next=stops[position+1]
   q('#safetyTitle').textContent='Hallazgo '+number(i)+' · Seguridad'
@@ -278,6 +327,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
    </div>
    <div class="sfMeta"><span>${status(f)}</span>${severity(f)}</div>
    <h3 aria-live="polite">${esc(f.title)}</h3>
+   ${f.profileIds?'<p class="sfOrigins">'+esc(profileNames(f))+'</p>':''}
    <p class="sfWhere">${icon('MapPin',14)}${esc(locationLabel(f.location))}</p>
    <p>${esc(f.observation)}</p>
    <p class="sfAction"><b>Medida propuesta</b>${esc(f.action)}</p>
@@ -340,7 +390,8 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
   if(key(r)!==lastReport)context.value=r?.context||''
   lastReport=key(r)
   select.value=p.id
-  filter='all'
+  aiButton.checked=!!r?.ai&&r.profile.id===p.id;localButton.checked=!aiButton.checked
+  filter=scope='all'
   setup(p)
   notice()
   setMode(null)
@@ -352,8 +403,14 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
   render()
  }
  select.value=profileById('robots')?'robots':profiles[0].id
+ aiButton.onchange=localButton.onchange=()=>{
+  notice()
+  setup(profileById(select.value))
+  render()
+  results.scrollTop=0
+ }
  select.onchange=()=>{
-  filter='all'
+  filter=scope='all'
   notice()
   setup(profileById(select.value))
   render()
@@ -383,13 +440,25 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
    if(button.id==='safetyBack')return back()
    if(button.id==='safetyFold')return fold(!inspect.hidden)
    if(button.dataset.article!=null)return showArticle(Number(button.dataset.article))
-   if(button.id==='safetyRun'){
-    const r=audit(select.value,context.value.trim())
-    lastReport=key(r);filter='all'
+   if(button.id==='safetyRun'||button.id==='safetyAll'){
+    const withAI=aiButton.checked
+    if(withAI&&!event.isTrusted)return
+    const r=audit(button.id==='safetyAll'?'all':select.value,context.value.trim())
+    select.value=r.profile.id;setup(r.profile)
+    lastReport=key(r);filter=scope='all'
     render()
     results.scrollTop=0
     results.focus({preventScroll:true})
     results.scrollIntoView({block:'nearest'})
+    if(withAI){
+     close()
+     try{await ask(event)}catch(e){
+      if(read().report===r){
+       if(!dialog.open)open(r.profile.id)
+       notice(e.message||'La IA no respondió. Conservas el informe local.',true)
+      }
+     }
+    }
     return
    }
    if(button.id==='safetyDownload')return download(matched())
@@ -402,10 +471,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,loc
    }
    if(!event.isTrusted)return
    const r=relevant()
-   if(button.id==='safetyAsk'){
-    close()
-    try{await ask()}catch(e){if(!dialog.open)open();throw e}
-   }else if(button.dataset.locate!=null){
+   if(button.dataset.locate!=null){
     await locate(r.findings[button.dataset.locate].id)
    }else if(button.dataset.focus!=null){
     const target=r.findings[button.dataset.focus].objects[button.dataset.idx]

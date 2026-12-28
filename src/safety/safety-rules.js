@@ -198,7 +198,17 @@ export const profiles = [
  }
 ]
 
+// Combined scope is a way to run the existing profiles, not another standard.
+export const allProfiles={
+ id:'all',title:'Todos los perfiles · '+profiles.length,
+ scope:'Evalúa la misma pose con las reglas locales de todos los perfiles. Agrupa las observaciones compartidas y separa la evidencia que falta.',
+ checks:profiles.map(p=>p.title+' — '+p.scope),
+ evidence:[...new Set(profiles.flatMap(p=>p.evidence))],
+ sources:[...new Map(profiles.flatMap(p=>p.sources).map(s=>[s.url,s])).values()],
+ limits:'Los perfiles incluyen marcos de referencia y legislación con ámbitos distintos. Comprueba qué requisitos corresponden a tu instalación.'
+}
 export function getProfile(id){
+ if(id==='all')return allProfiles
  const profile=profiles.find(item=>item.id===id)
  if(!profile)throw Error('Selecciona un perfil de revisión válido.')
  return profile

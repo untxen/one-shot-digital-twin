@@ -37,6 +37,16 @@ assert.ok(bounds.min.x>-.448&&bounds.max.x<.448)
 // graduations, against the wet diameter used by the liquid simulation.
 const detail=root.getObjectByName('Escala_volumetrica').geometry.attributes.position
 const stripe=root.getObjectByName('Bloqueo_de_valvula').geometry.attributes.position
+// Ray-test the mounted thermometer after all material batches have merged.
+// The nominal 20 °C pointer must be in front of the white enamel dial.
+const angle=-Math.PI/4
+const face=(x,r,z)=>root.localToWorld(new T.Vector3(x,-r,z+.277)
+ .applyAxisAngle(new T.Vector3(0,0,1),angle))
+for(const [x,z,material] of [[-.011,.011,'Bloqueo_de_valvula'],[.011,.011,'Escala_volumetrica']]){
+ const eye=face(x,.45,z)
+ const ray=new T.Raycaster(eye,face(x,.3,z).sub(eye).normalize())
+ assert.equal(ray.intersectObjects(opaque,false)[0]?.object.material.name,material)
+}
 for(const angle of [Math.PI/6,-Math.PI/3]){
  const points=(a,r)=>{
   const out=[]

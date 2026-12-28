@@ -53,6 +53,7 @@ const details=new Map([
  ['eplan','?panel=wiring&sample=1'],
  ['alcance','?reach=1'],
  ['seguridad','?panel=safety&profile=robots'],
+ ['seguridad-local','?panel=safety&profile=all&run=1'],
  ['seguridad-3d','?panel=safety&profile=robots&locate=2'],
  ['flujo-persona','?demo=factory&program=operario'],
  ['personas','?people=1'],
@@ -82,14 +83,14 @@ for(const [group,id,label,note,url] of gallery){
 const host={showModal(){this.open=true}}
 const openGallery=mountGallery({host,esc:x=>x,icon:()=>''})
 openGallery('Seguridad')
-assert.match(host.innerHTML,/3 de 53/)
-assert.equal((host.innerHTML.match(/<section>/g)||[]).length,3)
+assert.ok(host.innerHTML.includes('4 de '+gallery.length))
+assert.equal((host.innerHTML.match(/<section>/g)||[]).length,4)
 openGallery()
 assert.ok(host.open)
 const factoryTab=host.innerHTML.indexOf('data-filter="Fábrica"')
 const safetyTab=host.innerHTML.indexOf('data-filter="Seguridad"')
 assert.ok(factoryTab>=0&&safetyTab>factoryTab&&safetyTab<host.innerHTML.indexOf('data-filter="Física"'))
-for(const id of ['alcance','seguridad','seguridad-3d'])assert.equal(gallery.find(entry=>entry[1]===id)?.[0],'Seguridad')
+for(const id of ['alcance','seguridad','seguridad-3d','seguridad-local'])assert.equal(gallery.find(entry=>entry[1]===id)?.[0],'Seguridad')
 for(const url of ['?share=1','?panel=clamp','?viewer=cpu'])assert.ok(host.innerHTML.includes('href="'+url+'"'))
 assert.ok(host.innerHTML.includes('https://github.com/untxen/one-shot-digital-twin/blob/main/docs/VISITAS.md'))
 const click=dataset=>host.onclick({target:{closest:()=>({dataset,hasAttribute:()=>false})}})
@@ -115,7 +116,7 @@ host.querySelector=s=>s==='.galleryList'?results:counter
 const search=value=>host.oninput({target:{type:'search',value}})
 click({filter:'Todo'})
 search('Safety')
-assert.equal(counter.textContent,'3 de '+gallery.length)
+assert.equal(counter.textContent,'4 de '+gallery.length)
 results.scrollTop=42
 click({gallery:String(gallery.findIndex(row=>row[1]==='seguridad-3d'))})
 click({gallery:'-1'})

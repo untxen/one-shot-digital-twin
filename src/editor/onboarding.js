@@ -57,10 +57,10 @@ export const guideSteps=[
   text:'Selecciona el brazo y activa <strong>Alcance del robot → Mostrar cúpula</strong> en el inspector. Compara radios en <strong>Vista → Alcance de robots</strong>. En <strong>Simular</strong>, arrastra el objetivo para probar la cinemática inversa.'
  },
  {
-  title:'Análisis de seguridad',category:'Revisión de la escena',icon:'ShieldCheck',
+  title:'Análisis de seguridad',category:'Revisión de la escena · Alt + S',icon:'ShieldCheck',
   photos:[['seguridad','Análisis'],['seguridad-3d','Zona roja']],
   targets:['#openSafety','header [data-act="safety"]','#nav [data-act="Física"]','#nav [data-act="compact"]'],
-  text:'Con <kbd>Alt + S</kbd>, elige uno de los 9 perfiles y pulsa <strong>Analizar escena</strong>. <strong>Ver en escena</strong> enfoca la zona roja. Pide una revisión a Copilot o descarga el informe. Las cúpulas de alcance <strong>no certifican distancias de seguridad</strong>.'
+  text:'Elige <strong>Sin IA</strong> (por defecto) o <strong>Con IA · Copilot</strong>. Pulsa <strong>Analizar</strong> para uno o los 9 perfiles. Se aplican reglas y, con IA, se pide a Codex o Claude Code del PC que revise el texto. <strong>Ver en escena</strong> enfoca la zona roja. El informe <strong>no certifica la seguridad</strong>.'
  },
  {
   title:'Ilumina la nave',category:'Iluminación',icon:'Sun',image:'luces',

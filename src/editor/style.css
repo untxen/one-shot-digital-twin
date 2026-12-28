@@ -622,7 +622,10 @@ body.walking #stage:active{cursor:grabbing}
 .gallerySearch output{white-space:nowrap;min-width:55px;font-variant-numeric:tabular-nums;color:#c0c6d1;font-size:12px}
 .galleryEmpty{grid-column:1/-1;text-align:center;padding:36px 0}
 .galleryEmpty button{margin:auto}
-#gallery .galleryList{grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));align-content:start;height:min(690px,calc(92dvh - 106px));min-height:0}
+#gallery .galleryList{grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));grid-auto-rows:max-content;align-content:start;height:min(690px,calc(92dvh - 106px));min-height:0}
+@media(min-width:1060px){#gallery .galleryList:has(section:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+#gallery .galleryList section{display:flex;flex-direction:column}
+#gallery .galleryList section>div{flex:1}
 @media(max-width:940px){
  #gallery[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
  #gallery .galleryDetail{grid-row:2/-1}
@@ -722,3 +725,11 @@ body.visitMode #walkTop strong{display:none}
 @media(max-width:1400px){body.visitMode #walkRoom{top:68px}body.visitMode #walkLightPanel{top:120px;max-height:calc(100% - 140px)}}
 @media(max-width:580px){body.visitMode #walkRoom{top:55px}#walkHud #walkFull{display:none}#walkHud #walkLightPanel{max-height:calc(100% - 134px)}.visitMode #walkTools button{padding:0 5px}}
 @media(max-width:430px){body.visitMode #walkMapToggle{display:none}#walkLightPanel label{grid-template-columns:95px 1fr 48px}}
+footer #viewportFPS{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:4px;width:81px;height:20px;border-radius:5px;border:1px solid #ffffff0f;background:#ffffff06;color:#a6a9b5;font-size:10px;font-weight:600;letter-spacing:.025em;cursor:help;white-space:nowrap}
+footer #viewportFPS b{min-width:3ch;text-align:right;font-size:12px;font-weight:640;font-variant-numeric:tabular-nums;letter-spacing:0}
+footer #viewportFPS.active{background:#60d7a211;border-color:#60d7a21f;color:#89dabc}
+footer #viewportFPS.active b{color:#dcfff0}
+footer #stats,footer #units{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer #engine,footer #gpu{flex:none;white-space:nowrap}
+@media(max-width:1280px){footer .hints{display:none}}
+@media(max-width:480px){footer{gap:6px;padding:0 8px}footer #engine{flex:0 1 auto;min-width:0;overflow:hidden}}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Box3,BoxGeometry,Group,Mesh,Vector3} from 'three'
-import {analyzeSafety} from '../../src/safety/safety-audit.js'
+import {analyzeSafety,analyzeAllSafety} from '../../src/safety/safety-audit.js'
 import {profiles,getProfile} from '../../src/safety/safety-rules.js'
 import {makeSafetyDraft} from '../../src/safety/safety-changes.js'
 import {buildPlant} from '../../src/factory/factory.js'
@@ -72,6 +72,9 @@ function mesh(parent,name,size,position){
 assert.equal(profiles.length,9)
 assert.throws(()=>getProfile('desconocido'))
 assert.throws(()=>analyzeSafety({profile:{id:'wrong'}}))
+assert.throws(()=>analyzeAllSafety({profiles:[]}))
+assert.throws(()=>analyzeAllSafety({profiles:[{id:'wrong'}]}))
+assert.throws(()=>analyzeAllSafety({profiles:[getProfile('ot'),getProfile('ot')]}))
 assert.throws(()=>review({root:new Group(),axis:'X',unit:1}))
 assert.throws(()=>review({root:new Group(),axis:'Z',unit:0}))
 assert.equal(review({root:new Group(),axis:'Z',unit:1}).findings[0].status,'unknown')
@@ -158,6 +161,42 @@ hazard.userData.safetyRole='hazard'
 assert.equal(review(hall,'guards').metrics.openProbes,72)
 assert.equal(review(hall,'robots').metrics.openProbes,0)
 
+// Coincident meshes with the same label are still different pieces of
+// equipment. Count inventory traversals and candidate tests on this fixture
+// to verify that each object is scanned once per call, across all profiles.
+{
+ const root=new Group(),doc={root,axis:'Z',unit:1}
+ for(const name of ['Robot','Robot','Prensa'])mesh(root,name,[.7,.7,1.8],[0,0,.9])
+ const panel=mesh(root,'Valla',[.08,4,1.8],[2,0,.9])
+ panel.geometry.computeBoundingBox()
+ const box=panel.geometry.boundingBox,contains=box.containsPoint,update=root.updateWorldMatrix
+ let traversals=0,candidates=0
+ root.updateWorldMatrix=function(...args){traversals++;return update.apply(this,args)}
+ box.containsPoint=function(...args){candidates++;return contains.apply(this,args)}
+ const result=analyzeAllSafety({doc,profiles})
+ assert.equal(traversals,1)
+ assert.equal(candidates,3)
+ assert.equal(result.metrics.probes,3*72)
+ assert.equal(result.coverage.find(p=>p.id==='robots').metrics.probes,2*72)
+ const measured=result.findings.filter(f=>f.location?.kind==='perimeter')
+ assert.equal(measured.length,3)
+ assert.equal(new Set(measured.map(f=>f.id)).size,3)
+ assert.equal(measured[0].title,measured[1].title)
+ assert.equal(measured[0].observation,measured[1].observation)
+ assert.deepEqual(measured[0].profileIds,profiles.filter(p=>['machinery','robots','guards','eu'].includes(p.id)).map(p=>p.id))
+ assert.ok(!measured[2].profileIds.includes('robots'))
+ const narrower=analyzeAllSafety({doc,profiles:[getProfile('guards'),getProfile('robots')]})
+ assert.equal(narrower.metrics.probes,3*72)
+ assert.equal(narrower.metrics.openProbes,result.metrics.openProbes)
+ assert.equal(traversals,2)
+ assert.equal(candidates,6)
+ panel.visible=false
+ const changed=analyzeAllSafety({doc,profiles})
+ assert.equal(traversals,3)
+ assert.equal(changed.metrics.openProbes,3*72)
+ assert.ok(changed.metrics.openProbes>result.metrics.openProbes)
+}
+
 const demo=assembly()
 const arm=review(demo)
 assert.equal(arm.metrics.robots,1)
@@ -184,8 +223,11 @@ gate.position.z+=2.245
 assert.ok(review(factory,'machinery').metrics.openProbes>baseline.metrics.openProbes)
 assert.ok(review(factory,'guards').findings.find(f=>f.id==='access-height').objects.some(o=>o.id===gate.uuid))
 gate.position.z-=2.245
+const signals=Object.freeze({mqtt:1,opcua:2,demo:1,token:'sensitive',ws:'sensitive',modbus:-2})
+const reports=new Map()
 for(const p of profiles){
- const result=review(factory,p.id,0,{mqtt:1,opcua:2,demo:1,token:'sensitive',ws:'sensitive',modbus:-2})
+ const result=review(factory,p.id,0,signals)
+ reports.set(p.id,result)
  assert.ok(result.findings.length>0)
  assert.ok(p.sources.every(s=>s.title&&s.url.startsWith('https://')))
  assert.ok(!JSON.stringify(result).includes('sensitive'))
@@ -196,4 +238,40 @@ for(const p of profiles){
   assert.ok(result.findings.some(f=>f.status==='unknown'))
  }
 }
+const map=new Map()
+factory.root.traverse(o=>map.set(o.uuid,o))
+const query={doc:factory,map,frame:0,signals,profiles}
+let attempted=0,all
+const blocked=()=>{attempted++;throw Error('La revisión local no usa IA ni red.')}
+const fetch=globalThis.fetch
+try{
+ globalThis.fetch=blocked
+ all=analyzeAllSafety({...query,send:blocked,ask:blocked})
+}finally{
+ globalThis.fetch=fetch
+}
+assert.equal(attempted,0)
+assert.ok(!JSON.stringify(all).includes('sensitive'))
+assert.match(all.summary,/Pose 0\./)
+assert.deepEqual(all.metrics,{...baseline.metrics,connections:3})
+assert.equal(new Set(all.findings.map(f=>f.id)).size,all.findings.length)
+assert.ok(all.findings.length<all.coverage.reduce((n,p)=>n+p.observed+p.unknown,0))
+assert.deepEqual(all.coverage.map(p=>p.id),profiles.map(p=>p.id))
+for(const f of all.findings){
+ assert.ok(f.id&&f.profileIds.length)
+ assert.deepEqual(f.profileIds,profiles.filter(p=>f.profileIds.includes(p.id)).map(p=>p.id))
+}
+// Restore each profile's complete findings from the shared result. Compare
+// the observations, placement geometry and draft proposals, not only counts.
+const contents=items=>items.map(({id,profileIds,...item})=>item).sort((a,b)=>a.title.localeCompare(b.title))
+for(const [i,{id,title}] of profiles.entries()){
+ const {summary,findings,metrics}=reports.get(id)
+ assert.deepEqual(all.coverage[i],{id,title,summary,metrics,
+  observed:findings.filter(f=>f.status==='observed').length,unknown:findings.filter(f=>f.status==='unknown').length})
+ assert.deepEqual(contents(all.findings.filter(f=>f.profileIds.includes(id))),contents(findings))
+}
+assert.deepEqual(all.findings.find(f=>f.id==='protocols').profileIds,profiles.filter(p=>['ot','nis2','nist'].includes(p.id)).map(p=>p.id))
+assert.equal(all.findings.filter(f=>f.id.startsWith('evidence-')).length,3)
+assert.deepEqual(analyzeAllSafety(query),all)
+console.log('Revisión local conjunta ·',all.coverage.length,'perfiles,',all.findings.length,'hallazgos únicos,',all.metrics.probes,'sondeos, sin IA ni red.')
 console.log('Revisión de seguridad · 9 perfiles, 3 escalas, 2 ejes, vallado abierto, parcial y cerrado, borradores inertes y perfiles OT agregados.',baseline.metrics)

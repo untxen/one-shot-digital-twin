@@ -26,7 +26,9 @@ En la barra superior, pulsa **Demos** junto a **Fábrica** y busca por nombre o 
 | --- | --- |
 | ![Cuba en el giro con el fondo sin desviar](examples/agua-base.jpg) | ![La misma ola con el fondo desviado por la superficie del agua](examples/agua-refraccion.jpg) |
 
-Al acelerar, girar y frenar, el agua forma olas que rebotan en la pared. Compara la superficie con la marca naranja de 62 L en la escala de la cuba. La válvula inferior es un detalle visual y la demostración mantiene el volumen de agua constante. **Detalle** acerca la cámara a las crestas, la espuma, las gotas y las burbujas. **MiR** recupera el plano del vehículo. La [refracción del visor](docs/LEEME.md#refracci%C3%B3n-del-agua) requiere WebGL 2 y funciona con **RT** apagado.
+Al acelerar, girar y frenar, el agua forma olas que rebotan en la pared. Compara la superficie con la marca naranja de 62 L en la escala de la cuba. El termómetro con capilar marca **20 °C** como referencia fija. La demostración mantiene el volumen constante y no simula cambios de temperatura ni el vaciado por la válvula inferior.
+
+**Detalle** acerca la cámara a las crestas, la espuma, las gotas y las burbujas. **MiR** recupera el plano del vehículo. La [refracción del visor](docs/LEEME.md#refracci%C3%B3n-del-agua) requiere WebGL 2 y funciona con **RT** apagado.
 
 ### Agua en las botellas PET
 
@@ -61,7 +63,11 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **37 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 53 demos. Esta página incluye 68 capturas y una animación con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 60 demos. Esta página incluye 76 capturas y un GIF con enlaces a las vistas y sus guías.
+
+La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
+
+El contador **FPS** junto a **WebGL** o **CPU** mide los fotogramas que dibuja el visor por segundo. En reposo muestra un guion. La frecuencia de la línea de tiempo se ajusta por separado.
 
 | [Caminar en primera persona](https://untxen.github.io/one-shot-digital-twin/?walk=1) | [Invitar a otra persona](https://untxen.github.io/one-shot-digital-twin/?share=1) |
 | --- | --- |
@@ -87,7 +93,25 @@ Para una pregunta sin escribir, marca **Enviar al terminar de hablar** con el ca
 
 El [dictado local](docs/LEEME.md#dictado-local) procesa el audio en tu PC. Cada pregunta incluye datos de la simulación y, por defecto, [una imagen del visor](docs/LEEME.md#enviar-vista-3d). Desmarca **Enviar vista 3D** para preguntar solo con texto y datos. El paseo individual permite consultar la escena. La web pública indica cómo abrir el editor local y las salas compartidas quedan aisladas del asistente.
 
-### Cuatro vistas de detalle
+### Depósitos y estaciones de embotellado
+
+Abre una captura para ver el equipo desde arriba. En los depósitos T01–T04, busca los motorreductores azules de los agitadores, las tapas con volante y el retorno desde el fondo cónico. En la sopladora, sigue la tubería desde el depósito de aire hasta las seis electroválvulas.
+
+| [T01–T04 · Depósitos de proceso](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks) | [BLOW · Soplado PET](https://untxen.github.io/one-shot-digital-twin/?detailView=blow) |
+| --- | --- |
+| [![Depósitos de acero con agitadores y tapas de inspección](examples/tanques.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks) | [![Depósito horizontal de aire con manómetro y bloque de válvulas](examples/blow.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=blow) |
+
+| [RINSE · Enjuague](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse) | [FILL · Llenado](https://untxen.github.io/one-shot-digital-twin/?detailView=fill) |
+| --- | --- |
+| [![Motor y filtro del circuito de enjuague](examples/rinse.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse) | [![Colector de llenado con retorno y tres tubos de pilotaje](examples/fill.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=fill) |
+
+| [CAP · Taponado](https://untxen.github.io/one-shot-digital-twin/?detailView=cap) | [LABEL · Etiquetado](https://untxen.github.io/one-shot-digital-twin/?detailView=label) |
+| --- | --- |
+| [![Tapones rojos en la rampa en espiral y el canal de salida](examples/cap.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=cap) | [![Banda de etiquetas entre la bobina de suministro, los rodillos y el rebobinador](examples/label.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=label) |
+
+Los indicadores de los depósitos y las piezas sobre las cinco máquinas son detalles fijos. Para ver el proceso en marcha, abre la [dosificación de las botellas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1). La [guía de cámaras](docs/LEEME.md#c%C3%A1maras-de-detalle) incluye los índices para abrir cada vista desde Copilot o MCP.
+
+### Entrada PET y expedición
 
 | [Entrada PET · rodillos A05](https://untxen.github.io/one-shot-digital-twin/?petin=1) | [Acceso de seguridad A01](https://untxen.github.io/one-shot-digital-twin/?guard=1&play=0) |
 | --- | --- |
@@ -215,7 +239,7 @@ Prueba la [demo de operarios](https://untxen.github.io/one-shot-digital-twin/?pe
 
 - **Archivos.** Abre USD, USDA, USDC y USDZ, incluidas carpetas con dependencias. Revisa capas y variantes, modifica el texto USDA y exporta la escena. Si el origen lo permite, guarda solo la capa de edición.
 - **[Catálogo](docs/LEEME.md#simready-central).** Amplía el panel inferior desde su borde superior. Elige una categoría del árbol, busca `roller conveyor` o `pallet rack` y arrastra una ficha a la escena. Las consultas al catálogo de NVIDIA en Hugging Face requieren conexión a internet.
-- **Intercambio.** La [fábrica en USDZ](examples/Nova_Cola_07.usdz) conserva las pistas de los brazos, la deformación de las mangueras y las tiras, y 21 mallas animadas de líquido. El sombreador de refracción es propio del visor. Los flujos y las conexiones se guardan por separado.
+- **Intercambio.** La [fábrica en USDZ](examples/Nova_Cola_07.usdz) conserva 30 cámaras, las pistas de los brazos, la deformación de las mangueras y las tiras, y 21 mallas animadas de líquido. El sombreador de refracción es propio del visor. Los flujos y las conexiones se guardan por separado.
 
 <details>
 <summary><strong>Modelar, animar y editar materiales</strong></summary>
@@ -351,19 +375,28 @@ El editor lee listas en CSV, TXT, TSV o XLSX. Las rutas sin coordenadas XYZ son 
 
 ### Revisión de seguridad
 
+| [Informe de los nueve perfiles sin IA](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1) | [Revisión de los nueve perfiles con Codex](docs/LEEME.md#revisi%C3%B3n-de-seguridad) |
+| --- | --- |
+| [![Informe conjunto calculado en el navegador sin IA](examples/seguridad-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1) | [![Selector Con IA · Copilot y resultado de la revisión con Codex en la aplicación local](examples/seguridad-ia.jpg)](docs/LEEME.md#revisi%C3%B3n-de-seguridad) |
+
 | [Paso 10 de la guía rápida](https://untxen.github.io/one-shot-digital-twin/?guide=safety) | [Demos de seguridad](https://untxen.github.io/one-shot-digital-twin/?gallery=safety) |
 | --- | --- |
-| [![La guía destaca el escudo de la barra superior](examples/tour-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?guide=safety) | [![Las tres demos de seguridad en el navegador](examples/demos-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?gallery=safety) |
+| [![La guía destaca el escudo de la barra superior](examples/tour-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?guide=safety) | [![Las cuatro demos de seguridad en el navegador](examples/demos-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?gallery=safety) |
 
 | [Revisar la celda robotizada](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots) | [Localizar un hallazgo](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2) |
 | --- | --- |
 | ![Perfil de celdas robotizadas con hallazgos observados y puntos por verificar](examples/seguridad.jpg) | ![Una zona roja en el visor sitúa el hallazgo en la fábrica](examples/seguridad-3d.jpg) |
 
-Pulsa el escudo **Análisis de seguridad** junto a **Flujos** o usa **Alt+S** para abrir la [revisión de una celda robotizada](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots). También puedes entrar desde **Copilot → Seguridad** o **Física → Revisión de seguridad…**. Elige un [perfil de revisión](docs/LEEME.md#revisi%C3%B3n-de-seguridad) para maquinaria, robots, resguardos, control funcional, logística móvil, marco UE y España, seguridad OT, NIS2 o NIST CSF.
+Pulsa **Análisis de seguridad** junto a **Flujos** o usa **Alt+S**. Antes de analizar, elige el modo para [un perfil o los nueve juntos](docs/LEEME.md#revisi%C3%B3n-de-seguridad).
+
+- **Sin IA** es la opción predeterminada. Las reglas se ejecutan en el navegador sobre la pose actual, sin enviar datos. Pulsa **Analizar escena sin IA** para el perfil elegido o abre [**Analizar los 9 perfiles sin IA**](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1).
+- **Con IA · Copilot** requiere [Codex o Claude Code configurado en el PC](docs/LEEME.md#elegir-proveedor-y-modelo). Al pulsar **Analizar escena con IA** o **Analizar los 9 perfiles con IA**, primero se aplican las reglas locales y después se solicita una revisión por texto. Si falla la consulta, se conserva el informe identificado como local.
+
+El informe conjunto agrupa los hallazgos comunes. Filtra por perfil o por estado, **Observados** o **Por verificar**.
 
 Pulsa **Ver en escena** para [localizar un hallazgo en la fábrica](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2). La zona roja pulsante destaca el área que conviene revisar. El enlace abre el segundo hallazgo, situado en el paletizador R02. Usa **Anterior** o **Siguiente** para recorrer los demás. Los puntos documentales se consultan en el informe.
 
-El informe se genera localmente y se descarga en Markdown. Desde Copilot o MCP, consulta el segundo hallazgo con `/safety.report {"index":2}` y localízalo con `/safety.locate {"index":2}`. La numeración empieza en 1. Si quieres una segunda lectura, puedes enviar su texto a Codex o Claude Code en una sesión aislada de solo lectura. Los cambios propuestos en la escena requieren previsualización y aprobación humana. **El informe es orientativo. No certifica una instalación ni autoriza su puesta en marcha.**
+Desde la consola de Copilot o por MCP, ejecuta `/safety.audit {"profile":"all"}`, consulta el informe con `/safety.report {"format":"markdown"}` o `/safety.report {"format":"json"}` y localiza un hallazgo con `/safety.locate {"index":2}`. Los enlaces y comandos de seguridad nunca activan la consulta a la IA. Los cambios en la escena requieren previsualización y aprobación humana. **El informe es orientativo. No certifica una instalación ni autoriza su puesta en marcha.**
 
 ## Qué necesitas
 
@@ -383,7 +416,7 @@ Easy Twin usa OpenUSD en WebAssembly, Three.js y Rapier. El navegador no ejecuta
 Se ha probado la lectura OPC UA con un servidor local que mueve un eje virtual, y MQTT y Modbus TCP con servicios de prueba. **Falta validar EtherNet/IP y TwinCAT ADS con equipos físicos.** La parada de Línea 07 solo afecta a la simulación. Revisa las [limitaciones de intercambio](docs/LEEME.md#compatibilidad) y comprueba los resultados en el motor de destino.
 
 - [Cómo se podría usar RTX nativo mediante Omniverse Kit y WebRTC](docs/RTX.md) · Estudio técnico de una futura integración
-- [Código, compilación y 72 pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [Comandos del editor](src/copilot/commands.js)
+- [Código, compilación y 74 pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [114 comandos del editor](src/copilot/commands.js)
 - [Inventario y adaptaciones de la fábrica](docs/GEOMETRIA.md) · [Fuentes y licencias de la fábrica](assets/plant/simready.txt) · [Licencias de las bibliotecas](dist/credits.txt)
 
 Los [operarios y avatares humanos](docs/PERSONAS.md) usan recursos de MakeHuman. La fábrica ficticia incorpora adaptaciones de 24 modelos de NVIDIA con licencia CC BY 4.0, del AGIBOT G2 OmniPicker con licencia Apache 2.0 y del MiR 100 del proyecto `mir_robot` de DFKI con licencia BSD de tres cláusulas. Cada modelo adicional del catálogo conserva sus propias condiciones de uso.

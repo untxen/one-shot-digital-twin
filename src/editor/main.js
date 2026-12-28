@@ -213,6 +213,10 @@ function setup(){
    if(options.has('qa'))return startAt(26,41)
    if(options.has('label')){pause();return startAt(27,1020)}
    if(options.has('machines'))return startAt(28,26)
+   if(options.has('detailView')){
+    const index=plantModule.detailViews.findIndex(v=>v[4]===options.get('detailView'))
+    if(index>=0)return startAt(plantModule.views.length+(doc.operators?.length||0)+index,26)
+   }
    if(options.has('g2'))return startAt(23,466)
    if(processIndex(options.get('process')))return processReplay(options.get('process'),options.get('slow')==='1',options.get('detail')==='1')
    if(options.get('cables')==='1')return station(12)
@@ -232,6 +236,7 @@ function setup(){
     safetyUI.action('safety.audit',{profile})
     return safetyUI.action('safety.locate',{index:+options.get('locate')})
    }
+   if(options.get('run')==='1')return safetyUI.action('safety.audit',{profile})
    return safetyUI.open(profile)
   }
   if(panel==='clamp')return openClamps()
@@ -239,6 +244,7 @@ function setup(){
   if(['layers','lighting','catalog','trace'].includes(panel))return route(panel,control(panel))
  }
  Promise.resolve().then(boot).catch(error)
+ sampleViewport=viewportMeter($('#viewportFPS'),view.renderer.domElement)
  requestAnimationFrame(animate)
 }
 function install(data){
@@ -754,7 +760,36 @@ function pause(hold=false){
  if(play){play=false;if(doc.factory&&!preview?.trial)setFrame(Math.round(frame));else frame=Math.round(frame);control('play').innerHTML=icon('Play');view.lock(false)}
  if(doc?.factory)contacts()
 }
-let last=0
+// Count completed viewport draws once, even when a frame takes multiple GPU passes.
+function viewportMeter(el,canvas){
+ const value=el.querySelector('b')
+ let start=null,latest=0,frames=0,lost=false
+ function reset(){
+  if(start===null)return
+  start=null;frames=0
+  value.textContent='—';el.classList.remove('active')
+ }
+ document.addEventListener('visibilitychange',reset)
+ canvas.addEventListener('webglcontextlost',()=>{lost=true;reset()})
+ canvas.addEventListener('webglcontextrestored',()=>{lost=false})
+ return function sample(now,drawn){
+  if(lost||document.hidden)return
+  if(!drawn){
+   if(start!==null&&now-latest>=1200)reset()
+   return
+  }
+  latest=now
+  if(start===null){start=now;return}
+  frames++
+  const elapsed=now-start
+  if(elapsed<900)return
+  const fps=1000*frames/elapsed
+  const label=fps<1?'<1':String(Math.round(fps))
+  if(value.textContent!==label){value.textContent=label;el.classList.add('active')}
+  start=now;frames=0
+ }
+}
+let last=0,sampleViewport
 function animate(now){
  requestAnimationFrame(animate)
  const dt=Math.min(.1,(now-last)/1000);last=now
@@ -787,7 +822,9 @@ function animate(now){
  if(clamps?.size&&view.dirty){clamps.update();footprints?.update()}
  walkUI?.tick(dt)
  if(view.dirty){wiringUI?.update();safetyUI?.paint();domes?.update()}
- if(!trace){if(view.dirty&&plantAO)plantAO.update(frame);view.draw()}
+ const draw=!trace&&view.dirty
+ if(draw){if(plantAO)plantAO.update(frame);view.draw()}
+ sampleViewport(performance.now(),draw)
 }
 function stopSim(keep=false){
  if(!sim)return
@@ -1082,10 +1119,11 @@ function toggleRays(on){
  updateRayStats(view.rayFPS)
  view.invalidate();return {enabled:active,fps:view.rayFPS||0}
 }
-function updateRayStats(fps){
+function updateRayStats(){
  control('rays').classList.toggle('active',!!view.liveRays)
  control('rays').setAttribute('aria-pressed',String(!!view.liveRays))
- $('#gpu').textContent=view.liveRays?'Rayos · '+(fps>0?Math.round(fps)+' FPS':'En vivo'):view.software?'Visor CPU':view.low?'WebGL 2 · Eco':'WebGL 2'
+ const gpu=$('#gpu'),label=view.liveRays?'Rayos · En vivo':view.software?'Visor CPU':view.low?'WebGL 2 · Eco':'WebGL 2'
+ if(gpu.textContent!==label)gpu.textContent=label
 }
 async function startRender(opts){
  if(sim||trace||busy)throw Error('Detén primero la operación activa.')
@@ -1565,7 +1603,7 @@ import {catalog,check,interpolate} from '../copilot/commands.js'
 import {mountFlow} from '../automation/flows/flow.js'
 import {mountPilot} from '../copilot/pilot.js'
 let openTour,showGallery,trackDriver=false,walkUI,pilotUI,processUI,machineUI,dispatchUI,signalsUI,modelsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
-function cameraList(){return [...plantModule.views,...(doc.operators||[]).map(j=>[j.title])]}
+function cameraList(){return [...plantModule.views,...(doc.operators||[]).map(j=>[j.title]),...plantModule.detailViews]}
 function station(i,slide=0){
  walkUI?.stop()
  if(!doc.factory)return
@@ -1573,8 +1611,16 @@ function station(i,slide=0){
  const changed=i!==camIndex
  camIndex=i;$('#station').value=String(i)
  const job=doc.operators?.[i-plantModule.views.length]
+ const detail=plantModule.detailViews[i-plantModule.views.length-(doc.operators?.length||0)]
  trackDriver=i===23||!!job?.camera.follow
- if(job){
+ if(detail){
+  const [,eye,aim,fov]=detail
+  view.camera.fov=fov;view.camera.zoom=1;view.camera.updateProjectionMatrix()
+  view.orbit.target.fromArray(aim)
+  view.camera.position.fromArray(eye).sub(view.orbit.target)
+   .multiplyScalar(Math.max(1,1.1/view.camera.aspect)).add(view.orbit.target)
+  view.orbit.update();view.invalidate()
+ }else if(job){
   view.camera.fov=[33,36].includes(i)?38:job.camera.fov||33
   view.camera.zoom=1;view.camera.updateProjectionMatrix()
   view.camera.position.fromArray(job.camera.position)
@@ -2022,6 +2068,7 @@ try{
    sel=object
   }),
   focus:id=>{const o=objectBy(id);select(o);view.focus(o);view.invalidate()},
+  service:()=>({name:pilotUI.provider()==='claude'?'Claude Code':'Codex',local:pilotUI.local&&location.protocol==='http:'&&location.hostname==='127.0.0.1'}),
   send:prompt=>pilotUI.reviewSafety(prompt)
  })
  const preset=new URLSearchParams(location.search).get('model')

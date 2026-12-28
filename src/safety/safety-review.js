@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {profiles,getProfile} from './safety-rules.js'
-import {analyzeSafety} from './safety-audit.js'
+import {analyzeSafety,analyzeAllSafety} from './safety-audit.js'
 import {markerLayer} from './safety-overlay.js'
 import {makeSafetyDraft} from './safety-changes.js'
 import {mountSafety,safetyReportMarkdown} from './safety-panel.js'
@@ -15,16 +15,40 @@ export function safetyPrompt(r){
  'Si hay propuestas de geometría, termina preguntando si desea previsualizar un borrador en 3D para el hallazgo concreto. Explica que el usuario puede revisarlo y añadirlo como borrador. Nunca digas que un cambio ya se aplicó o resolvió el peligro.'
  ]
  const entries=r.findings.map((f,i)=>({n:i+1,titulo:f.title.slice(0,160),prioridad:f.severity,estado:f.status,observacion:f.observation.slice(0,540),medida:f.action.slice(0,340),objetos:f.objects.slice(0,3).map(o=>o.name.slice(0,100)),borrador:f.proposal?.type}))
- const packet={perfil:r.profile,contexto:r.context,pose:r.summary,medidas:r.metrics,total:entries.length,hallazgos:entries}
+ // Give every profile a place in the shared review, even when a large
+ // scene would otherwise fill the entire message with perimeter readings.
+ let profile=r.profile
+ if(r.coverage){
+  rules.push('Cubre los nueve perfiles, cita el número de cada hallazgo tratado y agrupa los riesgos comunes. Da cuenta también de la evidencia que falta en cada marco. Los recuentos se solapan entre perfiles.')
+  profile=r.coverage.map(c=>{
+   const p=getProfile(c.id)
+   return {id:c.id,titulo:p.title,limites:p.limits,referencias:p.sources.map(s=>s.title),observados:c.observed,pendientes:c.unknown}
+  })
+  for(const entry of entries)entry.perfiles=r.findings[entry.n-1].profileIds
+ }
+ const packet={perfil:profile,contexto:r.context,pose:r.summary,medidas:r.metrics,total:entries.length,hallazgos:entries}
  const header=rules.join('\n')+'\nDATOS DE LA REVISIÓN EN JSON\n'
+ if(r.coverage&&header.length+JSON.stringify(packet).length>21900){
+  for(const entry of entries){
+   entry.objetos=entry.objetos.slice(0,1)
+   entry.observacion=entry.observacion.slice(0,240)
+   entry.medida=entry.medida.slice(0,150)
+  }
+  // Keep at least one observation for each profile first. Retain the
+  // original report numbers, even when a smaller sample is sent.
+  const first=new Set(profile.map(p=>entries.find(e=>e.perfiles.includes(p.id))))
+  entries.sort((a,b)=>Number(first.has(b))-Number(first.has(a)))
+ }
  while(entries.length&&header.length+JSON.stringify(packet).length>21900){
   entries.pop()
   packet.muestra='Se han omitido hallazgos por tamaño. Indica el número de hallazgos revisados y el total.'
  }
+ if(header.length+JSON.stringify(packet).length>22000||packet.total&&!entries.length)
+  throw Error('Reduce la nota o el número de objetos antes de solicitar la revisión con IA.')
  return header+JSON.stringify(packet)
 }
 
-export function createSafetyReview({icon,view,current,prepare,apply,focus,send,mount=mountSafety}){
+export function createSafetyReview({icon,view,current,prepare,apply,focus,send,service,mount=mountSafety}){
  const marks=markerLayer(view)
  let report=null,stamp=null,draft=null,layer=null,pendingId=null
  function unchanged(){
@@ -56,9 +80,11 @@ export function createSafetyReview({icon,view,current,prepare,apply,focus,send,m
   prepare();marks.close();clear()
   const {doc,map,revision,frame,signals,blocked}=current()
   if(blocked)throw Error('Detén la simulación antes de analizar.')
-  const result=analyzeSafety({doc,map,profile,frame,signals})
+  const result=profile.id==='all'
+   ?analyzeAllSafety({doc,map,profiles,frame,signals})
+   :analyzeSafety({doc,map,profile,frame,signals})
   stamp={doc,revision,frame,signals:JSON.stringify(signals)}
-  report={profile,context:context.trim(),at:new Date().toISOString(),ai:'',stale:false,...result}
+  report={profile,engine:'local-rules',context:context.trim(),at:new Date().toISOString(),ai:'',stale:false,...result}
   return report
  }
  function preview(id){
@@ -86,11 +112,14 @@ export function createSafetyReview({icon,view,current,prepare,apply,focus,send,m
   apply(object)
   report.stale=true
  }
- async function ask(){
+ async function ask(event){
+  if(event?.isTrusted!==true||event.type!=='click')throw Error('Selecciona Con IA y confirma el análisis en la ventana de seguridad.')
   const initial=valid()
+  const provider=service?.()?.name
   const response=await send(safetyPrompt(initial))
   if(initial!==report)return
   report.ai=response
+  report.aiProvider=provider
   ui.open(report.profile.id)
  }
  function locate(id){
@@ -102,7 +131,7 @@ export function createSafetyReview({icon,view,current,prepare,apply,focus,send,m
  function brief(r){
   return structuredClone({...r,findings:r.findings.map(({location,...f},i)=>({...f,index:i+1,localizable:!!location}))})
  }
- const ui=mount({icon,read,audit,focus,preview,confirm,clear,ask,locate,unlocate:marks.close})
+ const ui=mount({icon,read,audit,focus,preview,confirm,clear,ask,service,locate,unlocate:marks.close})
  function open(profile){prepare();ui.open(profile)}
  function reset(){ui.close();marks.close();clear();report=stamp=null}
  function action(name,p={}){

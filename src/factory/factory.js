@@ -8,6 +8,8 @@ import {operatorPanel,instruments} from './instruments.js'
 import {fitStructure,fitRacks} from './hall-details.js'
 import {installHallFittings,installSamplingTable,inspectionBench} from './realism.js'
 import {bottleKit} from './bottling/bottle-finish.js'
+import {detailVessels} from './bottling/process-vessels.js'
+import {detailMachineRoofs} from './bottling/machine-roofs.js'
 import {unzlibSync,strFromU8} from 'fflate'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {group} from '../robots/robot.js'
@@ -76,6 +78,15 @@ export const views=[
  ['Acceso de seguridad A01',[6.03,-3.45,1.25],[7.244,-2.95,.953],58],
  ['Entrada PET · A05',[-11.46,-2.655,1.67],[-11.207,-1.23,1.11],43]
 ]
+// Appended after the operator views so saved camera indices keep working.
+export const detailViews=[
+ ['T01–T04 · Depósitos de proceso',[-4.4,1.05,9.12],[-10.6,4.35,3.54],43,'tanks'],
+ ['BLOW · Soplado PET',[-10.9,-3.45,4.76],[-12.28,0,2.38],42,'blow'],
+ ['RINSE · Enjuague',[-6.3,-2.95,4.63],[-7.38,0,2.41],41,'rinse'],
+ ['FILL · Llenado',[-2.2,-2.87,4.56],[-3.444,0,2.36],42,'fill'],
+ ['CAP · Taponado',[-.56,-2.6,4.4],[-1.476,0,2.28],42,'cap'],
+ ['LABEL · Etiquetado',[1.58,-2.65,4.23],[.492,0,2.22],42,'label']
+]
 // Follow a single case through both machines, then return to the inlet.
 // Interpolate the target and the camera direction separately so the lens
 // does not pass through the tooling as it changes elevation.
@@ -104,7 +115,7 @@ export function factoryCamera(view,id=0,slide=0,frame=0){
  c.near=.04;c.far=350;c.fov=fov;c.zoom=1;c.updateProjectionMatrix();view.orbit.update();view.invalidate()
 }
 export async function factory(buildSubset){
- const res=await fetch('./plant.bin?v=1.0.0-r7')
+ const res=await fetch('./plant.bin?v=1.0.0-r8')
  if(!res.ok)throw Error('Falta el paquete de la planta.')
  return buildPlant(new Uint8Array(await res.arrayBuffer()),buildSubset)
 }
@@ -458,29 +469,11 @@ export function buildPlant(data,buildSubset){
  owner=cell('Bateria_de_mezcla',0,0,0,plant)
  box('floor',-11.7,4.41,.016,5.55,7.88,.027)
  for(const x of [-14.45,-8.97])box('yellow',x,4.4,.039,.07,7.84,.022)
- for(const [i,[x,y,r,H]] of [[-13.2,6.45,1.08,4.35],[-10.48,6.45,1.16,4.65],[-13.2,3.38,1.04,3.84],[-10.54,3.44,1.09,3.89]].entries()){
+ for(const [i,[x,y,r]] of [[-13.2,6.45,1.08],[-10.48,6.45,1.16],[-13.2,3.38,1.04],[-10.54,3.44,1.09]].entries()){
   owner=cell('Tanque_T0'+(i+1),x,y,0,plant)
   shadow(0,0,-.04,3.8,3.8)
-  for(const a of [-1,1])for(const b of [-1,1]){
-   shadow(a*.54,b*.54,-.04,.7,.7)
-   cyl('steel',a*.54,b*.54,.47,.081,.87)
-   cyl('dark',a*.54,b*.54,.072,.155,.084)
-  }
-  cyl('zinc',0,0,.7,r*.48,.6,'z',36,2.06)
-  cyl('steel',0,0,H/2+.5,r,H-1,'z',48)
-  cyl('polish',0,0,H+.125,r,.25,'z',48,.62)
-  cyl('steel',0,0,H+.29,r*.62,.102,'z',40)
-  for(let z of [1.01,1.1,H*.58,H-.07,H])ring('polish',0,0,z,r,.034)
-  cyl('zinc',0,0,H+.39,.34,.1);cyl('steel',0,0,H+.5,.25,.17)
-  cyl('blue',0,0,H+.69,.21,.26)
-  box('red',0,-r-.012,2.42,.85,.042,.48);lettering('T0'+(i+1),0,-r-.044,2.42,.53,.27)
-  for(let j=0;j<2;j++){
-   const vy=-r*.73,ux=r*.78+j*.15
-   cyl('polish',ux,vy,2.07,.057,3.51)
-   for(let z of [1.19,2.96]){cyl('zinc',ux,vy,z,.087,.094);box(j?'red':'blue',ux,vy-.12,z,.13,.24,.055)}
-  }
-  for(const z of [1.52,3.16]){cyl('dark',-.31,-r,z,.15,.13,'y');cyl('white',-.31,-r-.073,z,.127,.03,'y');pipe('dark',[-.31,-r-.097,z],[-.25,-r-.097,z+.075],.009,6)}
-  cyl('steel',-.63,0,5.23-(5.23-H)/2,.063,5.23-H)
+  for(const a of [-1,1])for(const b of [-1,1])shadow(a*.54,b*.54,-.04,.7,.7)
+  lettering('T0'+(i+1),0,-r-.044,2.42,.53,.27)
  }
  owner=cell('Colector_de_proceso',0,0,0,plant)
  for(const [i,k] of ['steel','blue','red'].entries()){
@@ -789,6 +782,8 @@ export function buildPlant(data,buildSubset){
  }
  const l=initialPlantLight()
  finish()
+ detailVessels(root)
+ detailMachineRoofs(root)
  mapFactory(root)
  const cables=installCables(root),curtain=installCurtain(root)
  const pouring=installPouring(root),dose=line.at

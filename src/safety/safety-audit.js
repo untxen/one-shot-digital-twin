@@ -225,12 +225,15 @@ function communicationAudit(id,signals){
    {id:'evidence',title,status:'unknown',severity:'medium',objects:[],action,observation:'No hay evidencia suficiente en la escena 3D ni en los nombres de protocolos.'}]}
 }
 
-export function analyzeSafety({doc,map,profile,frame,signals}){
+// A snapshot lives only for the duration of a review. Sharing it across
+// profiles avoids scanning the scene again or retaining stale world poses.
+function analyzeProfile({doc,map,profile,frame,signals},snapshot){
  const id=profile?.id
  if(['ot','nis2','nist'].includes(id))return communicationAudit(id,signals)
  if(!['machinery','robots','guards','controls','mobile','eu'].includes(id))throw Error('Perfil de revisión desconocido.')
- const axes=coordinates(doc)
- const inv=inventory(doc,map),{robots,hazards,guards,gates,stops,vehicles,people,joints}=inv
+ const axes=snapshot.axes??=coordinates(doc)
+ const inv=snapshot.inventory??=inventory(doc,map)
+ const {robots,hazards,guards,gates,stops,vehicles,people,joints}=inv
  const metrics={robots:robots.length,guards:guards.length,gates:gates.length,stops:stops.length,vehicles:vehicles.length,people:people.length,joints}
  const findings=[]
  let summary='Pose '+(Number.isFinite(frame)?frame:'actual')+'. Objetos visibles identificados por nombre, articulaciones y metadatos. Los borradores se excluyen. La prioridad orienta la revisión, sin certificar cumplimiento.'
@@ -242,7 +245,8 @@ export function analyzeSafety({doc,map,profile,frame,signals}){
   if(!items.length)findings.push({id:'missing',title:'Sin equipos identificados para el sondeo',severity:'medium',status:'unknown',objects:[],
    observation:'No se reconocen equipos con geometría visible en este perfil.',action:'Comprobar visibilidad, jerarquía, unidades y nombres de robots y zonas peligrosas antes de repetir.'})
   for(const item of items.slice(0,24)){
-   const scan=perimeter(item,inv.panels,axes)
+   if(!snapshot.scans.has(item))snapshot.scans.set(item,perimeter(item,inv.panels,axes))
+   const scan=snapshot.scans.get(item)
    metrics.probes+=scan.total
    metrics.openProbes+=scan.count
    const cobot=/cobot|syncro10/i.test(name(item.o))
@@ -272,4 +276,46 @@ export function analyzeSafety({doc,map,profile,frame,signals}){
   observation:'El archivo 3D no acredita jurisdicción, fechas, uso previsto, modificaciones ni responsables.',
   action:'Determinar el régimen aplicable y revisar el expediente, la evaluación de riesgos, las instrucciones y los registros de puesta en servicio.'})
  return {summary,findings,metrics}
+}
+
+export function analyzeSafety(options){
+ return analyzeProfile(options,{scans:new Map()})
+}
+
+export function analyzeAllSafety({doc,map,frame,signals,profiles}){
+ if(!Array.isArray(profiles)||!profiles.length)throw Error('Selecciona al menos un perfil de revisión.')
+ const snapshot={scans:new Map()},coverage=[],metrics={},unique=new Map()
+ for(const profile of profiles){
+  if(coverage.some(p=>p.id===profile?.id))throw Error('Perfil de revisión repetido.')
+  const {id,title}=profile
+  const report=analyzeProfile({doc,map,profile,frame,signals},snapshot)
+  const {summary,findings}=report
+  const observed=findings.filter(f=>f.status==='observed').length
+  coverage.push({id,title,summary,metrics:report.metrics,observed,unknown:findings.length-observed})
+  // Inventory and connection counts describe the same installation.
+  Object.assign(metrics,report.metrics)
+  for(const finding of findings){
+   const {title,observation,action,objects}=finding
+   const key=JSON.stringify([title,observation,action,objects.map(o=>o.id).sort()])
+   if(!unique.has(key)){
+    // Each communication profile has its own documentary evidence request.
+    const keyId=finding.id==='evidence'?'evidence-'+id:finding.id
+    unique.set(key,{...finding,id:keyId,profileIds:[]})
+   }
+   unique.get(key).profileIds.push(id)
+  }
+ }
+ // The robots profile omits other hazards. Count the union of measured
+ // objects, even when the last profile covered only a subset.
+ if(snapshot.scans.size){
+  metrics.probes=metrics.openProbes=0
+  for(const scan of snapshot.scans.values()){
+   metrics.probes+=scan.total
+   metrics.openProbes+=scan.count
+  }
+ }
+ const findings=[...unique.values()]
+ const summary='Pose '+(Number.isFinite(frame)?frame:'actual')+'. Revisión local de '+coverage.length+' perfiles, con '+findings.length+' hallazgos distintos. '+
+  'La geometría visible y los perfiles de comunicación configurados aportan indicios. Comprueba los recorridos completos, las funciones de seguridad y la documentación de la instalación. Esta revisión no certifica el cumplimiento.'
+ return {summary,findings,metrics,coverage}
 }

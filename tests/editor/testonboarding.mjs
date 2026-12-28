@@ -27,8 +27,12 @@ const wiring=guideSteps.find(s=>s.category.includes('EPLAN'))
 const flow=guideSteps.find(s=>s.category==='Flujos')
 assert.equal(guideSteps.length,18)
 assert.equal(profiles.length,9)
+assert.match(safety.category,/Alt \+ S/)
+const safetyText=safety.text.replace(/<[^>]*>/g,'')
+assert.match(safetyText,/^Elige Sin IA \(por defecto\) o Con IA · Copilot\. Pulsa Analizar/)
+assert.ok(safetyText.length<=250)
 for(const [step,selector,words] of [
- [safety,'#openSafety',['Alt + S',profiles.length+' perfiles','Analizar escena','Ver en escena','zona roja','Copilot','informe','cúpulas de alcance','no certifican distancias de seguridad']],
+ [safety,'#openSafety',['uno o los '+profiles.length+' perfiles','Se aplican reglas','con IA, se pide a Codex o Claude Code del PC que revise el texto','Ver en escena','zona roja','informe','no certifica la seguridad']],
  [demos,'#openDemos',['Demos','Ayuda → Galería de demos','Abrir demo']],
  [reach,'#inspector [data-act="reachToggle"]',['Alcance del robot','Mostrar cúpula','Vista → Alcance de robots','cinemática inversa']],
  [operators,'#station',['producción','calidad','CNC','almacén','Tomar control manual','Volver al puesto']],
@@ -200,6 +204,9 @@ for(const exit of [()=>key('Escape'),()=>node('.guideSkip').onclick(),()=>node('
 globalThis.localStorage={getItem(){throw Error('Storage disabled')},setItem(){throw Error('Storage disabled')}}
 open('safety')
 assert.equal(select.value,'9')
+assert.equal(node('#guideTitle').textContent,safety.title)
+assert.equal(node('#guideDescription').innerHTML,safety.text)
+assert.match(node('.guidePhoto').innerHTML,/gallery-seguridad\.jpg/)
 key('Escape')
 const fresh=await import('../../src/editor/onboarding.js?private-session')
 assert.equal(fresh.firstVisit(),true)

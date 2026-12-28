@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r7"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r8"></head>
 <body>
 <header>
  <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
@@ -79,7 +79,9 @@
   <section id="mixer" hidden></section><section id="pilot" hidden aria-label="Copilot de Axis"></section>
  </aside>
 </main>
-<footer><span class="ready" id="engine"></span><i></i><span id="stats"></span><div class="grow"></div><span class="hints"><span data-i="Mouse"></span> Orbitar <kbd>Mayús</kbd> + arrastrar para desplazar <span data-i="ZoomIn"></span> Rueda para acercar</span><div class="grow"></div><span id="units"></span><i></i><span data-i="Cpu"></span><button data-act="quality" id="gpu" title="Calidad del visor">WebGL 2</button><button data-act="help" data-i="CircleHelp" title="Atajos de teclado"></button></footer>
+<footer><span class="ready" id="engine"></span><i></i><span id="stats"></span><div class="grow"></div><span class="hints"><span data-i="Mouse"></span> Orbitar <kbd>Mayús</kbd> + arrastrar para desplazar <span data-i="ZoomIn"></span> Rueda para acercar</span><div class="grow"></div><span id="units"></span><i></i><span data-i="Cpu"></span><button data-act="quality" id="gpu" title="Calidad del visor">WebGL 2</button>
+ <output id="viewportFPS" aria-live="off" aria-label="Fotogramas por segundo del visor" title="Fotogramas dibujados por segundo en el visor. La línea de tiempo tiene su propia frecuencia. En reposo se muestra un guion."><span data-i="Gauge"></span><b>—</b> FPS</output>
+ <button data-act="help" data-i="CircleHelp" title="Atajos de teclado"></button></footer>
 <div id="popup" hidden></div><div id="toast" hidden></div>
 <dialog id="gallery" aria-label="Galería de demos"></dialog>
 <dialog id="models" aria-label="Editor de modelos FMI y FMU"></dialog>
@@ -87,5 +89,5 @@
 <dialog id="modal"></dialog>
 <input type="file" hidden id="files" multiple><input type="file" hidden id="folder" multiple webkitdirectory>
 <input type="file" id="hdrInput" hidden accept=".hdr,.exr,.png,.jpg,.jpeg">
-<script type="module" src="start.js?v=1.0.0-r7"></script>
+<script type="module" src="start.js?v=1.0.0-r8"></script>
 </body></html>
