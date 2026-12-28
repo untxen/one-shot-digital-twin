@@ -1,5 +1,8 @@
 import {modelPresets,properties,runtime} from './model-runtime.js'
 import {exportFMU,inspectFMU} from './fmu.js'
+import {toBlocks} from './model-blocks.js'
+import {mountDiagram} from './model-diagram.js'
+import {drawScope} from './model-scope.js'
 const roles={input:'Entrada',parameter:'Parámetro',state:'Estado',output:'Salida'}
 const num=v=>typeof v==='number'?String(+v.toPrecision(6)):'—'
 const store='axis.model.v1'
@@ -8,15 +11,17 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
  const bt=(id,ic,title,cls='')=>`<button data-md="${id}" class="${cls}">${icon(ic,15)}${title}</button>`
  const opts=(pairs,value)=>Object.entries(pairs).map(([v,s])=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(s)}</option>`).join('')
  const optList=(a,v)=>opts(Object.fromEntries(a.map(x=>[x,x])),v)
- let draft,dirty=false,info,history=[],lastDraw=0,current='edit',page=0
+ let draft,dirty=false,info,history=[],lastDraw=0,current='blocks',page=0
  try{const local=localStorage.getItem(store);if(local)engine.configure(JSON.parse(local))}catch{}
  host.innerHTML=`<div class="title">${icon('ChartSpline',19,'#ff934c')} Modelos FMI <span class="mdTag">FMI 2.0 · Co-Simulation</span><div class="grow"></div>
  ${bt('load','FolderOpen','Abrir FMU / JSON')+bt('json','FileJson','JSON')+bt('fmu','Download','Exportar FMU','muted')}
  <button data-md="close" aria-label="Cerrar modelos">${icon('X')}</button></div>
  <input id="mdFile" type="file" accept=".json,.fmu,.xml" hidden>
- <div class="mdStrip"><button data-md="edit">Ecuaciones</button><button data-md="links">Enlaces 3D</button><button data-md="meta">Interfaz FMI</button><div class="grow"></div>
- <select id="mdPreset" aria-label="Ejemplo de modelo"><option value="">Nuevo o ejemplo…</option><option value="blank">Modelo vacío</option><option value="tank">Depósito de llenado</option><option value="motor">Motor de la cinta</option></select></div>
- <section id="mdEdit"><div class="mdName"><input id="mdName" aria-label="Nombre del modelo" maxlength="90"><div class="grow"></div><label>Paso (s) <input id="mdStep" type="number" min=".0001" step=".001" max="1"></label>${bt('add','Plus','Variable','muted')+bt('apply','Check','Validar y aplicar','muted')}</div>
+ <div class="mdStrip">${bt('blocks','Workflow','Bloques')}<button data-md="edit">Ecuaciones</button><button data-md="links">Enlaces 3D</button><button data-md="meta">Interfaz FMI</button><div class="grow"></div>
+ <select id="mdPreset" aria-label="Ejemplo de modelo"><option value="">Nuevo o ejemplo…</option><option value="filters">Filtros en paralelo</option><option value="blank">Modelo vacío</option><option value="tank">Depósito de llenado</option><option value="motor">Motor de la cinta</option></select></div>
+ <div class="mdName" id="mdCommon"><input id="mdName" aria-label="Nombre del modelo" maxlength="90"><div class="grow"></div><label>Paso (s) <input id="mdStep" type="number" min=".0001" step=".0001" max="1"></label>${bt('add','Plus','Variable','muted')+bt('apply','Check','Validar y aplicar','muted')}</div>
+ <section id="mdBlocks" hidden></section>
+ <section id="mdEdit">
  <div class="mdScroll"><table><thead><tr><th>Tipo</th><th>Variable</th><th>Unidad</th><th>Inicial</th><th>Ecuación</th><th>Valor actual</th><th></th></tr></thead><tbody id="mdRows"></tbody></table></div>
  <div class="mdHint">Estado = derivada por segundo &nbsp; · &nbsp; Salida = valor calculado &nbsp; · &nbsp; <code>t &nbsp; pi &nbsp; + − * / ^ &nbsp; sin cos exp sqrt abs min max pow</code></div></section>
  <section id="mdLinks" hidden><div class="mdHint">Las entradas leen variables de Señales durante la simulación. Para estados y salidas, elige un destino en la escena. El valor se multiplica por la ganancia y se suma el sesgo.</div>
@@ -25,13 +30,21 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
  <section id="mdMeta" hidden><div class="mdName" id="mdInfo"></div>
  <div class="mdScroll"><table><thead><tr><th>Referencia</th><th>Variable</th><th>Causalidad</th><th>Tipo</th><th>Variabilidad</th><th>Unidad</th><th>Inicial</th></tr></thead><tbody id="mdVariables"></tbody></table></div>
  <div class="mdName"><span id="mdPages"></span>${bt('prev','ChevronLeft','Anterior')+bt('next','ChevronRight','Siguiente')}<div class="grow"></div>${bt('reopen','Pencil','Editar ecuaciones','accent')}</div><div class="mdHint" id="mdOrigin"></div></section>
- <div id="mdScope"><div class="mdRun"><strong>Monitor</strong><select id="mdPlot" aria-label="Variable de la gráfica"></select><output id="mdLive"></output><div class="grow"></div>
+ <div id="mdScope"><div class="mdRun"><strong>Monitor</strong><select id="mdPlot" aria-label="Variable de la gráfica"></select><output id="mdLive"></output><select id="mdCompare" aria-label="Comparar con otra variable"></select><output id="mdCompareLive"></output><div class="grow"></div>
  ${bt('csv','Download','CSV')+bt('reset','RotateCcw','Reiniciar')+bt('step','StepForward','Paso')+bt('play','Play','Probar','accent')+bt('sync','Link','Simular en 3D','muted')}</div>
  <svg id="mdGraph" viewBox="0 0 960 150" role="img" aria-label="Evolución temporal"></svg></div>
  <div class="mdFoot"><span id="mdStatus" role="status"></span><div class="grow"></div><span id="mdClock"></span></div>`
  const get=q=>host.querySelector(q),btn=k=>get('[data-md="'+k+'"]')
  const status=(s,bad=false)=>{$('#mdStatus').textContent=s;$('#mdStatus').classList.toggle('bad',bad)}
  const fail=e=>{status(e.message,true);if(!host.open)notice(e.message)}
+ const diagram=mountDiagram({root:$('#mdBlocks'),icon,esc,status,
+  changed:blocks=>{draft.blocks=blocks;changed()},
+  monitor:name=>{try{commit();$('#mdPlot').value=name;channels();draw()}catch(e){fail(e)}}
+ })
+ function channels(second=$('#mdCompare').value){
+  const names=draft.variables.map(r=>r.name).filter(n=>n!==$('#mdPlot').value)
+  $('#mdCompare').innerHTML=opts({'':'Comparar…',...Object.fromEntries(names.map(x=>[x,x]))},second)
+ }
  function renderRows(){
   $('#mdName').value=draft.name;$('#mdStep').value=draft.step
   $('#mdRows').innerHTML=draft.variables.map(({name,role,unit,start,expr},i)=>{
@@ -42,31 +55,34 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
    <td data-value>—</td><td><button data-md="del" aria-label="Eliminar variable ${i+1}">${icon('X',14)}</button></td></tr>`
   }).join('')
  }
- function refreshDraft(){
+ function refreshDraft(keep=false){
   dirty=false;draft=structuredClone(engine.model)
   const plot=$('#mdPlot'),names=draft.variables.map(r=>r.name)
-  const choice=names.includes(plot.value)?plot.value:draft.variables.findLast(v=>v.role==='output')?.name||names[0]
+  const filters=!keep&&names.includes('baja')&&names.includes('alta')
+  const choice=filters?'baja':names.includes(plot.value)?plot.value:draft.variables.findLast(v=>v.role==='output')?.name||names[0]
   plot.innerHTML=optList(names,choice)
+  channels(filters?'alta':keep?$('#mdCompare').value:'')
   renderRows()
+  diagram.load(draft.blocks||toBlocks(draft),keep)
  }
  function remember(){
   try{localStorage.setItem(store,JSON.stringify(engine.model))}catch{status('No se pudo guardar en el navegador. Descarga el JSON.',true)}
  }
  function changed(){
-  engine.run('paused');dirty=true;info=null
-  status('Cambios sin aplicar. Valida las ecuaciones para reiniciar el modelo.')
+  engine.run('paused');dirty=JSON.stringify(draft)!==JSON.stringify(engine.model);info=null
+  status(dirty?'Cambios pendientes. Pulsa Validar y aplicar o Probar.':'Modelo validado · Runge–Kutta de orden 4')
   draw()
  }
- function loadModel(model,keep=false,save=true){
+ function loadModel(model,keep=false,save=true,tab=model.blocks?'blocks':'edit'){
   const first=engine.configure(model)
   if(!keep)engine.links.clear()
   info=null;history=[first]
-  refreshDraft();status('Modelo validado · Runge–Kutta de orden 4')
+  refreshDraft(keep);status('Modelo validado · Runge–Kutta de orden 4')
   if(save)remember()
-  switchTab('edit')
+  switchTab(tab)
   return first
  }
- function commit(){if(dirty)loadModel(draft,true)}
+ function commit(){if(dirty)loadModel(draft,true,true,current)}
  function sample(v,force=false){
   if(v.time===history.at(-1)?.time)history.pop()
   if(force||!history.length||v.time-history.at(-1).time>=.035)history.push(v)
@@ -78,26 +94,18 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
   if(!host.open)return
   lastDraw=performance.now()
   const {time,values}=engine.read(),name=$('#mdPlot').value
-  const unit=engine.model.variables.find(r=>r.name===name)?.unit||''
+  const second=$('#mdCompare').value
+  const reading=n=>!n?'':dirty?'—':(num(values[n])+' '+(engine.model.variables.find(r=>r.name===n)?.unit||'')).trim()
   const running=engine.mode!=='paused',linked=engine.mode==='linked'
   btn('play').innerHTML=running?icon('Pause')+'Pausar':icon('Play')+'Probar'
   btn('sync').disabled=linked&&simulating()
   $('#mdClock').textContent=(linked?(simulating()?'Vinculado a Simular':'Esperando a Simular'):running?'Vista previa':'Pausa')+' · '+time.toFixed(4)+' s'
   $('#openModels').classList.toggle('on',running||host.open)
   host.querySelectorAll('[data-value]').forEach((el,i)=>el.textContent=dirty?'—':num(values[draft.variables[i].name]))
-  $('#mdLive').textContent=dirty?'—':num(values[name])+' '+unit
-  const graph=$('#mdGraph')
-  if(dirty||!name||!history.length){graph.innerHTML='';return}
-  const minT=running?Math.max(history[0].time,time-30):history[0].time,maxT=Math.max(minT+1,time),samples=history.filter(r=>r.time>=minT)
-  const nums=samples.map(r=>r.values[name])
-  nums.push(values[name])
-  let lo=Math.min(...nums),hi=Math.max(...nums)
-  const gap=(hi-lo)*.09||Math.abs(lo)*.07||1
-  lo-=gap;hi+=gap
-  const X=t=>86+852*(t-minT)/(maxT-minT),Y=y=>120-104*(y-lo)/(hi-lo)
-  const grid=Array.from({length:5},(_,i)=>`<path stroke="#333842" d="M86 ${16+26*i}h852 M${86+213*i} 16v104"/><text x="76" y="${20+i*26}" text-anchor="end">${num(hi-(hi-lo)*i/4)}</text><text x="${86+i*213}" y="139" text-anchor="middle">${+(minT+(maxT-minT)*i/4).toFixed(2)} s</text>`).join('')
-  const line=samples.map(r=>[X(r.time).toFixed(2),Y(r.values[name]).toFixed(2)].join(',')).join(' ')+' '+X(time)+','+Y(values[name])
-  graph.innerHTML=`<defs><linearGradient id="mdGradient" x2="0" y2="1"><stop stop-color="#55d6c3" stop-opacity=".18"/><stop offset="1" stop-color="#55d6c3" stop-opacity="0"/></linearGradient></defs>${grid}<polygon fill="url(#mdGradient)" points="${X(samples[0]?.time??time)},120 ${line} ${X(time)},120"/><polyline fill="none" stroke="#62dbc8" stroke-linejoin="round" stroke-width="2.5" points="${line}"/><circle cx="${X(time)}" cy="${Y(values[name])}" r="4" fill="#91ebdc"/>`
+  $('#mdLive').textContent=reading(name)
+  $('#mdCompareLive').textContent=reading(second)
+  if(current==='blocks')diagram.sample(dirty?{}:values)
+  if(current!=='meta')drawScope($('#mdGraph'),history,{time,values,running},dirty?[]:[name,second].filter(Boolean))
  }
  function portPanel(){
   const name=$('#mdPort').value,v=engine.model.variables.find(x=>x.name===name)
@@ -128,24 +136,32 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
   else btn('fmu').disabled=btn('json').disabled=false
   if(tab==='links')mappings()
   current=tab
-  for(const key of ['edit','links','meta']){
+  host.classList.toggle('mdBlocksOpen',tab==='blocks')
+  $('#mdCommon').hidden=tab!=='edit'&&tab!=='blocks'
+  btn('add').hidden=tab!=='edit'
+  for(const key of ['blocks','edit','links','meta']){
    btn(key).classList.toggle('active',tab===key)
+   btn(key).setAttribute('aria-pressed',String(tab===key))
    $('#md'+key[0].toUpperCase()+key.slice(1)).hidden=tab!==key
   }
   $('#mdScope').hidden=tab==='meta'
+  if(tab==='blocks'&&host.open&&!dirty)diagram.fit()
+  if(tab==='edit'&&draft.blocks)status('Ecuaciones de los bloques. Al editar las fórmulas se reconstruirá el diagrama con bloques de fórmula.')
   draw()
  }
 function action(name,p={}){
   if(name==='model.open'){
-   if(p.preset)loadModel(modelPresets[p.preset],false,false)
+   if(p.preset)loadModel(modelPresets[p.preset],false,false,p.tab||(p.preset==='filters'?'blocks':'edit'))
+   else if(p.tab&&p.tab!==current)commit()
    if(p.plot!==undefined){
     if(!engine.model.variables.some(v=>v.name===p.plot))throw Error('Variable desconocida · '+p.plot)
     $('#mdPlot').value=p.plot
-    current='edit'
+    channels()
+    if(current==='meta')current='edit'
    }
    if(!host.open)host.showModal()
-   $('#openModels').classList.add('on');switchTab(current)
-   return {open:true,plot:$('#mdPlot').value,samples:history.length}
+   $('#openModels').classList.add('on');switchTab(p.tab||current)
+   return {open:true,tab:current,plot:$('#mdPlot').value,samples:history.length}
   }
   if(name==='model.preset'||name==='model.set')return loadModel(name==='model.set'?p.model:modelPresets[p.preset])
   if(name==='model.get')return {model:engine.model,links:[...engine.links.values()],mode:engine.mode,...engine.read()}
@@ -193,6 +209,14 @@ function action(name,p={}){
   const el=e.target,k=el.dataset.k
   if(k){
    const v=draft.variables[+el.closest('tr').dataset.row]
+   // A hand-edited equation supersedes the expression generated by a block.
+   // Keep the visual graph for simple input/parameter and unit changes.
+   if(draft.blocks){
+    const node=draft.blocks.nodes.find(n=>n.name===v.name)
+    if(k==='unit'&&node)node.unit=el.value
+    else if(k==='start'&&node&&Object.hasOwn(node,'start'))node.start=el.valueAsNumber
+    else delete draft.blocks
+   }
    v[k]=k==='start'?el.valueAsNumber:el.value
    if(k==='role'){if(!v.expr)v.expr='0';renderRows()}
   }else if(el.id==='mdName')draft.name=el.value
@@ -200,7 +224,10 @@ function action(name,p={}){
   else return
   changed()
  })
- $('#mdPreset').onchange=safe(e=>{const key=e.target.value;e.target.value='';if(key)loadModel(modelPresets[key])})
+ $('#mdPreset').onchange=safe(e=>{
+  const key=e.target.value;e.target.value=''
+  if(key)loadModel(modelPresets[key],false,false,key==='filters'||current==='blocks'?'blocks':'edit')
+ })
  $('#mdFile').onchange=safe(async e=>{
   const f=e.target.files[0];e.target.value=''
   if(!f)return
@@ -213,7 +240,8 @@ function action(name,p={}){
   status(parsed.model?'FMU cargada · puedes editar sus ecuaciones':'Interfaz abierta para inspección · solo lectura')
  })
  $('#mdPort').onchange=portPanel
- $('#mdPlot').onchange=draw
+ $('#mdPlot').onchange=()=>{channels();draw()}
+ $('#mdCompare').onchange=draw
  host.addEventListener('click',safe(async e=>{
   const b=e.target.closest('button[data-md]')
   if(!b)return
@@ -221,6 +249,7 @@ function action(name,p={}){
   if(key==='close'){host.close();return}
   if(key==='load'){$('#mdFile').click();return}
   if(key==='del'||key==='add'){
+   delete draft.blocks
    if(key==='add'){
     if(draft.variables.length>=48)throw Error('El límite es de 48 variables.')
     let i=1
@@ -231,11 +260,12 @@ function action(name,p={}){
    if(key==='add')get('#mdRows tr:last-child [data-k="name"]').select()
    return
   }
-  if(key==='edit'||key==='reopen'){switchTab('edit');return}
+  if(key==='reopen'){switchTab(draft.blocks?'blocks':'edit');return}
+  if(key===current)return
   if(key==='prev'||key==='next'){page+=key==='next'?100:-100;metadata();return}
   commit()
   switch(key){
-   case 'links':case 'meta':switchTab(key);break
+   case 'blocks':case 'edit':case 'links':case 'meta':switchTab(key);break
    case 'apply':remember();status('Modelo validado y guardado en este navegador.');break
    case 'play':action('model.run',{enabled:engine.mode==='paused'});break
    case 'sync':

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import {Group,PerspectiveCamera,Scene} from 'three'
 import {createWalkBridge} from '../../src/copilot/pilot.js'
 import {mountWalkPilot,walkSpeech} from '../../src/copilot/walk-pilot.js'
+import {mountWalk} from '../../src/visits/walk.js'
 
 // Feed PCM into the exact same controller as the two microphone buttons.
 let mic,utterance,cancelled=0,stopped=0,transcripts=[],errors=[],posts=0
@@ -123,11 +125,17 @@ assert.equal(ends,2)
 
 // Minimal DOM for the public notice and local text path, with a hostile
 // response string. Only the text nodes can change, never the DOM structure.
-const original={document:globalThis.document,window:globalThis.window,Option:globalThis.Option}
+const original={document:globalThis.document,window:globalThis.window,Option:globalThis.Option,
+ matchMedia:globalThis.matchMedia,fetch:globalThis.fetch,location:globalThis.location}
 class Element extends EventTarget{
- constructor(){super();this.nodes={};this.hidden=false;this.value='';this.classList={toggle(){}}}
+ constructor(){super();this.nodes={};this.hidden=false;this.value='';this.children=[];this.style={};this.classList={toggle(){},add(){},remove(){}}}
  append(...nodes){for(const node of nodes)this.nodes['#'+node.id]=node}
  prepend(...nodes){this.append(...nodes)}
+ insertBefore(node){this.append(node)}
+ getContext(){return null}
+ closest(selector){return selector.split(',').includes('#'+this.id)?this:null}
+ setPointerCapture(){}
+ getBoundingClientRect(){return {left:0,top:0,width:1280,height:720}}
  remove(){}
  contains(el){return el===this||Object.values(this.nodes).includes(el)}
  focus(){document.activeElement=this}
@@ -166,7 +174,93 @@ try{
  panel.dispose()
  panel.open()
  assert.ok(!panel.active)
+ // Exercise the real walk, Copilot and shared chat handlers. Only the DOM,
+ // browser pointer lock and the other visitor are simulated.
+ globalThis.matchMedia=()=>({matches:false})
+ globalThis.location={origin:'https://test.invalid'}
+ const pose={x:0,y:0,yaw:0,pitch:0}
+ globalThis.fetch=async()=>({ok:true,json:async()=>({slot:1,remaining:60,frame:1,self:pose,
+  peer:{...pose,x:4,slot:2,age:0,wave:0,session:11}})})
+ for(const shared of [false,true]){
+  const stage=new Element(),host=new Element(),camera=new PerspectiveCamera()
+  const doc=globalThis.document=Object.assign(new EventTarget(),{createElement:()=>new Element(),
+   body:new Element(),getElementById:()=>new Element(),pointerLockElement:null})
+  const fire=(target,type,data={})=>{
+   const e=Object.assign(new Event(type,{cancelable:true}),data)
+   target.dispatchEvent(e)
+   return e.defaultPrevented
+  }
+  const key=code=>fire(doc,'keydown',{code})
+  const click=()=>{for(const t of ['pointerdown','pointerup','click'])fire(stage,t,{pointerId:1,pointerType:'mouse',button:0,clientX:240,clientY:100})}
+  const lock=()=>{doc.pointerLockElement=stage;fire(doc,'pointerlockchange')}
+  doc.exitPointerLock=()=>{doc.pointerLockElement=null;fire(doc,'pointerlockchange')}
+  const view={camera,scene:new Scene(),host,grid:{},root:new Group(),orbit:{},tr:{},shade:'material',
+   renderer:{domElement:stage},lock(b){this.locked=b},layout(){},invalidate(){}}
+  const walk=mountWalk({view,icon:()=>'',playing:()=>false,prepare(){},getPilot:()=>ui,
+   visitToken:shared?'test-room':''})
+  const controls=host.querySelector('#walkHud')
+  const free=()=>{
+   assert.ok(walk.active&&!controls.hidden)
+   assert.equal(walk.read().mouse,'free')
+   assert.equal(doc.pointerLockElement,null)
+   assert.equal(key('Tab'),false,'Un Tab libre conserva la navegación por teclado')
+  }
+  try{
+   await walk.action({enabled:true,...pose})
+   if(!shared){
+    for(const mode of ['locked','edge','pending'])for(const via of ['Tab','click']){
+     let requests=0
+     stage.requestPointerLock=()=>{
+      requests++
+      if(mode==='locked')lock()
+      if(mode==='edge')fire(doc,'pointerlockerror')
+     }
+     click()
+     assert.equal(requests,1)
+     if(mode!=='pending')assert.equal(walk.read().mouse,mode)
+     const yaw=walk.read().yaw
+     if(mode==='edge')fire(doc,'pointerout',{pointerType:'mouse',clientX:1280,clientY:300})
+     if(mode==='locked')fire(doc,'mousemove',{movementX:21,movementY:5})
+     walk.tick(.04)
+     if(mode!=='pending')assert.notEqual(walk.read().yaw,yaw)
+     if(via==='Tab')assert.ok(key('Tab'))
+     else click()
+     if(mode==='pending')lock() // A late browser grant must be relinquished.
+     free()
+     const stationary=walk.read()
+     fire(doc,'mousemove',{movementX:31,movementY:5})
+     walk.tick(.04)
+     assert.deepEqual(walk.read(),stationary)
+    }
+    // Dispatch the HUD capture phase, then the original button action.
+    stage.requestPointerLock=undefined
+    click()
+    assert.equal(walk.read().mouse,'edge')
+    const map=controls.querySelector('#walkMap'),toggle=controls.querySelector('#walkMapToggle')
+    const e=new Event('click',{cancelable:true})
+    Object.defineProperty(e,'target',{value:toggle})
+    if(controls.dispatchEvent(e))toggle.onclick(e)
+    assert.ok(map.hidden)
+    free()
+   }else await new Promise(resolve=>setImmediate(resolve))
+   stage.requestPointerLock=lock
+   click()
+   assert.equal(walk.read().mouse,'locked')
+   const talk=controls.querySelector(shared?'#visitChat':'#walkPilot')
+   assert.ok(talk.hidden)
+   assert.equal(key(shared?'KeyV':'KeyT'),false)
+   assert.equal(walk.read().mouse,'locked')
+   assert.ok(key(shared?'KeyT':'KeyV'))
+   free()
+   assert.equal(talk.hidden,false)
+   const field=talk.querySelector(shared?'#visitChatInput':'#wpDraft')
+   assert.equal(doc.activeElement,field)
+   if(shared)assert.equal(field.readOnly,false)
+  }finally{walk.stop()}
+  assert.equal(view.camera,camera)
+ }
 }finally{Object.assign(globalThis,original)}
+console.log('Paseo · Tab y segundo clic con captura nativa, pendiente o por bordes, mapa, V para Copilot y T para chat')
 console.log('Copilot del paseo · dictado y voz simulados, modelo, respuesta en texto, sesión aislada, 7 comandos bloqueados y cancelación al cerrar')
 
 // Explicit, optional integration test against the user's local bridge. Only

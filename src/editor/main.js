@@ -432,6 +432,7 @@ function paint(m){
  return true
 }
 function inspector(){
+ if(sim&&robot)return
  const container=$('#inspector'),top=container.scrollTop
  if(!sel){container.innerHTML='<div class="empty">Selecciona un objeto para editar sus propiedades.</div>';return}
  const o=sel,u=o.userData,j=u.joint,b=u.body,m=groupMat(o),reach=domes?.forObject(o)
@@ -685,7 +686,7 @@ function contacts(){
  const el=$('#contacts'),s=(preview||sim)?.stats
  if(!doc.factory)return
  const hit=s?.driven||0
- const hold=play&&doc.line?.status?.().reason
+ const hold=(play||sim?.line)&&doc.line?.status?.().reason
  const msg=hold?'PET · Pausa':s?(hit?'Impactos · '+hit:(play||sim?'Física activa':'Pausa')):''
  if(el.textContent!==msg){el.textContent=msg;el.classList.toggle('hit',!!hit)}
  el.title=hold||'';if(!hold)el.title=s?.last.length?'Último contacto · '+s.last.join(' / '):'Contactos del vehículo con la carga'
@@ -793,30 +794,45 @@ let last=0,sampleViewport
 function animate(now){
  requestAnimationFrame(animate)
  const dt=Math.min(.1,(now-last)/1000);last=now
+ const lineWorld=sim?.line?sim:null
  if(visitMode){
   const n=walkUI?.roomFrame?.()
   if(n!=null){
    if(frame>doc.end*.9&&n<doc.end*.1)for(const job of doc.operators||[])job.nextShift?.()
    setFrame(n)
   }
- }else if(play){
-  const elapsed=dt*(preview?.trial?(preview.rate||1):rate*(processUI?.rate||1))
-  let n=!preview?.trial&&doc.line?.advance?doc.line.advance(frame,elapsed,doc.fps,doc.gravity):frame+doc.fps*elapsed
+ }else if(play||lineWorld){
+  // The production cycle and its kinematic colliders share the same clock.
+  // Only one Rapier world can own a frame, including at the loop boundary.
+  const world=lineWorld||preview
+  const elapsed=dt*(world?.trial?(world.rate||1):rate*(processUI?.rate||1))
+  let n=!world?.trial&&doc.line?.advance?doc.line.advance(frame,elapsed,doc.fps,doc.gravity):frame+doc.fps*elapsed
   const wrap=n>doc.end&&loop
-  if(n>doc.end){if(loop)n=doc.start;else pause(true)}
-  if(wrap&&doc.factory&&!preview?.trial)for(const job of doc.operators||[])job.nextShift?.()
+  if(wrap)n=doc.start
+  if(wrap&&doc.factory&&!world?.trial)for(const job of doc.operators||[])job.nextShift?.()
   setFrame(n)
-  if(preview){if(wrap)preview.reset();const done=preview.step(elapsed);contacts();if(done&&preview.trial)pause(true)}
+  if(world){
+   if(wrap)world.reset()
+   const done=world.step(elapsed)
+   contacts()
+   if(done&&world.trial)pause(true)
+  }
+  if(n>doc.end&&!loop){if(sim?.line)stopSim();else pause(true)}
  }
  modelsUI?.tick(dt)
- if(sim){sim.step(dt);if(doc.factory)contacts();updateTF();view.invalidate()}
+ // An FMI mapping may take control of an axis during tick. The production
+ // world has already advanced, so manual stepping begins on the next frame.
+ if(sim&&sim!==lineWorld){
+  if(sim.step(dt)){updateTF();view.invalidate()}
+  if(doc.factory)contacts()
+ }
  if(visiting&&play&&doc.factory&&!sim){
   visitTime=(visitTime+dt*rate)%50
   const i=Math.floor(visitTime/5),t=visitTime/5-i
   const id=[0,17,15,13,19,20,9,11,14,0][i]
   station(id,t*2-1)
  }
- const physicsDt=play&&!preview?.trial?dt*rate*(processUI?.rate||1):visitMode ? dt*.45 : dt
+ const physicsDt=(play||sim?.line)&&!preview?.trial?dt*rate*(processUI?.rate||1):visitMode ? dt*.45 : dt
  if(!trace&&doc?.curtain?.step(physicsDt)){view.invalidate();if(camIndex===14)processUI?.update(doc,frame)}
  if(!trace&&doc?.cables?.step(physicsDt))view.invalidate()
  if(clamps?.size&&view.dirty){clamps.update();footprints?.update()}
@@ -826,17 +842,43 @@ function animate(now){
  if(draw){if(plantAO)plantAO.update(frame);view.draw()}
  sampleViewport(performance.now(),draw)
 }
+function leaveRobot(){
+ view.tr.detach();view.ik=null;$('.catalogBtn').hidden=false;target.removeFromParent();robot.stop();robot=null
+ view.tr.setSpace($('#space').textContent==='Global'?'world':'local')
+ $('#right').classList.remove('robotOpen');$('#right .title').innerHTML=titleRight
+}
+function simControls(){
+ const mode=$('#simMode')
+ mode.hidden=!sim?.switchable
+ if(!mode.hidden){
+  mode.textContent=sim.line?'Control de ejes':'Reanudar línea'
+  mode.title=sim.line?'Pausar el ciclo y controlar el robot en la pose actual':'Volver a la trayectoria programada en el mismo fotograma'
+ }
+ control('simulate').title=sim?'Detener simulación (Mayús+Espacio)':'Simular física (Mayús+Espacio)'
+}
+function setProduction(automatic){
+ if(!sim?.switchable||sim.line===automatic)return
+ if(automatic){
+  leaveRobot()
+  setFrame(frame);sim.line=true;inspector();$('#inspector').inert=true
+  notice('Línea en marcha · física activa')
+ }else{
+  // Measure the chain at takeover, not at the start of the production cycle.
+  const current=makeRobot(doc,map)
+  if(!current)throw Error('No hay una cadena de ejes disponible.')
+  sim.line=false;robot=current;showRobot()
+  notice('Ciclo en pausa · control manual de ejes. Pulsa Reanudar línea para continuar.')
+ }
+ simControls();view.invalidate()
+}
 function stopSim(keep=false){
  if(!sim)return
  const record=robot&&keep?robot.links.filter(e=>{const before=e.home;return Math.abs(e.value-before)>1e-8||robot.chain(e).some(p=>Math.abs(p.value-p.home)>1e-8)}).map(e=>({o:e.b,joint:e.o,t:pose(e.b),v:e.value})):null
  for(const restore of liveState.values())restore()
  liveState.clear()
  sim.stop();sim=null;contacts()
- if(robot){
-  view.tr.detach();view.ik=null;$('.catalogBtn').hidden=false;target.removeFromParent();robot.stop();robot=null
-  view.tr.setSpace($('#space').textContent==='Global'?'world':'local')
-  $('#right').classList.remove('robotOpen');$('#right .title').innerHTML=titleRight
- }
+ if(robot)leaveRobot()
+ simControls()
  view.lock(false)
  if(record?.length)edit(()=>{for(const r of record){
   applyPose(r.o,r.t);markTransform(r.o)
@@ -847,17 +889,24 @@ function stopSim(keep=false){
  control('simulate').innerHTML=icon('Play')+'Simular';control('simulate').classList.remove('running')
  $('#inspector').inert=false;$('#timeline').inert=false
 }
-async function simulate(free=false){
+async function simulate(free=false,manual=false){
  if(sim)return stopSim()
  if(!cat.hidden)openCatalog()
  pause()
+ const factoryLine=!!doc.factory&&!free
+ if(factoryLine&&frame>=doc.end&&!manual)setFrame(doc.start)
  if(![...map.values()].some(o=>o.userData.body?.mode==='dynamic'||o.userData.joint?.enabled))return notice('Activa un cuerpo rígido dinámico en Propiedades.')
  await run('Preparando la simulación…',async()=>{
   const rig=free?null:makeRobot(doc,map)
-  sim=await (await import('../physics/physics.js')).simulate(doc,map,rig);robot=rig
+  sim=await (await import('../physics/physics.js')).simulate(doc,map,rig,{playback:factoryLine})
+  sim.switchable=factoryLine&&!!rig
+  sim.line=factoryLine&&(!manual||!rig)
+  robot=sim.line?null:rig
   view.lock(true);header();$('#inspector').inert=true;$('#timeline').inert=true
   control('simulate').innerHTML=icon('Square')+'Detener';control('simulate').classList.add('running')
-  if(robot)showRobot();else notice('Simulación activa. Al detener se recupera la pose inicial.')
+  simControls()
+  if(robot)showRobot()
+  else notice(sim.line?'Línea en marcha · física activa':'Simulación activa. Al detener se recupera la pose inicial.')
   signalsUI?.tick(true).catch(error)
  })
 }
@@ -1022,6 +1071,7 @@ function route(a,b){
  if(busy)return
  if(trace){if(a==='exittrace'){trace.stop();trace=null;view.invalidate()}else if(a==='savetrace')trace.save();return}
  if(a==='keep'){stopSim(true);return}
+ if(a==='simMode'){setProduction(!sim?.line);return}
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
  if(a==='reach')return showReach()
  if(a==='reachToggle'&&sel)return changeReach({id:sel.uuid})
@@ -1171,7 +1221,8 @@ function keyDown(e){
 let robot=null,target=new T.Object3D(),titleRight,results=[],page=0,searchAbort,assetAbort,queryTimer
 const cat=$('#catalog')
 function showRobot(){
- if(!$('#mixer').hidden)setSide('props')
+ setSide('props')
+ if(innerWidth<=750)$('#right').classList.add('mobile')
  titleRight=$('#right .title').innerHTML
  $('#right .title').innerHTML=icon('Bot',18,'#ff934c')+'Control del robot<div class="grow"></div>'+act('zero','Reiniciar','RotateCcw')
  document.body.classList.remove('full');$('#inspector').inert=false;$('#right').classList.add('robotOpen')
@@ -1668,7 +1719,8 @@ function describe(o){
  const m=groupMat(o),u=o.userData
  return {...brief(o),position:o.position.toArray(),world:o.getWorldPosition(new T.Vector3()).toArray(),rotation:o.rotation.toArray().slice(0,3).map(T.MathUtils.radToDeg),scale:o.scale.toArray(),diameterMM:u.diameterMM,person:u.person,operator:u.operator,conveyor:u.conveyor,clamp:u.clamp,body:u.body,joint:u.joint,light:u.light&&{...u.light,color:colorHex(u.light.color)},material:m?.color&&{name:m.name,color:'#'+m.color.getHexString(),metalness:m.metalness,roughness:m.roughness},keys:u.keys?.map(k=>k.frame)}
 }
-function rigInfo(){
+function rigInfo(robotInView=robot){
+ const robot=robotInView||(sim?.line&&sim.switchable?makeRobot(doc,map):null)
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
 }
 function capturePilot(){
@@ -1700,7 +1752,7 @@ function walkContext(){
   filling:doc.line.at(frame),packing:doc.pack.at(frame),machining:doc.cnc.at(frame),pallets:doc.logistics.at(frame)}
 }
 function sceneInfo(){
- return {walk:walkUI?.read(),operators:jobList(),clamps:clamps?.list(),conveyors:conveyorList(),name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,contacts:(sim||preview)?.stats,walls:preview?.read?.(),playbackPhysics:!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,rate,playing:play,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
+ return {walk:walkUI?.read(),operators:jobList(),clamps:clamps?.list(),conveyors:conveyorList(),name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,automatic:!!sim?.line,contacts:(sim||preview)?.stats,walls:preview?.read?.(),playbackPhysics:!!sim?.line||!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,rate,playing:play||!!sim?.line,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
 }
 function transformObject(o,p){
  if(p.name?.trim()){o.userData.label=p.name.trim();if(!o.userData.orig)o.name=clean(p.name,o.parent,o)}
@@ -1802,12 +1854,15 @@ async function execute(name,p={},signal){
  if(trace&&!(name==='ui.action'&&['savetrace','exittrace'].includes(p.action)))throw Error('Cierra primero el trazado de rayos.')
  if(name==='render.live')return toggleRays(p.enabled)
  if(name==='simulation.start'){
-  if(!sim)await simulate(!!p.free)
+  if(!sim)await simulate(!!p.free,!!p.manual)
+  else if(p.manual!==undefined)setProduction(!p.manual)
   if(!sim)throw Error('Se requiere una escena con cuerpos dinámicos o articulaciones activas.')
-  return {simulating:true,robot:rigInfo()}
+  return {simulating:true,automatic:!!sim.line,robot:rigInfo()}
  }
  if(name==='simulation.stop'){stopSim(!!p.keep);return {simulating:!!sim}}
  if(name.startsWith('robot.')){
+  if(sim?.line&&name==='robot.info')return rigInfo()
+  if(sim?.line)setProduction(false)
   if(!robot)throw Error('Inicia simulation.start con un robot articulado y free=false.')
   const r=robot;let residual=0
   if(name==='robot.axis'||name==='robot.ik'){
@@ -2020,6 +2075,7 @@ function applySignal(r,value){
  const o=objectBy(r.target),key=r.property,x=Number(value)
  if(typeof value==='string'&&!value.trim()||!Number.isFinite(x)||Math.abs(x)>1e8)throw Error('Escala fuera de rango o valor no numérico.')
  if(key==='axis'){
+  if(sim.line)setProduction(false)
   const e=robot?.axes.find(a=>a.o===o)
   if(!e)throw Error('Eje inactivo. Inicia Simular con control de ejes.')
   target.position.copy(robot.set(e,x));syncRig()
@@ -2071,10 +2127,11 @@ try{
   service:()=>({name:pilotUI.provider()==='claude'?'Claude Code':'Codex',local:pilotUI.local&&location.protocol==='http:'&&location.hostname==='127.0.0.1'}),
   send:prompt=>pilotUI.reviewSafety(prompt)
  })
- const preset=new URLSearchParams(location.search).get('model')
- if(['tank','motor','blank'].includes(preset)){
-  modelsUI.action('model.open',{preset})
-  if(new URLSearchParams(location.search).get('interface')==='1')$('#models [data-md="meta"]').click()
+ const modelQuery=new URLSearchParams(location.search),openModels=modelQuery.get('panel')==='models'
+ const preset=modelQuery.get('model')||(openModels?modelQuery.get('preset'):null)
+ if(['tank','motor','blank','filters'].includes(preset)||openModels){
+  const tab=modelQuery.get('interface')==='1'?'meta':modelQuery.get('tab')
+  modelsUI.action('model.open',{preset:['tank','motor','blank','filters'].includes(preset)?preset:undefined,tab:['blocks','edit','links','meta'].includes(tab)?tab:undefined})
  }
  const program=new URLSearchParams(location.search).get('program')
  if(['line','deposit','operario'].includes(program))flowUI.action(program,{})

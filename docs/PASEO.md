@@ -4,7 +4,9 @@
 
 En la escena de fábrica pulsa **Caminar** junto a **Visita**. El visor ocupa el espacio del editor y te coloca en la pasarela peatonal a 1,64 m del suelo. La línea conserva su estado de reproducción. Si entras desde la prueba de impacto, vuelve a la planta normal.
 
-Haz clic izquierdo en el visor o pulsa **Capturar ratón**. Mueve el ratón para mirar sin mantener pulsado ningún botón. Mantén **W** y gira para seguir el pasillo. Pulsa **Esc** una vez para recuperar el cursor y usar los controles en pantalla. El paseo continúa.
+Haz clic izquierdo en el visor o pulsa **Capturar ratón**. Mueve el ratón para mirar sin mantener pulsado ningún botón. Mantén **W** y gira para seguir el pasillo. Haz otro clic en la escena o pulsa **Tab** para recuperar el cursor y usar los controles sin salir del paseo. Vuelve a hacer clic en la escena para retomar la mirada.
+
+La barra inferior muestra **V · Copilot** en el paseo individual y **T · Chat** en la sala compartida. **L · Luces** aparece en ambos. Puedes usar estos botones o pulsar la tecla indicada incluso mientras miras con el ratón. Al abrir el panel se libera el cursor automáticamente.
 
 En la nave de 35 × 20 m puedes ver a los cuatro [operarios de Nova Cola](LEEME.md#tareas-de-los-operarios). Busca la pantalla de dosificación junto a la llenadora, la balanza de control de calidad y la salida de piezas del CNC. En el extremo este, el pasillo W07 llega hasta la estantería R05, donde trabaja el operario de la carretilla. Estos personajes siguen la simulación incluso en el paseo individual.
 
@@ -15,7 +17,8 @@ En la nave de 35 × 20 m puedes ver a los cuatro [operarios de Nova Cola](LEEME.
 | Avanzar y retroceder | **W** o ↑ avanza según la dirección horizontal de la mirada. **S** o ↓ retrocede. Mirar hacia arriba o abajo conserva la altura. |
 | Desplazarte de lado | **A** o ← a la izquierda, **D** o → a la derecha. |
 | Correr | Mantén **Mayús** mientras te desplazas. |
-| Mirar sin arrastrar | Haz clic izquierdo en el visor o pulsa **Capturar ratón**. **Esc** o el clic derecho libera el cursor. |
+| Mirar sin arrastrar | Haz clic en la escena o pulsa **Clic para mirar** o **Capturar ratón**. |
+| Recuperar el cursor | Mientras miras, haz otro clic en la escena o pulsa **Tab**. También sirven **Esc** y el clic derecho. Con el cursor libre, **Tab** vuelve a recorrer los controles. |
 | Ajustar la sensibilidad | Usa los botones **−** y **+** o gira la rueda con el ratón capturado. El intervalo va de **0,25×** a **3×**. |
 | Usar el teclado para mirar | Gira con **Q** y **E** e inclina la mirada con **Re Pág** y **Av Pág**. |
 | Usar una pantalla táctil | Mantén pulsadas las flechas de la zona inferior izquierda para caminar y arrastra el dedo sobre la imagen para mirar. |
@@ -27,11 +30,11 @@ En la nave de 35 × 20 m puedes ver a los cuatro [operarios de Nova Cola](LEEME.
 | Pausar o reanudar la línea | Espacio o el botón de reproducción. Puedes caminar con la línea parada. |
 | Consultar el plano | M o el icono del mapa. La flecha verde muestra tu posición y hacia dónde miras. Los volúmenes móviles aparecen en naranja. |
 | Ir a otra zona | El selector superior incluye pasarela, llenado, embalaje, paletizado, cortina, taller CNC y almacén. |
-| Recuperar la vista anterior | Con el cursor libre, pulsa **Esc** o **Salir**. Se restauran la cámara, la cuadrícula y el modo de visualización anteriores. |
+| Recuperar la vista anterior | Con los paneles cerrados y el cursor libre, pulsa **Esc** o **Salir**. Se restauran la cámara, la cuadrícula y el modo de visualización anteriores. |
 
 Para entrar con otra persona, vuelve a la barra de la fábrica y pulsa **Compartir → Crear visita**. Usa **Copiar invitación** y envía el enlace en privado. En la [visita compartida](VISITAS.md) pulsa el lápiz junto a tu nombre para elegir **Robot**, **Hombre** o **Mujer**. Al elegir una persona, puedes ajustar la altura de **1,40 a 2,15 m**. La cámara se sitúa a la altura de sus ojos y el otro visitante ve tu avatar.
 
-Saluda con **H** o abre el chat con **T**. Pulsa **Intro** para enviar y **Esc** para cerrar el chat. Liberar el cursor con **Esc** te mantiene en la sala. Con el cursor ya libre, **Esc** o **Salir** termina tu visita. El anfitrión de la sala WebRTC debe mantener abierta su pestaña durante el recorrido.
+Saluda con **H** o abre el chat con **T**. Pulsa **Intro** para enviar y **Esc** para cerrar el chat. Haz clic en la escena para volver a mirar con el ratón. El anfitrión de la sala WebRTC debe mantener abierta su pestaña durante el recorrido.
 
 ## Un recorrido de ejemplo
 

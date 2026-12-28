@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {strToU8,strFromU8,zipSync,unzipSync} from 'fflate'
 import {exportFMU,inspectFMU} from '../../../src/automation/models/fmu.js'
 import {compileModel} from '../../../src/automation/models/model-engine.js'
+import {filterDemo,toBlocks} from '../../../src/automation/models/model-blocks.js'
 
 const xml='modelDescription.xml',json='resources/easytwin.json'
 const motor={version:1,name:'Motor "P&Q" <prueba>',step:.02,variables:[
@@ -70,3 +71,45 @@ assert.throws(()=>inspectFMU(invalid))
 assert.throws(()=>inspectFMU(zipSync({...files,[json]:strToU8(JSON.stringify({...motor,name:'bad'}))})))
 assert.throws(()=>exportFMU({...motor,variables:[{name:'bad',role:'output',expr:'eval(1)'}]}))
 console.log('FMI · 2.0 source CS round-trip, 3.x metadata, units, RK4, ZIP integrity, paths and XML entity rejection OK')
+
+// The diagram is authoritative. A stale variable table must not change the
+// FMU interface or the equations, even after moving or reconnecting blocks.
+const edited=structuredClone(filterDemo)
+edited.blocks.nodes[1].x=322.5
+edited.blocks.nodes[2].cutoff=.75
+edited.blocks.nodes[2].start=.2
+edited.blocks.edges[2].from='hp'
+edited.variables=[{role:'input',name:'obsolete',start:500}]
+const bundle=exportFMU(edited)
+const content=unzipSync(bundle)
+const imported=inspectFMU(bundle)
+const initialEngine=compileModel(edited),importedEngine=compileModel(imported.model)
+assert.deepEqual(imported.model,initialEngine.model)
+assert.deepEqual(imported.model.blocks,edited.blocks)
+assert.deepEqual(JSON.parse(strFromU8(content[json])).blocks,edited.blocks)
+assert.deepEqual(imported.variables.map(v=>v.name),initialEngine.model.variables.map(v=>v.name))
+assert.ok(!strFromU8(content[xml]).includes('obsolete'))
+const code=strFromU8(content['sources/model.c'])
+for(const [i,v] of initialEngine.model.variables.entries()){
+ if(v.role==='input')continue
+ const lhs=v.role==='state'?'k':'v'
+ assert.ok(code.includes(lhs+'['+i+'] = '+initialEngine.emitC(v.name)+';'))
+}
+for(const dt of [.005,.102,.41])assert.deepEqual(importedEngine.advance(dt),initialEngine.advance(dt))
+const table=compileModel(motor).model
+const asBlocks=inspectFMU(exportFMU({...motor,blocks:toBlocks(table)})).model
+assert.deepEqual(asBlocks.variables,table.variables)
+assert.deepEqual(compileModel(asBlocks).advance(.4),compileModel(table).advance(.4))
+const broken=structuredClone(imported.model)
+broken.blocks.edges[0].to='missing'
+assert.throws(()=>inspectFMU(zipSync({...content,[json]:strToU8(JSON.stringify(broken))})),/inexistente/)
+const many=Array.from({length:48},(_,i)=>'n'+i)
+const dense={version:1,name:'Banco completo',step:.01,variables:many.map(name=>({name,role:'state',expr:many.join('+')}))}
+const connected=toBlocks(dense)
+assert.equal(connected.edges.length,48*47)
+assert.deepEqual(inspectFMU(exportFMU({...dense,blocks:connected})).model.blocks,connected)
+const long=id=>id.padStart(64,'x')
+for(const n of connected.nodes)n.id=long(n.id)
+for(const edge of connected.edges){edge.from=long(edge.from);edge.to=long(edge.to)}
+assert.throws(()=>exportFMU({...dense,blocks:connected}),/128 KiB/)
+console.log('FMU · diagrama, coordenadas, parámetros, ecuaciones en C, puertos y señales conservados')

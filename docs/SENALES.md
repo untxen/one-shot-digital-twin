@@ -12,6 +12,14 @@ Una señal trae un dato de un equipo, del generador o de un modelo remoto. Una v
 
 El botón de reproducción de la línea temporal mueve los fotogramas de la animación. Para aplicar las señales a los objetos usa **Simular** en una escena con cuerpos dinámicos o articulaciones activas. La simulación libre desactiva el control de ejes.
 
+## Control de ejes en Nova Cola
+
+En [Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0), **Simular** arranca la línea con la física de Rapier. Si quieres observar una lectura mientras sigue la producción, elige **Solo variable**. Al aplicar una lectura a **Eje del robot**, Easy Twin pausa el ciclo en el fotograma actual y activa **Control de ejes** para que la articulación siga la señal.
+
+Para volver a la trayectoria programada, borra la asignación del eje y pulsa **Reanudar línea**. Si mantienes la asignación, la siguiente lectura aplicada al eje volverá a pausar la línea. **Detener** termina la simulación. El brazo de aprendizaje y los demás USD conservan el control directo de sus articulaciones.
+
+En un flujo o por MCP, usa `simulation.start` con `{}` para arrancar, `{"manual":true}` para controlar ejes o `{"manual":false}` para reanudar. Las órdenes `robot.axis`, `robot.tool` y `robot.ik` activan el control manual por sí mismas. Consulta la [tabla de controles](LEEME.md#simular-en-nova-cola).
+
 ## Conectar un equipo
 
 La [versión web](https://untxen.github.io/one-shot-digital-twin/) permite probar el generador, recibir WebSocket seguro y consultar un [modelo remoto](#modelo-remoto) que admita ese origen. Los conectores industriales se ejecutan en el PC mediante el servicio local.

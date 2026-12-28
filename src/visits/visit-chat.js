@@ -82,6 +82,7 @@ export function createVisitChat({bar,hud,icon,resetKeys}){
   editor();field.focus({preventScroll:true})
  }
  function hide(){
+  if(panel.hidden)return
   panel.hidden=true
   viewport?.removeEventListener('resize',fitKeyboard)
   viewport?.removeEventListener('scroll',fitKeyboard)
@@ -175,5 +176,5 @@ export function createVisitChat({bar,hud,icon,resetKeys}){
  el('Close').onclick=hide
  jump.onclick=()=>{latest();field.focus({preventScroll:true})}
  readCount(0);placeholder();editor()
- return {open,send:sendPose,receive,close,get session(){return session}}
+ return {open,hide,send:sendPose,receive,close,get session(){return session}}
 }

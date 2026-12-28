@@ -96,6 +96,7 @@ export async function simulate(doc,map,robot=null,{playback=false}={}){
    }
   }
  }catch(e){events.free();world.free();throw e}
+ const pos=new V(),rot=new Q(),worldRot=new Q()
  let acc=0
  return {
   stats,conveyors:transport.list,
@@ -115,14 +116,13 @@ export async function simulate(doc,map,robot=null,{playback=false}={}){
   step(dt){
    acc+=Math.min(.1,dt)
    const count=Math.floor(acc/world.timestep)
-   if(!count)return
+   if(!count)return false
    for(const update of gated)update()
    for(const d of drivers){
     const p=d.body.translation(),r=d.body.rotation()
     d.p.copy(p);d.r.set(r.x,r.y,r.z,r.w)
     d.o.getWorldPosition(d.nextP);d.o.getWorldQuaternion(d.nextQ)
    }
-   const pos=new V(),rot=new Q()
    for(let i=1;i<=count;i++){
     for(const d of drivers){
      d.body.setNextKinematicTranslation(pos.lerpVectors(d.p,d.nextP,i/count))
@@ -133,12 +133,19 @@ export async function simulate(doc,map,robot=null,{playback=false}={}){
     acc-=world.timestep
    }
    transport.finish(count*world.timestep)
+   // Report visible body motion independently of the timeline and IK controls.
+   // Compare local poses so the final step into sleep is still drawn.
+   let changed=false
    for(const [o,b] of moving){
     const p=b.translation(),r=b.rotation()
-    o.position.copy(o.parent.worldToLocal(new V(p.x,p.y,p.z)))
-    o.quaternion.copy(o.parent.getWorldQuaternion(new Q()).invert()).multiply(new Q(r.x,r.y,r.z,r.w))
+    o.parent.worldToLocal(pos.set(p.x,p.y,p.z))
+    o.parent.getWorldQuaternion(rot).invert().multiply(worldRot.set(r.x,r.y,r.z,r.w))
+    if(o.position.equals(pos)&&o.quaternion.equals(rot))continue
+    o.position.copy(pos);o.quaternion.copy(rot)
     o.updateMatrixWorld(true)
+    changed=true
    }
+   return changed
   },
   stop(){for(const [o,,p,r] of moving){o.position.copy(p);o.quaternion.copy(r)}transport.reset();events.free();world.free()}
  }

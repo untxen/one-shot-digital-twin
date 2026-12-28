@@ -60,19 +60,22 @@ La opción `--quick` pide un [Quick Tunnel de Cloudflare](https://developers.clo
 |---|---|
 | Caminar | **W** avanza según la orientación horizontal de la mirada, **S** retrocede y **A** y **D** te desplazan a izquierda y derecha. También sirven las flechas o los controles táctiles |
 | Correr | Mantén **Mayús** mientras te desplazas |
-| Mirar sin arrastrar | Haz clic izquierdo en el visor o pulsa **Capturar ratón**. Mueve el ratón para girar e inclinar la mirada |
+| Mirar sin arrastrar | Haz clic izquierdo en la escena o pulsa **Clic para mirar** o **Capturar ratón**. Mueve el ratón para girar e inclinar la mirada |
 | Ajustar la sensibilidad | Usa los botones **−** y **+** o la rueda con el ratón capturado, entre **0,25×** y **3×** |
 | Mirar si se bloquea la captura | Haz clic en el visor y desplaza el cursor hacia los bordes para girar. También puedes arrastrar directamente, sin hacer clic antes, o girar con **Q** y **E** |
 | Mirar en pantalla táctil | Arrastra el dedo sobre el visor |
-| Recuperar el cursor para usar los botones | Con el giro libre activo, pulsa **Esc** una vez o haz clic derecho. Sigues en la sala |
+| Recuperar el cursor para usar los botones | Mientras miras, haz otro clic en la escena o pulsa **Tab**. También sirven **Esc** y el clic derecho. Sigues en la sala |
 | Ver el plano | M |
 | Saludar a la otra persona | H o **Saludar** |
-| Abrir el chat | **Chat** junto a **Saludar**, **T** o **Intro** |
+| Abrir el chat | **T · Chat** en la barra inferior, **T** o **Intro** |
+| Ajustar tu iluminación | **L · Luces** en la barra inferior o **L**. Los cambios solo afectan a tu vista |
 | Enviar un mensaje o cerrar el chat | **Intro** envía y permite seguir escribiendo. **Esc** cierra el chat y vuelve al paseo |
 | Cambiar el nombre, el avatar o la altura | Pulsa el lápiz junto a tu nombre y elige **Guardar perfil** al terminar |
 | Oír a la otra persona | **Escuchar** |
 | Hablar | **Micrófono** y permiso del navegador |
-| Salir de la sala | Con el cursor libre y el chat cerrado, pulsa **Esc** o **Salir** |
+| Salir de la sala | Con el cursor libre y los paneles cerrados, pulsa **Esc** o **Salir** |
+
+**T** y **L** liberan el cursor automáticamente al abrir sus paneles. Cierra el panel y haz clic en la escena para retomar la mirada. El acceso **V · Copilot** está disponible en el [paseo individual](PASEO.md#gu%C3%ADa-de-voz-con-copilot).
 
 El movimiento se detiene ante obstáculos y evita al otro visitante. Los dos navegadores interpolan el movimiento entre los mensajes recibidos. La animación de cada avatar depende de su desplazamiento. Por la latencia de red pueden verse pequeñas diferencias de tiempo y posición.
 
@@ -88,7 +91,7 @@ La conversación es temporal. Se conservan en memoria hasta 40 mensajes de los �
 
 ## Nombre y voz espacial
 
-Cada participante empieza como **Visitante 1** o **Visitante 2**. En la esquina superior izquierda, pulsa el lápiz **Cambiar mi nombre y avatar**. Si tienes el ratón capturado, pulsa **Esc** una vez para liberarlo.
+Cada participante empieza como **Visitante 1** o **Visitante 2**. Si estás mirando con el ratón, pulsa **Tab** para recuperar el cursor. En la esquina superior izquierda, pulsa el lápiz **Cambiar mi nombre y avatar**.
 
 1. Escribe un alias de hasta 28 caracteres en **Tu nombre en la sala**. Deja el campo vacío para recuperar el nombre inicial. Usa un alias que quieras compartir. Los nombres los elige cada persona y no acreditan su identidad.
 2. En **Mi avatar** elige **Robot**, **Hombre** o **Mujer**. Si eliges uno de los [modelos humanos](PERSONAS.md), ajusta **Altura del avatar** entre 1,40 y 2,15 m en pasos de 1 cm. El punto de vista se adapta a la altura elegida.

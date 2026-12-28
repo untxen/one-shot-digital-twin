@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "name": "Filtros de primer orden",
+  "step": 0.005,
+  "variables": [
+    {
+      "name": "entrada",
+      "role": "input",
+      "unit": "",
+      "start": 1,
+      "expr": ""
+    },
+    {
+      "name": "paso_bajo",
+      "role": "state",
+      "unit": "",
+      "start": 0,
+      "expr": "2 * pi * 0.5 * (entrada - paso_bajo)"
+    },
+    {
+      "name": "paso_alto",
+      "role": "output",
+      "unit": "",
+      "start": 0,
+      "expr": "entrada - _mem_paso_alto"
+    },
+    {
+      "name": "baja",
+      "role": "output",
+      "unit": "",
+      "start": 0,
+      "expr": "paso_bajo"
+    },
+    {
+      "name": "alta",
+      "role": "output",
+      "unit": "",
+      "start": 0,
+      "expr": "paso_alto"
+    },
+    {
+      "name": "_mem_paso_alto",
+      "role": "state",
+      "unit": "",
+      "start": 0,
+      "expr": "2 * pi * 0.5 * (entrada - _mem_paso_alto)"
+    }
+  ],
+  "blocks": {
+    "nodes": [
+      {
+        "id": "u",
+        "type": "input",
+        "name": "entrada",
+        "unit": "",
+        "x": 30,
+        "y": 110,
+        "start": 1
+      },
+      {
+        "id": "lp",
+        "type": "lowpass",
+        "name": "paso_bajo",
+        "unit": "",
+        "x": 260,
+        "y": 32,
+        "cutoff": 0.5,
+        "start": 0
+      },
+      {
+        "id": "hp",
+        "type": "highpass",
+        "name": "paso_alto",
+        "unit": "",
+        "x": 260,
+        "y": 188,
+        "cutoff": 0.5,
+        "start": 0
+      },
+      {
+        "id": "out_lp",
+        "type": "output",
+        "name": "baja",
+        "unit": "",
+        "x": 500,
+        "y": 32
+      },
+      {
+        "id": "out_hp",
+        "type": "output",
+        "name": "alta",
+        "unit": "",
+        "x": 500,
+        "y": 188
+      }
+    ],
+    "edges": [
+      {
+        "from": "u",
+        "to": "lp",
+        "port": 0
+      },
+      {
+        "from": "u",
+        "to": "hp",
+        "port": 0
+      },
+      {
+        "from": "lp",
+        "to": "out_lp",
+        "port": 0
+      },
+      {
+        "from": "hp",
+        "to": "out_hp",
+        "port": 0
+      }
+    ]
+  }
+}

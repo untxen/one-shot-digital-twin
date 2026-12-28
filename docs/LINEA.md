@@ -6,13 +6,19 @@ El [programa](../examples/linea.axisflow.json) recorre 27 pasos y conserva el ú
 
 1. Abre Nova Cola y muestra los puestos de llenado y envasado en marcha.
 2. Lee el contador sintético `Linea.Contador` de Señales y lo guarda en `novaContador`. La [receta ST](../examples/linea.st) calcula la orientación y el recorrido del hombro según el resto del contador al dividir entre cuatro.
-3. El FANUC M-710iC/50E de R02 gira, baja, espera, sube y retorna. J1 y J2 corresponden a los índices globales 7 y 8. La pinza ensaya la trayectoria sin sujetar producto.
+3. **Simular FANUC** arranca la línea con Rapier. El nodo **Herramienta R02** usa `robot.tool` para elegir el efector y toma el control manual en ese fotograma. El FANUC M-710iC/50E de R02 gira, baja, espera, sube y retorna. J1 y J2 corresponden a los índices globales 7 y 8. La pinza ensaya la trayectoria sin sujetar producto. **Finalizar R02** detiene la simulación antes del ensayo de impacto.
 4. `factory.impact` abre la [comparación de tres muros](LEEME.md#comparaci%C3%B3n-de-impactos). Cada carril enfrenta un MiR 100 de 67 kg a doce cajas. La masa por caja es de 1 kg en el primer carril, 5 kg en el segundo y 35 kg en el tercero. `flow.monitor` espera el primer contacto directo entre vehículo y caja, el final de la reproducción o un máximo de doce segundos.
 5. El programa deja transcurrir otros 2,2 segundos, pausa la animación y lee `scene.info`. El [segundo bloque ST](../examples/parada.st) toma el mayor de los dos recuentos de contactos. La decisión muestra una parada simulada si hubo contacto o informa de la ausencia de impactos.
 
 El informe cuenta **contactos**, incluso si una caja conserva el equilibrio. Para consultar las **caídas** por carril, usa `/scene.info {}` con la prueba abierta. En `walls.lanes` cada entrada incluye `kg`, `fallen`, `total`, `hits`, velocidad del vehículo en m/s y desplazamiento medio `shift` en metros. En el grafo, después del nodo **Muestrear Rapier**, puedes usar `$fabrica.walls.lanes.0.fallen` para leer el primer muro. La captura del programa puede ser anterior a los cinco segundos que dura el [ensayo completo](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1).
 
 Para usar una señal propia, configura primero su perfil en **Señales**. Edita el nodo **Contador de línea** y cambia `profile` y `source` por los datos de tu perfil. La receta requiere un contador entero. El programa usa entradas de lectura y controla únicamente la simulación. La prueba de caída y su lógica de parada carecen de función de seguridad industrial.
+
+## Alternar entre la línea y el control de ejes
+
+En [Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0), **Simular** inicia el ciclo con la física de Rapier. Pulsa **Control de ejes** para pausar el programa de las máquinas en el fotograma actual y probar una postura por ejes o cinemática inversa. **Reanudar línea** recupera la trayectoria programada en ese fotograma. **Detener** termina la simulación.
+
+Para hacer lo mismo en tu propio flujo, añade nodos `simulation.start` con los parámetros `{}` para arrancar, `{"manual":true}` para intervenir y `{"manual":false}` para reanudar. Termina con `simulation.stop`. Los nodos `robot.axis`, `robot.ik` y `robot.tool` pasan a control manual automáticamente. También lo hacen las [señales aplicadas a ejes](SENALES.md#control-de-ejes-en-nova-cola). La lectura del contador de este ejemplo deja que la línea siga avanzando.
 
 ## Structured Text en un nodo
 
@@ -28,7 +34,7 @@ Para comprobar ambos caminos del grafo, las órdenes de los ejes, las colisiones
 
 ## Inspeccionar procesos
 
-Estos ejemplos son independientes del programa de 27 pasos. Abre Nova Cola y sal de la simulación manual. En el Copilot, usa una orden de la tabla para encuadrar la operación y arrancar la reproducción. El parámetro `slow` activa la cámara lenta a ¼×. Para recuperar la velocidad normal, pulsa **¼×** en el panel o repite la orden con `"slow":false`.
+Estos ejemplos son independientes del programa de 27 pasos. Abre Nova Cola y pulsa **Detener** si hay una simulación activa. En el Copilot, usa una orden de la tabla para encuadrar la operación y arrancar la reproducción. El parámetro `slow` activa la cámara lenta a ¼×. Para recuperar la velocidad normal, pulsa **¼×** en el panel o repite la orden con `"slow":false`.
 
 | Vista a ¼× | Orden |
 | --- | --- |

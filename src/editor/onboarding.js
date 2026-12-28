@@ -73,9 +73,9 @@ export const guideSteps=[
   text:'Vincula una variable a un eje de la escena. Prueba el banco de señales o conecta con OPC UA, MQTT o Modbus TCP. El perfil <strong>Modelo remoto</strong> permite leer el estado de otra simulación.'
  },
  {
-  title:'Modela un proceso',category:'Modelos FMI',icon:'ChartSpline',image:'modelos',
+  title:'Modela un proceso',category:'Modelos FMI',icon:'ChartSpline',image:'bloques-fmi',
   targets:['#openModels'],
-  text:'Define entradas, ecuaciones y salidas para estudiar cómo cambia una variable. En <strong>Modelos FMI</strong> también puedes abrir una <strong>FMU</strong> y consultar las variables que expone.'
+  text:'En <strong>Modelos FMI → Bloques</strong>, elige <strong>Filtros en paralelo</strong>. Conecta una salida con una entrada y pulsa <strong>Probar</strong>. Puedes ver las ecuaciones, enlazar señales 3D y exportar una FMU.'
  },
  {
   title:'Programa una secuencia',category:'Flujos',icon:'Workflow',
@@ -91,7 +91,7 @@ export const guideSteps=[
  {
   title:'Camina entre las máquinas',category:'Primera persona',icon:'Footprints',image:'paseo',
   targets:walk,
-  text:'En <strong>Fábrica → Caminar</strong>, haz clic en el visor para mirar con el ratón. Avanza con <kbd>WASD</kbd> y corre con <kbd>Mayús</kbd>. Pulsa <kbd>V</kbd> en local y activa <strong>Conversación continua</strong> para hablar con Copilot mientras caminas. Detén el micro con <kbd>Mayús + V</kbd>.'
+  text:'En <strong>Caminar</strong>, haz clic para mirar y avanza con <kbd>WASD</kbd>. Otro clic o <kbd>Tab</kbd> libera el cursor. Pulsa <kbd>V</kbd> en local y activa <strong>Conversación continua</strong> para hablar con Copilot. <kbd>Mayús + V</kbd> detiene el micro.'
  },
  {
   title:'Invita a otra persona',category:'Visita para dos',icon:'Users',image:'visita',

@@ -31,7 +31,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 60 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 61 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. **Abrir demo** lleva la prueba a otra pestaña.
 
@@ -48,7 +48,7 @@ En la ficha **Visita para dos** puedes abrir el panel de invitaciones o pulsar *
 | Revisar una instalación | [Alcance de los robots](https://untxen.github.io/one-shot-digital-twin/?reach=1) · [Conexiones eléctricas](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1) · [Solo cables](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1) · [Seguridad en celdas robotizadas](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots) · [Prueba de transporte](https://untxen.github.io/one-shot-digital-twin/?demo=conveyor) |
 | Seguir a los operarios | [Dosificación](https://untxen.github.io/one-shot-digital-twin/?operator=production) · [Pesaje](https://untxen.github.io/one-shot-digital-twin/?operator=quality) · [Retirada de piezas](https://untxen.github.io/one-shot-digital-twin/?operator=cnc) · [Almacén](https://untxen.github.io/one-shot-digital-twin/?operator=warehouse) · [Programar una secuencia](https://untxen.github.io/one-shot-digital-twin/?demo=factory&program=operario) |
 | Programar una simulación | [Flujo de Línea 07](https://untxen.github.io/one-shot-digital-twin/?program=line) · [Control de nivel](https://untxen.github.io/one-shot-digital-twin/?program=deposit) · [Señales](https://untxen.github.io/one-shot-digital-twin/?panel=signals) · [Copilot](https://untxen.github.io/one-shot-digital-twin/?panel=copilot&play=0) · [Modelo remoto](https://untxen.github.io/one-shot-digital-twin/?panel=signals&remote=1) |
-| Trabajar con ecuaciones | [Depósito](https://untxen.github.io/one-shot-digital-twin/?model=tank) · [Motor](https://untxen.github.io/one-shot-digital-twin/?model=motor) · [Interfaz FMI del motor](https://untxen.github.io/one-shot-digital-twin/?model=motor&interface=1) |
+| Modelar con bloques o ecuaciones | [Filtros en paralelo](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks) · [Depósito](https://untxen.github.io/one-shot-digital-twin/?model=tank) · [Motor](https://untxen.github.io/one-shot-digital-twin/?model=motor) · [Interfaz FMI del motor](https://untxen.github.io/one-shot-digital-twin/?model=motor&interface=1) |
 
 ## Visitar la fábrica
 
@@ -77,7 +77,9 @@ Las lecturas de los depósitos y los equipos instalados sobre las cinco máquina
 
 Pulsa **Caminar** junto a **Visita** o entra en [primera persona](https://untxen.github.io/one-shot-digital-twin/?walk=1). Haz clic izquierdo en el visor o pulsa **Capturar ratón** para mirar sin arrastrar. Ajusta la sensibilidad entre **0,25×** y **3×** con los botones **−** y **+** o con la rueda mientras el ratón esté capturado. Si el navegador bloquea la captura, haz clic y lleva el cursor al borde para seguir girando. El giro se detiene al volver al interior o cuando la ventana pierde el foco. También puedes arrastrar directamente con el ratón o el dedo.
 
-Con **W** avanzas según la orientación horizontal de la mirada, con **S** retrocedes y con **A** y **D** te desplazas de lado. También puedes usar las flechas. Mantén **Mayús** para correr y pulsa **M** para consultar el plano. **Esc** o el clic derecho libera el cursor sin interrumpir el paseo ni la visita compartida. Usa **Pantalla completa** para ampliar la vista y **L** para [ajustar la iluminación](#iluminaci%C3%B3n-de-la-nave). Con el cursor libre, **Esc** o **Salir** termina el recorrido.
+Con **W** avanzas según la orientación horizontal de la mirada, con **S** retrocedes y con **A** y **D** te desplazas de lado. También puedes usar las flechas. Mantén **Mayús** para correr, pulsa **M** para consultar el plano o usa **Pantalla completa** para ampliar la vista.
+
+Mientras miras, haz otro clic en la escena o pulsa **Tab** para recuperar el cursor. También sirven **Esc** y el clic derecho. La barra inferior ofrece **V · Copilot** en el paseo individual, **T · Chat** en la sala y **L · Luces** para [ajustar la iluminación](#iluminaci%C3%B3n-de-la-nave) en ambos. Los tres atajos liberan el cursor automáticamente al abrir el panel. Haz clic en la escena para retomar la mirada. Con el cursor libre y los paneles cerrados, **Esc** o **Salir** termina el recorrido.
 
 En el [paseo individual](PASEO.md), elige una de las siete zonas del selector y pulsa **Espacio** para pausar la línea mientras caminas. Al salir vuelves al editor.
 
@@ -107,7 +109,7 @@ La escena base contiene 192 etiquetas **Code 128 C** con 189 referencias distint
 
 ### Del PET al embalaje
 
-Para seguir una operación, usa los enlaces de esta guía con la fábrica fuera de la simulación manual. En los paneles de proceso, pulsa **¼×** para ver el movimiento a un cuarto del ritmo seleccionado en la línea de tiempo. Por ejemplo, si has elegido 1×, verás el proceso a 0,25×. Vuelve a pulsarlo para recuperar el ritmo inicial. **Repetir** reinicia la vista de la operación y conserva la velocidad elegida.
+Para seguir una operación, pulsa **Detener** si hay una simulación activa y usa los enlaces de esta guía. En los paneles de proceso, pulsa **¼×** para ver el movimiento a un cuarto del ritmo seleccionado en la línea de tiempo. Por ejemplo, si has elegido 1×, verás el proceso a 0,25×. Vuelve a pulsarlo para recuperar el ritmo inicial. **Repetir** reinicia la vista de la operación y conserva la velocidad elegida.
 
 1. En [Carga de preformas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms), R04 recoge un lote con las ventosas y lo deposita en la alimentación de la [sopladora PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source). Los envases vacíos salen del recinto de soplado hacia el enjuague.
 2. En [Dosificación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill), la cinta avanza por pasos y se detiene bajo tres cabezales. El panel muestra la fase, el avance, el nivel, los litros por envase y el número de gotas y burbujas. Cada ciclo procesa 16 lotes de tres botellas. Tras el llenado se colocan los tapones y las etiquetas. La geometría del cierre evita el parpadeo del tapón junto al cuello de PET.
@@ -287,7 +289,7 @@ El menú de cámara permite cambiar entre perspectiva y ortográfica. Crea una c
 
 **Ritmo de reproducción.** Abre el menú de **fps** de la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. Prueba `/timeline.set {"rate":1,"playing":true}` para ver un ciclo de la fábrica a velocidad normal y `/timeline.set {"rate":0.45}` para recuperar el ritmo inicial. **Impacto** usa un reloj independiente. La sala compartida sincroniza a los dos visitantes a 0,45×.
 
-Para animar una pieza, selecciónala, sitúate en el fotograma inicial y pulsa I. Avanza, transforma la pieza y vuelve a pulsar I. Revisa la interpolación con Espacio. Ajusta la duración, los fps y el bucle en **Línea de tiempo**. El botón **Simular** activa el control físico y de ejes. En la fábrica, la reproducción también calcula la respuesta de los bultos a los impactos.
+Para animar una pieza, selecciónala, sitúate en el fotograma inicial y pulsa I. Avanza, transforma la pieza y vuelve a pulsar I. Revisa la interpolación con Espacio. Ajusta la duración, los fps y el bucle en **Línea de tiempo**. En la fábrica, [**Simular**](#simular-en-nova-cola) arranca la línea con la física de Rapier y permite pasar al control manual de los robots.
 
 ## Personas en la escena
 
@@ -401,9 +403,24 @@ En **Propiedades → Física** activa **Cuerpo rígido**. Elige **Dinámico** pa
 
 En **Física → Añadir articulación** elige los cuerpos A y B y los anclajes locales. Puedes fijar un extremo al mundo. Hay juntas fijas, revolutas, prismáticas y esféricas. Los motores de giro trabajan en grados y los lineales en unidades de escena. Comprueba eje, límites, objetivo del motor y contactos entre cuerpos vinculados.
 
+### Simular en Nova Cola
+
+En la [fábrica de demostración](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0), pulsa **Simular**. La línea arranca aunque la reproducción estuviera en pausa. Las máquinas siguen su ciclo y Rapier calcula los contactos de las cargas dinámicas.
+
+| Acción en el editor | Consola de Copilot | Efecto |
+| --- | --- | --- |
+| **Simular** | `/simulation.start {}` | Inicia el ciclo automático con física. |
+| **Control de ejes** | `/simulation.start {"manual":true}` | Pausa el ciclo en el fotograma actual para [mover un robot](#mover-un-robot) por ejes o por cinemática inversa. También puedes iniciar la simulación en este modo. |
+| **Reanudar línea** | `/simulation.start {"manual":false}` | Recupera la trayectoria programada en ese fotograma y continúa el ciclo. |
+| **Detener** | `/simulation.stop {"keep":false}` | Termina la simulación y descarta la prueba manual. |
+
+`robot.info` consulta los ejes sin interrumpir la línea. Las órdenes `robot.axis`, `robot.tool` y `robot.ik` toman el control manual automáticamente. Una [señal aplicada a un eje](SENALES.md#control-de-ejes-en-nova-cola) también pausa el ciclo. Si la señal sigue activa, quita la asignación antes de reanudar para que la lectura siguiente no vuelva a pausarlo.
+
+El cambio entre línea automática y control manual es específico de Nova Cola. En el brazo de aprendizaje y los demás USD, **Simular** activa directamente la física y los controles disponibles según las juntas de la escena.
+
 ### Mover un robot
 
-1. Selecciona la cadena y pulsa **Simular**. El editor construye una cadena a partir de las relaciones y marcos de las juntas existentes. Si el activo solo contiene geometría, define primero las juntas.
+1. Selecciona la cadena y pulsa **Simular**. En Nova Cola pulsa además **Control de ejes**. El editor construye una cadena a partir de las relaciones y marcos de las juntas existentes. Si el activo solo contiene geometría, define primero las juntas.
 2. Elige el **Efector** en el panel derecho. Ajusta cada eje para mover los eslabones o arrastra el manipulador del extremo. También puedes escribir un objetivo XYZ global. La cinemática inversa de posición estima una postura dentro de los límites.
 3. Usa **Ajustar punto de herramienta** para afinar el desplazamiento local del TCP. Comprueba el error de posición mostrado en milímetros. Un objetivo fuera de alcance puede dejar un error residual.
 4. **Reiniciar** vuelve a la postura de entrada. **Aplicar pose** conserva los cambios de los eslabones y los objetivos de los motores. **Detener** descarta la prueba. Para ensayar cuerpos sin el control de ejes usa **Física → Simular sin control de ejes**.
@@ -465,7 +482,7 @@ El motor de física calcula impulsos de fricción en los contactos a 120 Hz. Las
 
 **Envases PET.** En `Cinta_envases_indexada`, la línea avanza 16 veces por ciclo. Cada paso de 984 mm equivale a tres puestos de 328 mm. El [modelo de contacto longitudinal](../src/factory/logistics/bottle-conveyor.js) calcula la tracción en pasos de hasta 1/120 s con una fricción nominal de 0,55. La pinza mantiene su trayectoria programada al recoger los envases. Las guías limitan su movimiento al eje X. El modelo omite vuelcos individuales y fuerzas de cierre de la pinza.
 
-Pulsa **Reproducir** para ver el transporte guiado. Reduce la fricción para observar el deslizamiento. Si la fila se retrasa, la línea espera a que el envase llegue a su posición. La marcha atrás queda limitada al inicio del paso actual. En **Simular**, la cinta arrastra las cargas dinámicas que hayas añadido. El USDZ conserva las claves del ciclo nominal.
+Pulsa **Reproducir** para ver el transporte guiado. Reduce la fricción para observar el deslizamiento. Si la fila se retrasa, la línea espera a que el envase llegue a su posición. La marcha atrás queda limitada al inicio del paso actual. Con **Simular**, la línea avanza y la cinta también arrastra las cargas dinámicas que hayas añadido. El USDZ conserva las claves del ciclo nominal.
 
 ## Cableado eléctrico
 
@@ -590,7 +607,7 @@ Para reproducir el ajuste desde Copilot en el editor, usa `/light.studio {"prese
 | Comparar el agua con y sin refracción | En WebGL 2 alterna **Refracción** en el panel de [agua](LEEME.md#refracci%C3%B3n-del-agua). El ajuste solo afecta al visor. |
 | Ver reflejos durante la simulación | Pulsa **RT** o **Vista → Rayos en vivo · pantalla**. En WebGL 2 se trazan rayos sobre la profundidad visible para estimar reflejos y oclusión de contacto. La resolución se adapta y la barra inferior muestra FPS durante el movimiento. |
 | Guardar lo que ves | **Vista → Captura PNG** descarga una imagen del visor. |
-| Calcular una imagen fija | Pausa la reproducción, detén la simulación manual y abre **Vista → Render CPU o GPU**. Elige motor, anchura y calidad. Cierra el cálculo con la X o Esc. |
+| Calcular una imagen fija | Pausa la reproducción, detén la simulación si está activa y abre **Vista → Render CPU o GPU**. Elige motor, anchura y calidad. Cierra el cálculo con la X o Esc. |
 
 El modo RT pierde información de los objetos ocultos o fuera de cuadro. Es normal que algunos reflejos cambien en los bordes. El trazado progresivo GPU utiliza la geometría de la escena en un proceso de render independiente. Ambos modos usan las capacidades gráficas que expone el navegador. Easy Twin no accede directamente a los núcleos RT de una GPU RTX.
 
@@ -638,14 +655,15 @@ Para cambiar el valor de una entrada del modelo, el servidor debe autorizarlo co
 
 ## Modelos FMI y FMU
 
-Abre **Modelos FMI** en la barra superior. En **Ecuaciones**, elige [Depósito de llenado](https://untxen.github.io/one-shot-digital-twin/?model=tank) o [Motor de la cinta](https://untxen.github.io/one-shot-digital-twin/?model=motor). Pulsa **Paso** para avanzar un intervalo o **Probar** para iniciar una vista previa aislada. Selecciona la curva en **Monitor** y descarga las muestras con **CSV**.
+Abre **Modelos FMI** en la barra superior. En **Bloques**, prueba [Filtros en paralelo](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks). En **Ecuaciones**, prueba [Depósito de llenado](https://untxen.github.io/one-shot-digital-twin/?model=tank) o [Motor de la cinta](https://untxen.github.io/one-shot-digital-twin/?model=motor). Pulsa **Paso** para avanzar un intervalo o **Probar** para iniciar una vista previa aislada. En **Monitor** puedes comparar dos variables en la misma escala y descargar las muestras con **CSV**.
 
+- **Bloques.** Arrastra los nodos y conecta una salida a una entrada haciendo clic en cada puerto o arrastrando entre ambos. Puedes eliminar conexiones, editar los parámetros y consultar las ecuaciones. En el [ejemplo de filtros](FMI.md#filtros-en-paralelo), la señal inicial de 1 alimenta un paso bajo y un paso alto de primer orden, ambos con corte a 0,5 Hz y paso de integración de 0,005 s. Compara las curvas `baja` y `alta`. Abrir la demo conserva el modelo guardado hasta que edites el ejemplo.
 - **Ecuaciones.** Crea entradas, parámetros, estados y salidas. En un estado se escribe la derivada por segundo y en una salida el valor calculado. El integrador Runge–Kutta de cuarto orden acepta hasta 48 variables y pasos de 0,0001 a 1 s. **Validar y aplicar** reinicia el modelo y guarda su definición en el navegador.
 - **Enlaces 3D.** Una entrada puede leer una variable de **Señales**. Los estados y las salidas pueden mover un eje, transformar un objeto o cambiar su visibilidad o la intensidad de una luz. Ajusta ganancia y sesgo y pulsa **Simular en 3D**. El modelo vinculado espera a que la simulación física esté activa. Los enlaces se borran al cambiar de escena.
 - **Interfaz FMI.** Abre una FMU o su archivo `modelDescription.xml` para examinar las variables de FMI 2.0 o 3.x. Las FMU externas se inspeccionan sin ejecutar DLL ni descompilar código. Las FMU creadas en Easy Twin incluyen las ecuaciones editables que utiliza el navegador.
-- **Exportación.** **JSON** guarda la definición. **Exportar FMU** crea un paquete FMI 2.0 Co-Simulation con fuente C y sin binarios precompilados. La ejecución externa necesita un importador que compile el código o una compilación previa para la plataforma de destino.
+- **Exportación.** **JSON** guarda la definición. **Exportar FMU** crea un paquete FMI 2.0 Co-Simulation con fuente C y sin binarios precompilados. Ambos formatos conservan el diagrama de Easy Twin para volver a abrirlo con **Abrir FMU / JSON**. La ejecución externa necesita un importador que compile el código o una compilación previa para la plataforma de destino.
 
-La [guía de modelos](FMI.md) incluye descargas de ejemplo, una prueba de enlace con el brazo y la comprobación externa con FMPy. La [cuba del MiR](LEEME.md#agua-en-movimiento) utiliza su propio modelo de oleaje.
+Descarga [Filtros.model.json](../examples/Filtros.model.json) o [Filtros.fmu](../examples/Filtros.fmu). La FMU pasó la validación de FMPy y se comprobó su código C compilado a WebAssembly. La [guía de modelos](FMI.md) incluye una prueba de enlace con el brazo y los resultados de referencia. La [cuba del MiR](LEEME.md#agua-en-movimiento) utiliza su propio modelo de oleaje.
 
 ## Flujos y Structured Text
 
@@ -736,7 +754,7 @@ Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse
 | --- | --- |
 | `scene.*` | Consultar la escena y sus capas, cambiar variantes, leer o aplicar USDA y descargar formatos. |
 | `factory.*` | Abrir la fábrica, elegir cámaras, caminar por la nave, observar procesos, configurar la cortina y ejecutar los ciclos CNC, de palés y de impacto. |
-| `model.*` | [Configurar ecuaciones](FMI.md#comandos-de-copilot-y-mcp), enlazar señales y objetos, avanzar, consultar la interfaz FMI o descargar JSON, CSV y FMU. |
+| `model.*` | [Configurar bloques y ecuaciones](FMI.md#comandos-de-copilot-y-mcp), enlazar señales y objetos, avanzar, consultar la interfaz FMI o descargar JSON, CSV y FMU. |
 | `person.*` | [Añadir una persona](#personas-en-la-escena) y modificar modelo, altura, animación, recorrido o velocidad. [Consultar o cambiar las tareas](#tareas-de-los-operarios) y programar movimientos en un flujo. |
 | `robot.reach` y `robot.reaches` | [Consultar el alcance estimado y mostrar las cúpulas](#alcance-de-los-robots) para un robot o para todos. |
 | `conveyor.*` | [Configurar el transporte](#cintas-transportadoras), consultar las cintas y abrir la prueba de contacto. |
@@ -854,8 +872,8 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | `node tests/rendering/testmaterials.mjs` | Materiales y texturas de la fábrica. |
 | `node tests/factory/logistics/testpallets.mjs` | Retirada y reposición en ambos puestos, trayectorias, reservas, horquillas, ruedas y agarre del G2. Usa `node tests/factory/logistics/testpallets.mjs --warehouse` para comprobar los dos turnos y la trazabilidad hasta R05. |
 | `node tests/factory/logistics/testrollers.mjs` | Giro de los 87 rodillos del A05, velocidad de contacto y parada de las zonas inactivas. |
-| `node tests/automation/models/testmodel.mjs` | Ecuaciones del depósito y el motor, integración, enlaces 3D, calidad de señales y control de nivel con ST. |
-| `node tests/automation/models/testfmu.mjs` | Exportación de fuentes FMI 2.0, recuperación de ecuaciones, unidades e inspección de interfaces de FMI 3.x. |
+| `node tests/automation/models/testmodel.mjs` | Filtros en paralelo, conexiones de bloques, ecuaciones del depósito y el motor, integración, enlaces 3D, calidad de señales y control de nivel con ST. |
+| `node tests/automation/models/testfmu.mjs` | Exportación de fuentes FMI 2.0, recuperación de diagramas y ecuaciones, unidades e inspección de interfaces de FMI 3.x. |
 | `node tests/factory/bottling/testbottling.mjs` y `node tests/factory/bottling/testsupply.mjs` | Paso de los lotes, llenado, registro de tapones y etiquetas, transferencias de los dos alimentadores y separación de los vehículos. |
 | `node tests/factory/cnc/testcnc.mjs` y `node tests/factory/cnc/testcncarm.mjs` | Posición de la herramienta, secuencia de puertas y mordaza, pasadas, retirada y entrega del bloque por el cobot. |
 | `node tests/robots/testcables.mjs` | Anclajes, inercia, reposo y seguimiento de los ejes de FANUC y Syncro10. |

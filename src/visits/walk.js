@@ -376,13 +376,20 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
  <div id="walkTools" class="walkBar">
  <button id="walkMapToggle" title="Mostrar u ocultar el mapa (M)" aria-label="Mapa" aria-pressed="true">${icon('Map')}</button>
  <button id="walkFull" title="Pantalla completa" aria-label="Pantalla completa" aria-pressed="false">${icon('Maximize')}</button>
- <button id="walkLock" title="Girar con el ratón sin arrastrar. Esc libera el cursor." aria-label="Capturar ratón" aria-pressed="false">${icon('Crosshair')}<span class="walkLong">Capturar ratón</span></button>
+ <button id="walkLock" title="Mirar sin arrastrar. Otro clic en la escena o Tab libera el cursor." aria-label="Capturar ratón" aria-pressed="false">${icon('Crosshair')}<span class="walkLong">Capturar ratón</span></button>
  <button id="walkPlay"></button>
  <button id="walkExit" title="Volver al editor (Esc)" aria-label="Salir del paseo">${icon('X')} Salir</button>
  </div>
  <div id="walkCross"></div>
  <canvas id="walkMap" role="img" aria-label="Mapa de planta con tu posición y dirección de mirada"></canvas>
- <div id="walkHints" class="walkBar"><span><kbd>W A S D</kbd> Caminar</span><span><kbd>Mayús</kbd> Correr</span><span>${icon('Mouse',14)}<b id="walkLook">Clic para mirar</b></span><span><kbd>Esc</kbd><b id="walkEscape">Salir</b></span><span><kbd>Espacio</kbd> Pausa</span></div>
+ <div id="walkHints" class="walkBar" role="group" aria-label="Controles del paseo">
+  <span class="walkMove"><kbd>WASD</kbd> Caminar</span><span class="walkRun"><kbd>Mayús</kbd> Correr</span>
+  <button id="walkCursor" type="button" aria-live="polite">${icon('Mouse',15)}<b>Clic para mirar</b></button>
+  <button id="walkTalk" type="button" aria-keyshortcuts="${shared?'T':'V'}">${shared?'<kbd>T</kbd> Chat':'<kbd>V</kbd> Copilot'}</button>
+  <button id="walkLightKey" type="button" aria-keyshortcuts="L"><kbd>L</kbd> Luces</button>
+  <span class="walkExtra">${shared?'<kbd>H</kbd> Saludar':'<kbd>Espacio</kbd> Pausa'}</span>
+  <span class="walkLeave"><kbd>Esc</kbd><b id="walkEscape">Salir</b></span>
+ </div>
  <div id="walkGain" class="walkBar" role="group" aria-label="Sensibilidad del ratón" title="Sensibilidad del ratón · usa también la rueda mientras miras">
   <button id="walkSlower" aria-label="Bajar sensibilidad">−</button>
   <output id="walkSpeed" aria-label="Sensibilidad del ratón"></output>
@@ -394,9 +401,8 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
  if(shared){
   el('Play').hidden=true
   el('Exit').title='Abandonar la sala (Esc)'
-  el('Lock').title='Girar sin arrastrar. Esc libera el ratón.'
-  el('Hints').lastElementChild.innerHTML='<kbd>H</kbd> Saludar <kbd>T</kbd> Chat'
  }
+ el('Talk').hidden=!shared&&!getPilot
  let state=null,drag=null,changed=false,lastPlay,lastMap=0,locked=false,tapTime=0
  let pending=false,relative=false,releasedAt=-Infinity,edgeX=0,edgeY=0,sensitivity=1,scroll=0,dragged=false,outside=false
  try{const v=Number(localStorage.getItem('axis.walkSensitivity'));if(v>=.25&&v<=3)sensitivity=v}catch{}
@@ -447,8 +453,21 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   keys.delete(code)
  }
  function toggleMap(){canvas.hidden=!canvas.hidden;el('MapToggle').setAttribute('aria-pressed',String(!canvas.hidden));lastMap=0}
+ function openTalk(){
+  if(!state)return
+  loseFocus()
+  if(shared)state.room?.chat()
+  else state.pilot?.open()
+ }
  function key(e){
   if(!state||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
+  // Tab only leaves mouse look. Once free, normal keyboard navigation and
+  // text entry must keep working, including inside the two chat panels.
+  if(e.code==='Tab'&&(locked||pending)&&e.type==='keydown'){
+   e.preventDefault();e.stopImmediatePropagation()
+   loseFocus();hud.focus({preventScroll:true})
+   return
+  }
   if(e.target.closest?.('dialog,textarea,input,#visitChat,#walkPilot,#walkLightPanel'))return
   if(e.code==='KeyL'&&e.type==='keydown'){
    e.preventDefault();e.stopImmediatePropagation()
@@ -457,20 +476,21 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   }
   if(!shared&&e.code==='KeyV'&&e.type==='keydown'){
    e.preventDefault();e.stopImmediatePropagation()
-   if(!e.repeat){loseFocus();state.pilot?.open()}
+   if(!e.repeat)openTalk()
    return
   }
   if(shared&&(e.code==='KeyT'||e.code==='Enter'||e.code==='NumpadEnter')){
    if(e.code!=='KeyT'&&e.target.closest?.('button,select'))return
    if(e.type==='keydown'&&!e.repeat){
     e.preventDefault();e.stopImmediatePropagation()
-    loseFocus();state.room?.chat()
+    openTalk()
    }
    return
   }
   if(!keyNames.has(e.code))return
   if(e.type==='keyup'){release(e.code);return}
   if(e.target===spot&&['ArrowUp','ArrowDown','PageUp','PageDown','Space'].includes(e.code))return
+  if(e.code==='Space'&&e.target.closest?.('button:focus-visible'))return
   e.preventDefault();e.stopPropagation()
   if(e.repeat)return
   if(e.code==='Escape'){
@@ -488,8 +508,10 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   hud.classList.toggle('locked',locked)
   hud.classList.toggle('edgeLook',locked&&!relative)
   el('Lock').setAttribute('aria-pressed',String(locked))
-  el('Look').textContent=!locked?'Clic para mirar':relative?'Rueda · sensibilidad':'Gira en los bordes'
-  el('Escape').textContent=locked?'Liberar ratón':'Salir'
+  el('Lock').querySelector('span').textContent=locked?'Liberar ratón':'Capturar ratón'
+  el('Lock').setAttribute('aria-label',locked?'Liberar ratón':'Capturar ratón')
+  el('Escape').textContent=locked?'Soltar':'Salir'
+  el('Cursor').innerHTML=locked?'<kbd>Tab</kbd><b>o clic · Usar botones</b>':icon('Mouse',15)+'<b>Clic para mirar</b>'
  }
  function freeMouse(){
   mode(false)
@@ -502,6 +524,7 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
  }
  function captureMouse(){
   if(!state||locked||pending)return
+  state.room?.hideChat()
   hud.focus({preventScroll:true})
   pending=true
   if(!stage.requestPointerLock){lockError();return}
@@ -525,6 +548,10 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   if(!state||!locked||relative||e.pointerType!=='mouse')return
   const leaving=e.type==='pointerout'
   if(leaving&&e.relatedTarget)return
+  if(hud.contains(e.target)){
+   edgeX=edgeY=0;outside=true
+   return
+  }
   if(!leaving&&!outside)mouseDelta(e.movementX,e.movementY)
   outside=leaving
   const r=stage.getBoundingClientRect()
@@ -535,11 +562,11 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   e.stopImmediatePropagation()
   if(e.type==='contextmenu'){e.preventDefault();return}
   if(e.type==='click'){
-   if(e.button===0&&!dragged&&!e.sourceCapabilities?.firesTouchEvents&&e.pointerType!=='touch'&&e.pointerType!=='pen')captureMouse()
+   if(e.button===0&&!dragged&&!e.sourceCapabilities?.firesTouchEvents&&e.pointerType!=='touch'&&e.pointerType!=='pen')toggleMouse()
    return
   }
   if(e.type==='pointerdown'){
-   if(locked&&e.button===2){freeMouse();return}
+   if((locked||pending)&&e.button===2){freeMouse();return}
    if(!locked&&!drag&&!pending){
     dragged=false
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,distance:0,mouse:e.pointerType==='mouse'}
@@ -660,14 +687,14 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   document.addEventListener('visibilitychange',loseFocus,capture)
   window.addEventListener('blur',loseFocus,capture)
   if(shared){
-   state.room=startVisit({token:visitToken,view,nav,player,hud,icon,resetKeys,change:()=>{spot.value='';changed=true},finish:stop})
+   state.room=startVisit({token:visitToken,view,nav,player,hud,icon,resetKeys:loseFocus,change:()=>{spot.value='';changed=true},finish:stop})
    visitToken=''
   }else if(getPilot){
    state.pilot=mountWalkPilot({hud,icon,getPilot,resetKeys:loseFocus,context})
   }
   state.lights=walkLights({view,hud,icon,free:loseFocus,closeOther(){
    state.pilot?.minimize()
-   if(!hud.querySelector('#visitChat')?.hidden)hud.querySelector('#visitChatClose')?.click()
+   state.room?.hideChat()
   }})
  }
  async function action(p){
@@ -680,7 +707,15 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   if(!shared&&p.play===true&&!playing())await playback()
   return read()
  }
- el('Lock').onclick=captureMouse
+ function toggleMouse(){if(locked||pending)freeMouse();else captureMouse()}
+ // In edge mode the browser still shows a real cursor. Let the first click
+ // operate the control, even when native pointer lock is unavailable.
+ hud.addEventListener('click',e=>{
+  if((pending||locked&&!relative)&&!e.target.closest('#walkLock,#walkCursor'))loseFocus()
+ },true)
+ el('Lock').onclick=el('Cursor').onclick=toggleMouse
+ el('Talk').onclick=openTalk
+ el('LightKey').onclick=()=>state?.lights.open()
  el('Full').hidden=!document.fullscreenEnabled||!view.host.requestFullscreen
  el('Full').onclick=async()=>{
   try{

@@ -1,8 +1,40 @@
 # Modelos FMI y control con Structured Text
 
-[Probar el depósito](https://untxen.github.io/one-shot-digital-twin/?model=tank) · [Probar el motor](https://untxen.github.io/one-shot-digital-twin/?model=motor) · [Ejecutar el control de nivel](https://untxen.github.io/one-shot-digital-twin/?program=deposit) · [Guía del editor](LEEME.md)
+[Abrir filtros en paralelo](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks) · [Probar el depósito](https://untxen.github.io/one-shot-digital-twin/?model=tank) · [Probar el motor](https://untxen.github.io/one-shot-digital-twin/?model=motor) · [Ejecutar el control de nivel](https://untxen.github.io/one-shot-digital-twin/?program=deposit) · [Guía del editor](LEEME.md)
 
-El panel **Modelos FMI** permite escribir ecuaciones, seguir su evolución en una gráfica y vincular sus resultados a la escena. El navegador integra las ecuaciones de Easy Twin. Para compartir el modelo con otra herramienta, puedes exportar una unidad de simulación **FMU de código fuente para FMI 2.0 Co-Simulation**.
+En **Modelos FMI** puedes conectar bloques o escribir ecuaciones, observar las curvas y vincular los resultados a la escena. El navegador integra las ecuaciones del modelo. Para compartirlo con otra herramienta, puedes exportar una unidad de simulación **FMU de código fuente para FMI 2.0 Co-Simulation**.
+
+## Filtros en paralelo
+
+Abre [**Filtros en paralelo**](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks). El enlace muestra la pestaña **Bloques** sin sobrescribir el modelo guardado en el navegador. Si quieres conservar ese modelo después de editar el ejemplo, descarga antes una copia en **JSON**.
+
+[![Diagrama con dos ramas y monitor de las salidas del filtro](../examples/bloques-fmi.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks)
+
+También puedes descargar [Filtros.model.json](../examples/Filtros.model.json) o [Filtros.fmu](../examples/Filtros.fmu) y usar **Abrir FMU / JSON**. La FMU pasó la validación de FMPy y se comprobó su código C compilado a WebAssembly. El archivo descargable contiene las fuentes y el diagrama editable.
+
+1. Sigue la señal desde la entrada, cuyo valor inicial es **1**, hasta los dos filtros de primer orden. Cada rama recibe la misma entrada. Ambos filtros tienen una frecuencia de corte de **0,5 Hz**. El intervalo de integración es **0,005 s**.
+2. Pulsa **Probar**. El **Monitor** admite dos variables en la misma escala. En este ejemplo ya están seleccionadas `baja` y `alta`. El paso bajo suaviza el cambio inicial y su salida se aproxima a 1. El paso alto responde al cambio y luego decae hacia 0.
+3. Pulsa **Pausar**. Arrastra un nodo para moverlo. Para rehacer una conexión, elimina el enlace, pulsa el puerto de salida y luego el de entrada. También puedes arrastrar de un puerto a otro. Mantén cada filtro conectado a su propia salida.
+4. Selecciona el bloque **Paso bajo** y cambia **Corte (Hz)** a **1**. Consulta el cálculo en **Ecuaciones** y vuelve a probar desde el inicio. La curva `baja` se estabiliza antes. Para recuperar la comparación original, vuelve a **0,5 Hz**.
+5. Guarda el diagrama con **JSON** o **Exportar FMU**. Puedes [reabrir ambos archivos](#importar-o-exportar-una-fmu) en Easy Twin. Para usar las salidas en un objeto de la escena, configura [**Enlaces 3D**](#vincular-se%C3%B1ales-y-escena).
+
+**Conexiones.** Una señal puede alimentar varios bloques. Cada puerto de entrada admite una sola conexión. Conecta todos los puertos de entrada antes de probar. Los bloques de salida final cierran la rama. Para enviar el mismo resultado a otro bloque, saca la conexión desde el bloque anterior.
+
+**Otros bloques.** Puedes generar una señal con **Seno**, combinar dos señales con **Suma**, **Resta**, **Producto** o **División**, aplicar una **Ganancia**, acotar un valor con **Límite** o acumularlo con **Integrador**. Los bloques **Fórmula** y **Derivada** usan el nombre de las variables de la expresión para identificar sus entradas.
+
+**Límites.** El modelo admite hasta 48 variables, incluidos los estados internos de los filtros. Por ejemplo, cada paso alto necesita una variable de memoria adicional. Si el editor avisa de que el filtro puede ser inestable, reduce el intervalo de integración o la frecuencia de corte.
+
+### Comprobar las curvas
+
+Con los ajustes originales, las dos salidas suman 1. Para un tiempo `t` en segundos, la respuesta teórica es `alta = exp(-2 × π × 0,5 × t)` y `baja = 1 - alta`. Al reabrir el diagrama desde JSON y FMU en Easy Twin y avanzar en dos intervalos de 0,5 s se obtuvieron estos resultados.
+
+| Tiempo simulado | `baja` | `alta` |
+| --- | --- | --- |
+| 0 s | 0 | 1 |
+| 0,5 s | 0,7921 | 0,2079 |
+| 1 s | 0,9568 | 0,0432 |
+
+## Ejemplos con ecuaciones
 
 | Modelo | En el navegador | Ecuaciones editables | FMU con código C |
 | --- | --- | --- | --- |
@@ -91,12 +123,14 @@ La regla es `destino = origen × ganancia + sesgo`. Cada puerto admite un enlace
 
 **Probar** avanza sin aplicar enlaces. **Simular en 3D** sincroniza el modelo con la simulación física y deja que siga activo al cerrar el panel. El botón de reproducción de la línea temporal controla la animación. Los enlaces duran la sesión y se borran al cambiar de escena o cargar otro modelo. Para utilizar un servidor real consulta la [guía de señales](SENALES.md).
 
+En [Nova Cola](LEEME.md#simular-en-nova-cola), **Simular** inicia el ciclo con la física de Rapier. Al aplicar la salida del modelo a **Eje del robot**, la línea se pausa en el fotograma actual para que el modelo controle la articulación. Pausa el modelo o retira ese enlace antes de pulsar **Reanudar línea**. Así la siguiente actualización del eje no interrumpirá la trayectoria programada.
+
 ## Importar o exportar una FMU
 
 | Archivo | Qué hace Easy Twin |
 | --- | --- |
-| Modelo JSON de Easy Twin | Valida las ecuaciones y permite editarlas, ejecutarlas y enlazarlas. |
-| FMU exportada por Easy Twin | Contrasta el JSON de las ecuaciones con la interfaz FMI. Pulsa **Editar ecuaciones** para continuar en el editor. |
+| Modelo JSON de Easy Twin | Valida la definición y recupera las ecuaciones y el diagrama, si lo incluye. |
+| FMU exportada por Easy Twin | Contrasta la definición editable con la interfaz FMI. Permite recuperar el diagrama de bloques incluido en el modelo. |
 | FMU externa o `modelDescription.xml` de FMI 2.0 o 3.x | Abre **Interfaz FMI** en modo de lectura. Muestra nombre, versión, modalidad, referencias, tipos, unidades, causalidad, variabilidad y valores iniciales cuando se declaran. El modelo activo de **Ecuaciones** sigue separado. |
 
 El inspector reconoce las modalidades declaradas de intercambio de modelos, cosimulación y ejecución planificada. Easy Twin no carga DLL ni ejecuta código C importado ni descompila modelos externos. Una interfaz de lectura no proporciona por sí sola las ecuaciones del proveedor.
@@ -109,13 +143,13 @@ Los archivos JSON pueden ocupar hasta 1 MiB. El lector de interfaces admite XML 
 | --- | --- |
 | `modelDescription.xml` | Variables escalares `Real`, referencias, unidades, paso por defecto y estructura de las salidas. Los estados de Easy Twin se exponen como salidas. |
 | `sources/model.c` | Código C99 con la integración RK4 y las funciones de cosimulación. El importador aporta las cabeceras FMI 2.0. |
-| `resources/easytwin.json` | Definición editable y valores iniciales que permiten reabrir el modelo en Easy Twin. |
+| `resources/easytwin.json` | Definición editable con los valores iniciales y, si usaste **Bloques**, los nodos y sus conexiones. La disposición del diagrama es propia de Easy Twin. |
 
 La FMU se entrega sin binarios precompilados. Para utilizarla fuera del navegador, el importador debe admitir FMU de código fuente o compilar el modelo para la plataforma de destino. La exportación cubre pasos síncronos con variables reales. Quedan fuera FMI 3, Model Exchange, las derivadas de la interfaz, la serialización de estados y los pasos asíncronos. La escena USD, sus enlaces, los flujos ST y el historial de ejecución se conservan aparte.
 
 ### Comprobar el resultado con FMPy
 
-Las dos FMU de ejemplo han pasado la validación de FMPy. La comprobación de ejecución usa la fuente compilada fuera del navegador. Antes de compilar, trabaja sobre una **copia** de la FMU de ejemplo. La orden de compilación añade el binario a ese archivo. Necesitas FMPy, CMake y un compilador C configurado para la plataforma. Consulta el [tutorial oficial de FMPy](https://fmpy.readthedocs.io/en/latest/tutorial/) y la ayuda de la versión instalada.
+Las tres FMU de ejemplo han pasado la validación de FMPy. Puedes repetirla para los filtros con `fmpy validate Filtros.fmu`. Para ejecutar una FMU de código fuente en FMPy, trabaja sobre una **copia**. La orden de compilación añade el binario a ese archivo. Necesitas FMPy, CMake y un compilador C configurado para la plataforma. Consulta el [tutorial oficial de FMPy](https://fmpy.readthedocs.io/en/latest/tutorial/) y la ayuda de la versión instalada.
 
 ```sh
 fmpy info Deposito.fmu
@@ -128,7 +162,20 @@ Con el caudal inicial constante se esperan **30,230 L y 48,76 %** en la última 
 
 ## Comandos de Copilot y MCP
 
-Abre [Copilot](https://untxen.github.io/one-shot-digital-twin/?panel=copilot) y ejecuta estas órdenes de una en una para reproducir el ensayo de caudal constante. Los comandos manuales funcionan sin una cuenta de Codex.
+Abre [Copilot](https://untxen.github.io/one-shot-digital-twin/?panel=copilot). Los comandos manuales funcionan sin cuenta de IA. Guarda una copia de tu modelo antes de cargar otro ejemplo. Para abrir el diagrama desde la consola, ejecuta `/model.open {"preset":"filters","tab":"blocks"}`. Si ya tienes un diagrama activo, usa `/model.open {"tab":"blocks"}` para conservarlo.
+
+Para comprobar las dos salidas sin abrir el panel, ejecuta estas órdenes de una en una. Cada `model.step` avanza medio segundo. Compara los resultados a los 0,5 s y 1 s con la [tabla de referencia](#comprobar-las-curvas).
+
+```text
+/model.preset {"preset":"filters"}
+/model.get {}
+/model.step {"seconds":0.5}
+/model.step {"seconds":0.5}
+```
+
+La respuesta de `model.get` contiene la definición en `model`. En un diagrama, `model.blocks.nodes` recoge los bloques, sus posiciones y parámetros, y `model.blocks.edges` recoge las conexiones. Cada enlace identifica la salida de origen con `from`, el bloque de destino con `to` y su puerto de entrada con `port`, empezando en 0. Para modificar el diagrama desde MCP, actualiza esos datos y pasa la definición completa en el argumento `model` de `model.set`. El editor genera las ecuaciones a partir de los bloques.
+
+Para reproducir el ensayo del depósito con caudal constante, ejecuta las órdenes siguientes.
 
 ```text
 /model.preset {"preset":"tank"}
@@ -139,8 +186,8 @@ Abre [Copilot](https://untxen.github.io/one-shot-digital-twin/?panel=copilot) y 
 
 | Comando | Uso |
 | --- | --- |
-| `model.open`, `model.preset` | Abre el panel con la variable `plot` que quieras ver o sustituye el modelo activo por `tank`, `motor` o `blank`. |
-| `model.get`, `model.set` | Consulta definición, enlaces, modo y valores. Para cargar una definición usa el argumento `model` con un objeto JSON del formato anterior. |
+| `model.open`, `model.preset` | `model.open` abre la pestaña `blocks`, `edit`, `links` o `meta` que indiques en `tab`. Elige una curva con `plot`. Ambos comandos admiten `preset` con `filters`, `tank`, `motor` o `blank`. `model.preset` carga el ejemplo sin abrir el panel. |
+| `model.get`, `model.set` | Consulta definición, enlaces, modo y valores. Para sustituir el modelo, usa el argumento `model` con la definición JSON de bloques o ecuaciones. |
 | `model.reset`, `model.step`, `model.read` | Reinicia, avanza o consulta `time` y `values`. El reinicio acepta entradas y parámetros. El avance permite cambiar solo entradas. |
 | `model.map` | Vincula un puerto a una señal o a una propiedad 3D. Con `remove:true` se elimina el enlace de ese puerto. |
 | `model.run` | `enabled:true` inicia la prueba y `enabled:false` la pausa. Con `linked:true` el modelo espera a **Simular** y aplica los enlaces. |
@@ -167,7 +214,7 @@ Para terminar, ejecuta `/model.run {"enabled":false}` y `/simulation.stop {"keep
 
 ## Implementación y pruebas
 
-El [panel de modelos](../src/automation/models/models.js) utiliza el [motor de ecuaciones](../src/automation/models/model-engine.js), los [modelos y enlaces](../src/automation/models/model-runtime.js) y el [lector y generador de FMU](../src/automation/models/fmu.js). El [intérprete ST](../src/automation/flows/structured-text.js) ejecuta la lógica de control del [grafo](../src/automation/flows/flow-engine.js). Consulta el [registro de comandos](../src/copilot/commands.js) y la [especificación de FMI 3 para la inspección de interfaces](https://fmi-standard.org/docs/3.0.2/).
+El [panel de modelos](../src/automation/models/models.js) utiliza la [biblioteca de bloques](../src/automation/models/model-blocks.js), el [motor de ecuaciones](../src/automation/models/model-engine.js), los [modelos y enlaces](../src/automation/models/model-runtime.js) y el [lector y generador de FMU](../src/automation/models/fmu.js). El [intérprete ST](../src/automation/flows/structured-text.js) ejecuta la lógica de control del [grafo](../src/automation/flows/flow-engine.js). Consulta el [registro de comandos](../src/copilot/commands.js) y la [especificación de FMI 3 para la inspección de interfaces](https://fmi-standard.org/docs/3.0.2/).
 
-Con las [dependencias de desarrollo](LEEME.md#desarrollo-y-pruebas), ejecuta `node tests/automation/models/testmodel.mjs` para comprobar los dos modelos, la recuperación tras errores, los enlaces y el lazo ST. `node tests/automation/models/testfmu.mjs` comprueba la estructura del paquete de fuentes, la lectura de metadatos y la recuperación de las ecuaciones. Estas pruebas de Node.js son independientes de la compilación externa con FMPy.
+Con las [dependencias de desarrollo](LEEME.md#desarrollo-y-pruebas), ejecuta `node tests/automation/models/testmodel.mjs` para comprobar los modelos, las dos ramas del filtro, las conexiones de los bloques y el lazo ST. `node tests/automation/models/testfmu.mjs` comprueba la estructura del paquete de fuentes, la lectura de metadatos y la recuperación de ecuaciones, nodos y conexiones. Estas pruebas de Node.js son independientes de la compilación externa con FMPy.
 

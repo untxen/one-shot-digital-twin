@@ -89,6 +89,8 @@ article{flex:1;min-width:0}
 .views button.active{background:#534036}
 .sim button{padding:0 10px}.sim button svg{width:14px;fill:currentColor}
 .sim button.running{color:#ff9657}
+#simMode{color:#9ce7d7;border-left:1px solid #ffffff24;border-radius:0 6px 6px 0}
+.sim:has(#simMode:not([hidden])){top:48px}
 #axes{position:absolute;top:62px;right:12px;width:87px;height:87px;overflow:visible}
 #axes g{cursor:pointer}#axes text{pointer-events:none}#axes g:hover circle{stroke:white;stroke-width:2}
 #crumb{position:absolute;left:16px;bottom:14px;font-size:12px;color:#d6d8dfe0;gap:4px;text-shadow:1px 1px 3px #0009;max-width:95%;overflow:hidden}
@@ -578,13 +580,22 @@ body.walking header,body.walking footer,body.walking main>aside,body.walking art
 #walkHud #walkExit{background:#f3f6fa;color:#19212a}
 #walkHud #walkExit:hover{background:#fff}
 #walkHints{bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#cfd7dd;font-size:11px}
-#walkHints b{font-weight:500}
+#walkHud #walkHints{gap:2px}
+#walkHud #walkHints button{font-size:11px;padding:0 7px;gap:6px;color:#e3edf6}
+#walkHud #walkHints button:hover{background:#ffffff1a}
+#walkHud #walkHints #walkCursor{color:#a6f2d9;background:#21483f;padding:0 8px;min-width:166px}
+#walkHud #walkHints #walkCursor:hover{background:#305d51}
+#walkHud.locked #walkHints #walkCursor{background:#a6f2d9;color:#142c26}
+#walkHud.locked #walkHints #walkCursor kbd{background:#163b31;color:#e3fff7}
+#walkHints .walkLeave{min-width:89px}
+#walkHud #walkLock .walkLong{min-width:83px}
+#walkHints b{font-weight:600}
 #walkHud #walkGain{right:16px;bottom:18px;gap:3px;padding:4px}
 #walkHud #walkGain button{width:29px;height:29px;min-height:29px;padding:0;background:#ffffff12;font-size:16px}
 #walkHud #walkGain button:hover{background:#ffffff26}
 #walkSpeed{font-variant-numeric:tabular-nums;min-width:42px;text-align:center;color:#a6f2d9;font-weight:600}
 #walkHud.locked #walkGain{opacity:.9}
-#walkHud.locked button,#walkHud.locked select,#walkHud.locked #walkHints{pointer-events:none}
+#walkHud.locked:not(.edgeLook) :is(button,select,.walkBar){pointer-events:none}
 #walkHud.locked #walkCross{box-shadow:0 0 0 1px #18213188,0 0 0 6px #ffffff2b}
 body.walking #view:has(#walkHud.edgeLook) #stage{cursor:crosshair}
 #walkHints span{display:inline-flex;align-items:center;gap:6px;padding:3px 7px}
@@ -594,7 +605,7 @@ body.walking #view:has(#walkHud.edgeLook) #stage{cursor:crosshair}
 #walkHud #walkCross{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ffffffc9;box-shadow:0 0 0 1px #18213188,0 1px 5px #0006}
 body.walking #stage{cursor:grab}
 body.walking #stage:active{cursor:grabbing}
-#walkHud.locked .walkBar:not(#walkHints){opacity:.25;pointer-events:none}
+#walkHud.locked:not(.edgeLook) .walkBar:not(#walkHints){opacity:.76}
 #walkPad{display:none;pointer-events:auto;position:absolute;bottom:16px;left:16px;width:126px;height:126px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;touch-action:none}
 #walkPad button{background:#101820c9;color:#ecf4fa;border-radius:10px;border:1px solid #ffffff33;touch-action:none}
 #walkPad button:active{background:#266558}
@@ -602,13 +613,19 @@ body.walking #stage:active{cursor:grabbing}
 #walkPad button:nth-child(2){grid-column:1;grid-row:2}
 #walkPad button:nth-child(3){grid-column:2;grid-row:3}
 #walkPad button:nth-child(4){grid-column:3;grid-row:2}
-@media(max-width:1120px){#walkHints span:last-child{display:none}#walkHints{left:auto;right:152px;transform:none}}
-@media(max-width:945px){#walkHints span:nth-child(-n+2){display:none}}
+@media(max-width:1230px){#walkHints .walkExtra{display:none}#walkHints{left:auto;right:152px;transform:none}}
+@media(max-width:1040px){#walkHints .walkRun,#walkHints .walkLeave{display:none}}
+@media(max-width:880px){#walkHints .walkMove{display:none}}
 @media(max-width:850px){#walkTop>strong{display:none}#walkHud button{padding:0 7px}#walkHud .walkLong{display:none}}
-@media(max-width:660px){#walkHints{display:none!important}}
+@media(max-width:750px){
+ #walkHints{left:50%;right:auto;transform:translateX(-50%);bottom:10px}
+ #walkHud #walkMap{bottom:65px;width:144px;height:96px}
+ #walkHud #walkGain{bottom:65px}
+}
 @media(max-width:580px){#walkHud .walkBar{gap:2px;max-width:calc(100% - 14px);padding:3px}#walkTop{top:8px;left:7px}#walkTools{top:8px;right:7px}#walkHud select{max-width:105px}#walkLock{display:none}#walkHud #walkMap{width:135px;height:90px;bottom:8px;right:7px;left:auto}}
-@media(max-width:580px){#walkHud #walkGain{left:7px;right:auto;bottom:8px}}
-@media(pointer:coarse){#walkPad{display:grid}#walkHints,#walkLock,#walkHud #walkGain{display:none!important}#walkHud #walkMap{right:12px;left:auto}}
+@media(max-width:580px){#walkHud #walkGain{left:7px;right:auto;bottom:62px}#walkHud #walkMap{bottom:62px}}
+@media(max-width:400px){#walkHud #walkLightKey{display:none}}
+@media(pointer:coarse){#walkPad{display:grid}#walkHud:not(.locked) #walkHints,#walkLock,#walkHud #walkGain{display:none!important}#walkHud #walkMap{right:12px;bottom:12px;left:auto}}
 
 #walkTop>strong{white-space:nowrap;flex-shrink:0}#walkTop select{flex-shrink:0}
 #gallery{width:min(1120px,96vw);max-width:96vw;max-height:92dvh;background:#1a1b20}

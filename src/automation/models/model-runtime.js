@@ -1,6 +1,8 @@
 import {compileModel} from './model-engine.js'
+import {filterDemo} from './model-blocks.js'
 const port=(name,role,unit,start,expr='')=>({name,role,unit,start,expr})
 export const modelPresets={
+ filters:filterDemo,
  tank:{version:1,name:'Depósito de llenado',step:.02,variables:[
   port('caudal','input','L/s',4),
   port('capacidad','parameter','L',62),

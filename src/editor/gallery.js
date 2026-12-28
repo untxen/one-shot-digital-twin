@@ -43,6 +43,7 @@ export const gallery=[
  ['Fábrica','solapas','Encajonado y flejado','Desde las dos filas de botellas hasta el cierre de solapas y las bandas de PET.','?demo=factory&process=pack&slow=1'],
  ['Programación','flujo-persona','Programar a una operaria','Pulsa Ejecutar para seguir a Ana por la pasarela. Cambia la distancia de Caminar o la duración del saludo.','?demo=factory&program=operario'],
  ['Programación','workflow','Flujos de simulación','Edita los nodos de la línea, sus decisiones y el control por Structured Text.','?program=line'],
+ ['Programación','bloques-fmi','Filtros en paralelo · FMI','Conecta una entrada a un paso bajo y a un paso alto. Ajusta la frecuencia de corte y compara las salidas en el monitor.','?panel=models&preset=filters&tab=blocks'],
  ['Programación','modelos','Editor de modelos FMI','Prueba el depósito, ajusta las ecuaciones y compara valores de la gráfica.','?model=tank&play=0'],
  ['Programación','fmu','Interfaz de una FMU','Inspecciona entradas, salidas, referencias y unidades del modelo de motor.','?model=motor&interface=1&play=0'],
  ['Programación','lazo','Control de nivel','Pulsa Ejecutar para conectar un modelo matemático con Structured Text.','?program=deposit'],

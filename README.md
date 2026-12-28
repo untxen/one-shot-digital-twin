@@ -63,11 +63,13 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 60 demos. Esta página incluye 76 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 61 demos. Esta página incluye 77 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 
 El contador **FPS** junto a **WebGL** o **CPU** mide los fotogramas que dibuja el visor por segundo. En reposo muestra un guion. La frecuencia de la línea de tiempo se ajusta por separado.
+
+**Simular en Nova Cola** pone la línea en marcha con la física de Rapier. Para intervenir en un robot, pulsa **Control de ejes**. El ciclo se pausa en el fotograma actual y puedes mover las articulaciones o usar la cinemática inversa. **Reanudar línea** recupera la trayectoria programada en ese fotograma. **Detener** termina la simulación. Consulta los [controles y comandos](docs/LEEME.md#simular-en-nova-cola).
 
 | [Caminar en primera persona](https://untxen.github.io/one-shot-digital-twin/?walk=1) | [Invitar a otra persona](https://untxen.github.io/one-shot-digital-twin/?share=1) |
 | --- | --- |
@@ -75,7 +77,9 @@ El contador **FPS** junto a **WebGL** o **CPU** mide los fotogramas que dibuja e
 
 **Caminar y mirar.** Haz clic izquierdo en el visor o pulsa **Capturar ratón** para mirar sin arrastrar. **W** avanza en la dirección horizontal de la mirada, **S** retrocede y **A** y **D** te desplazan de lado. Mantén **Mayús** para correr y pulsa **M** para ver el plano. Ajusta la sensibilidad de **0,25×** a **3×** con los botones **−** y **+** o con la rueda durante la captura. Si el navegador bloquea la captura, acerca el cursor al borde para girar. El giro se detiene al volver al interior o perder el foco. También puedes arrastrar con el ratón o el dedo.
 
-**Esc** o el clic derecho libera el ratón sin interrumpir la visita. Con el cursor libre, **Esc** o **Salir** termina el recorrido. Usa **Pantalla completa** para ampliar la vista y **L** para ajustar tu iluminación. En el [paseo individual](docs/PASEO.md) puedes saltar entre siete zonas y detener la línea con **Espacio**.
+**Usar los botones mientras caminas.** Haz otro clic en la escena o pulsa **Tab** para recuperar el cursor. También sirven **Esc** y el clic derecho. La barra inferior ofrece **V · Copilot** en el [paseo individual](docs/PASEO.md), **T · Chat** en la sala y **L · Luces** en ambos. Esos atajos liberan el ratón al abrir cada panel. Haz clic en la escena para volver a mirar. Con los paneles cerrados y el cursor libre, **Esc** o **Salir** termina el recorrido.
+
+Usa **Pantalla completa** para ampliar la vista. En el paseo individual puedes saltar entre siete zonas y detener la línea con **Espacio**.
 
 **[Visita compartida](docs/VISITAS.md).** En la barra inferior de la fábrica, junto a **Caminar**, pulsa **Compartir → Crear visita**. Mantén abierta la pestaña del anfitrión, elige **Copiar invitación** y envía el enlace en privado. La otra persona entra desde su navegador. Podéis recorrer juntos la misma fábrica en marcha, en modo de solo lectura y sin instalar nada si la red permite WebRTC.
 
@@ -262,7 +266,7 @@ Aplica una muestra de la biblioteca y modifica color, metalicidad y rugosidad. A
 | ![Controles de los ejes y del punto de herramienta del robot](examples/robot.jpg) | ![Manguera trenzada y latiguillo neumático anclados al brazo](examples/cables.jpg) |
 
 - **Física.** Elige cuerpos estáticos, dinámicos o cinemáticos. Configura gravedad, masa, colisionadores, fricción y rebote. Define juntas fijas, revolutas, prismáticas o esféricas, con anclajes y motores según el tipo.
-- **[Control de ejes](docs/LEEME.md#robots-y-f%C3%ADsica).** Pulsa **Simular**, selecciona el efector y arrastra la herramienta o escribe un objetivo XYZ. La cinemática inversa de posición usa las juntas existentes y sus límites. Si el modelo solo contiene geometría, añade las juntas primero. Ajusta el punto de herramienta, comprueba el error y pulsa **Aplicar pose**.
+- **[Control de ejes](docs/LEEME.md#robots-y-f%C3%ADsica).** En el brazo de aprendizaje o en un USD articulado, pulsa **Simular**. En Nova Cola, pulsa además **Control de ejes**. Selecciona el efector y arrastra la herramienta o escribe un objetivo XYZ. La cinemática inversa de posición usa las juntas existentes y sus límites. Si el modelo solo contiene geometría, añade las juntas primero. Ajusta el punto de herramienta, comprueba el error y pulsa **Aplicar pose**.
 - **[Cableado](docs/LEEME.md#cableado-de-los-brazos).** Los cinco brazos de la fábrica llevan dos conducciones sujetas a sus eslabones. Los tramos libres responden a la gravedad, la inercia y los contactos aproximados con el brazo. El movimiento de los cables no ejerce fuerzas sobre el robot.
 
 </details>
@@ -307,13 +311,21 @@ En el [ensayo a velocidad normal](https://untxen.github.io/one-shot-digital-twin
 
 ### Modelos FMI
 
+[![Diagrama FMI con una entrada conectada en paralelo a un filtro de paso bajo y otro de paso alto](examples/bloques-fmi.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks)
+
+Abre [**Filtros en paralelo**](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks) en **Modelos FMI → Bloques**. Mueve los bloques y conecta sus puertos con dos clics o arrastrando. Pulsa **Probar**. El **Monitor** muestra las dos salidas en la misma escala. La curva `baja` sube hacia 1 y `alta` cae hacia 0. Cambia la frecuencia de corte y repite la prueba. En **Ecuaciones** puedes consultar el cálculo de las dos ramas.
+
+La [guía del diagrama](docs/FMI.md#filtros-en-paralelo) explica cómo editar las conexiones y recuperar el diseño desde un JSON o una FMU de Easy Twin. Abrir la demo conserva el modelo guardado en el navegador hasta que edites el ejemplo.
+
+Descarga [Filtros.model.json](examples/Filtros.model.json) o [Filtros.fmu](examples/Filtros.fmu). La FMU pasó la validación de FMPy y se comprobó su código C compilado a WebAssembly. Puedes [comparar los valores de ambas curvas](docs/FMI.md#comprobar-las-curvas) a los 0,5 s y 1 s.
+
 | [Probar el depósito](https://untxen.github.io/one-shot-digital-twin/?model=tank) | [Inspeccionar la interfaz del motor](https://untxen.github.io/one-shot-digital-twin/?model=motor&interface=1) |
 | --- | --- |
 | ![Ecuaciones de llenado y monitor de nivel](examples/modelos.jpg) | ![Variables, unidades y referencias de la interfaz FMI](examples/fmu.jpg) |
 
 En **Modelos FMI** crea ecuaciones, observa las curvas y descarga datos en CSV. Puedes vincular señales a las entradas y usar los resultados para mover un eje o regular una luz. Prueba también el [motor de la cinta](https://untxen.github.io/one-shot-digital-twin/?model=motor).
 
-Los archivos propios se guardan en JSON o en una **FMU de código fuente FMI 2.0 Co-Simulation**. La [guía FMI](docs/FMI.md) incluye ambos modelos y su comprobación externa con FMPy. Para las FMU externas de FMI 2.0 y 3.x, el editor inspecciona la interfaz sin cargar DLL ni descompilar los modelos.
+Los archivos propios se guardan en JSON o en una **FMU de código fuente FMI 2.0 Co-Simulation**. La [guía FMI](docs/FMI.md) incluye los ejemplos descargables de depósito y motor y su comprobación externa con FMPy. Para las FMU externas de FMI 2.0 y 3.x, el editor inspecciona la interfaz sin cargar DLL ni descompilar los modelos.
 
 | [Ejecutar el control de nivel](https://untxen.github.io/one-shot-digital-twin/?program=deposit) | [Abrir perfiles de comunicación](https://untxen.github.io/one-shot-digital-twin/?panel=signals) |
 | --- | --- |
@@ -474,6 +486,7 @@ Desde la raíz, ejecuta `pnpm install --frozen-lockfile`, `pnpm build` y `pnpm t
 | Ajustar el render de una imagen fija | [`trace.js`](src/rendering/trace.js) · [`bvh-worker.js`](src/rendering/bvh-worker.js) · [`cpu-worker.js`](src/rendering/cpu-worker.js) | [`testtrace.mjs`](tests/rendering/testtrace.mjs) |
 | Programar la línea con bloques y texto estructurado | [`flow.js`](src/automation/flows/flow.js) · [`flow-engine.js`](src/automation/flows/flow-engine.js) · [`structured-text.js`](src/automation/flows/structured-text.js) | [`testline.mjs`](tests/automation/flows/testline.mjs) |
 | Seguir la integración de un modelo matemático | [`models.js`](src/automation/models/models.js) · [`model-engine.js`](src/automation/models/model-engine.js) · [`model-runtime.js`](src/automation/models/model-runtime.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
+| Editar el diagrama de bloques FMI y sus filtros | [`model-diagram.js`](src/automation/models/model-diagram.js) · [`model-blocks.js`](src/automation/models/model-blocks.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
 | Conectar señales con un modelo remoto | [`signals.js`](src/industrial/signals.js) · [`remote-model.js`](src/industrial/remote-model.js) | [`testremote.mjs`](tests/industrial/testremote.mjs) |
 | Localizar un comando de Copilot | [`commands.js`](src/copilot/commands.js) · [`mcp.js`](src/copilot/mcp.js) · [`pilot.js`](src/copilot/pilot.js) | [`testbridge.mjs`](tests/copilot/testbridge.mjs) |
 | Identificar el objeto que mira un visitante | [`capture.js`](src/copilot/capture.js) · [`view-target.js`](src/copilot/view-target.js) | [`testviewtarget.mjs`](tests/copilot/testviewtarget.mjs) |

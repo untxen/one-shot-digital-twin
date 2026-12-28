@@ -370,5 +370,5 @@ export function startVisit({token,view,nav,player,hud,icon,change,finish,resetKe
   projectLabel(nav.visitor,now,avatar?.tagZ)
   voice.position(player.pos,nav.visitor)
  }
- return {tick,close,wave,paint,chat:chat.open,frame:()=>clock.frame(performance.now()),get ready(){return joined}}
+ return {tick,close,wave,paint,chat:chat.open,hideChat:chat.hide,frame:()=>clock.frame(performance.now()),get ready(){return joined}}
 }
