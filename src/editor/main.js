@@ -856,7 +856,12 @@ function simControls(){
  }
  control('simulate').title=sim?'Detener simulación (Mayús+Espacio)':'Simular física (Mayús+Espacio)'
 }
-function setProduction(automatic){
+// Inspect the current pose before accepting a request for manual control.
+// An invalid command or a stale mapping must leave the production clock running.
+function currentRig(){
+ return sim?.line&&sim.switchable?makeRobot(doc,map):robot
+}
+function setProduction(automatic,rig){
  if(!sim?.switchable||sim.line===automatic)return
  if(automatic){
   leaveRobot()
@@ -864,7 +869,7 @@ function setProduction(automatic){
   notice('Línea en marcha · física activa')
  }else{
   // Measure the chain at takeover, not at the start of the production cycle.
-  const current=makeRobot(doc,map)
+  const current=rig||currentRig()
   if(!current)throw Error('No hay una cadena de ejes disponible.')
   sim.line=false;robot=current;showRobot()
   notice('Ciclo en pausa · control manual de ejes. Pulsa Reanudar línea para continuar.')
@@ -1719,8 +1724,7 @@ function describe(o){
  const m=groupMat(o),u=o.userData
  return {...brief(o),position:o.position.toArray(),world:o.getWorldPosition(new T.Vector3()).toArray(),rotation:o.rotation.toArray().slice(0,3).map(T.MathUtils.radToDeg),scale:o.scale.toArray(),diameterMM:u.diameterMM,person:u.person,operator:u.operator,conveyor:u.conveyor,clamp:u.clamp,body:u.body,joint:u.joint,light:u.light&&{...u.light,color:colorHex(u.light.color)},material:m?.color&&{name:m.name,color:'#'+m.color.getHexString(),metalness:m.metalness,roughness:m.roughness},keys:u.keys?.map(k=>k.frame)}
 }
-function rigInfo(robotInView=robot){
- const robot=robotInView||(sim?.line&&sim.switchable?makeRobot(doc,map):null)
+function rigInfo(robot=currentRig()){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
 }
 function capturePilot(){
@@ -1861,13 +1865,21 @@ async function execute(name,p={},signal){
  }
  if(name==='simulation.stop'){stopSim(!!p.keep);return {simulating:!!sim}}
  if(name.startsWith('robot.')){
-  if(sim?.line&&name==='robot.info')return rigInfo()
-  if(sim?.line)setProduction(false)
-  if(!robot)throw Error('Inicia simulation.start con un robot articulado y free=false.')
-  const r=robot;let residual=0
+  const r=currentRig()
+  if(!r)throw Error('Inicia simulation.start con un robot articulado y free=false.')
+  if(name==='robot.info')return rigInfo(r)
+  const edge=name==='robot.axis'?r.axes[p.index-1]:null
+  if(name==='robot.axis'&&(!edge||p.value<edge.j.min||p.value>edge.j.max))throw Error('Índice o valor fuera de límites. Consulta robot.info.')
+  let effector
+  if(name==='robot.tool'&&p.id){
+   const o=objectBy(p.id)
+   effector=r.links.find(e=>e.b===o&&r.chain(e).length)
+   if(!effector)throw Error('Efector no válido.')
+  }
+  if(sim?.line)setProduction(false,r)
+  let residual=0
   if(name==='robot.axis'||name==='robot.ik'){
-   const edge=r.axes[p.index-1],axis=name==='robot.axis'
-   if(axis&&(!edge||p.value<edge.j.min||p.value>edge.j.max))throw Error('Índice o valor fuera de límites. Consulta robot.info.')
+   const axis=name==='robot.axis'
    const start=axis?edge.value:r.worldTip().clone(),goal=axis?null:vec(p.position)
    await interpolate(p.seconds,t=>{
     if(r!==robot)throw Error('Se detuvo el robot.')
@@ -1877,7 +1889,7 @@ async function execute(name,p={},signal){
    },signal)
   }else if(name==='robot.reset'){target.position.copy(r.reset());syncRig()}
   else if(name==='robot.tool'){
-   if(p.id){const o=objectBy(p.id),e=r.links.find(e=>e.b===o&&r.chain(e).length);if(!e)throw Error('Efector no válido.');r.choose(e);$('#tcp').value=o.uuid}
+   if(effector){r.choose(effector);$('#tcp').value=effector.b.uuid}
    if(p.offset)r.tip.fromArray(p.offset)
    target.position.copy(r.worldTip());syncRig()
   }
@@ -2075,9 +2087,9 @@ function applySignal(r,value){
  const o=objectBy(r.target),key=r.property,x=Number(value)
  if(typeof value==='string'&&!value.trim()||!Number.isFinite(x)||Math.abs(x)>1e8)throw Error('Escala fuera de rango o valor no numérico.')
  if(key==='axis'){
-  if(sim.line)setProduction(false)
-  const e=robot?.axes.find(a=>a.o===o)
+  const rig=currentRig(),e=rig?.axes.find(a=>a.o===o)
   if(!e)throw Error('Eje inactivo. Inicia Simular con control de ejes.')
+  if(sim.line)setProduction(false,rig)
   target.position.copy(robot.set(e,x));syncRig()
   return
  }
