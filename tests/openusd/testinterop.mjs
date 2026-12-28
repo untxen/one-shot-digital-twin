@@ -2,8 +2,30 @@ import './node-usd.mjs'
 import assert from 'node:assert/strict'
 import {strFromU8,strToU8,unzipSync} from 'fflate'
 import {makeRobot} from '../../src/robots/kinematics.js'
+import {projectArchive} from '../../src/openusd/stage-archive.js'
+import {pointSampleParts} from '../../src/scene/animation.js'
 const {processUSD}=await import('../../src/openusd/usd-worker.js')
 const {nativeScene,writeStage,filesFor}=await import('../../src/openusd/io.js')
+
+// Exercise the streamed writer across several compression boundaries. The
+// UTF-8 bytes must match a single write even for non-ASCII names and keys.
+{
+ const pts=new Float32Array([0,.125,-.5,1.5,2,3])
+ const clip=Array.from({length:18000},(_,frame)=>({frame,points:pts}))
+ const head='#usda 1.0\n# Línea y depósito · 水\n'
+ function* parts(){yield '';yield head;yield* pointSampleParts(clip);yield '\n'}
+ const chunks=[...parts()]
+ assert.ok(chunks.length>10)
+ assert.ok(Math.max(...chunks.map(s=>s.length))<52000)
+ const body=clip.map(({frame})=>'    '+frame+': [(0,0.125,-0.5),(1.5,2,3)],').join('\n')
+ const expected=head+'point3f[] points.timeSamples = {\n'+body+'\n}\n'
+ const sidecar=strToU8('créditos')
+ const unpacked=unzipSync(await projectArchive('Stage.usda',parts(),{'capas/README.txt':sidecar}))
+ assert.equal(strFromU8(unpacked['Stage.usda']),expected)
+ assert.deepEqual(unpacked['capas/README.txt'],sidecar)
+ function* broken(){yield 'a'.repeat(320000);throw Error('test failed stream')}
+ await assert.rejects(projectArchive('Stage.usda',broken(),{}),/test failed stream/)
+}
 
 // A self-contained, Z-up articulated cell. The minimal MDL sidecar is an
 // opaque resource to this test. No external renderer, assets or server.

@@ -14,14 +14,22 @@ entradas incorrectas, 3 si falta el entorno y 4 si falla el motor o se agota
 el tiempo. Se inspeccionan la configuración y las muestras de posición de
 los drives de giro y traslación. Contar pasos del motor no prueba que cada
 articulación responda a un controlador ni que la dinámica sea estable.
+Se cuentan los colisionadores con PhysicsCollisionAPI y collisionEnabled
+activo en la escena compuesta. La prueba no verifica si PhysX puede procesar
+las mallas.
+Los cuerpos sin colisión o anidados sin reiniciar la transformación generan
+avisos, salvo en la prueba de Nova Cola con --factory --require-dynamic.
 
 Referencias oficiales
 https://openusd.org/release/api/class_usd_stage.html
 https://openusd.org/release/api/usd_physics_page_front.html
+https://openusd.org/release/api/class_usd_physics_collision_a_p_i.html
+https://openusd.org/release/api/class_usd_geom_xformable.html
 https://openusd.org/release/api/class_usd_physics_revolute_joint.html
 https://docs.isaacsim.omniverse.nvidia.com/latest/python_scripting/manual_standalone_python.html
 https://docs.omniverse.nvidia.com/kit/docs/omni.usd/latest/omni.usd/omni.usd.UsdContext.html
 https://docs.omniverse.nvidia.com/kit/docs/omni_physics/latest/dev_guide/rigid_bodies_articulations/articulations.html
+https://docs.omniverse.nvidia.com/kit/docs/omni_physics/107.3/dev_guide/schemas/physxschema.html
 https://docs.isaacsim.omniverse.nvidia.com/latest/py/source/extensions/isaacsim.core.simulation_manager/docs/api.html
 https://docs.omniverse.nvidia.com/kit/docs/omni_physics/107.3/extensions/runtime/source/omni.physx/docs/api/python.html
 """
@@ -42,6 +50,72 @@ def attribute(prim, name, fallback=None):
     return fallback if value is None else value
 
 
+def owning_body(path, bodies):
+    """Un prim pertenece al cuerpo más próximo, incluido él mismo."""
+    while path and path not in bodies:
+        path = path.GetParentPath()
+    return path
+
+
+def inspect_body_hierarchy(stage, bodies, covered, issues):
+    """Inspecciona los cuerpos activos sin imponer una convención de nombres."""
+    missing = nested = 0
+    for path, body in bodies.items():
+        if not body["enabled"]:
+            continue
+        if path not in covered:
+            missing += 1
+            mode = "dinámico" if body["dynamic"] else "cinemático"
+            issues.append(f"{path} es un cuerpo {mode} habilitado sin colisionador efectivo.")
+
+        # El reinicio puede estar en el hijo o en un Xform intermedio.
+        # El del propio padre no independiza a sus descendientes.
+        prim = stage.GetPrimAtPath(path)
+        while prim and not prim.IsPseudoRoot():
+            if "!resetXformStack!" in attribute(prim, "xformOpOrder", ()):
+                break
+            prim = prim.GetParent()
+            parent = prim.GetPath()
+            if parent in bodies and bodies[parent]["enabled"]:
+                nested += 1
+                issues.append(f"{path} está anidado en el cuerpo rígido {parent} sin !resetXformStack!.")
+                break
+    return missing, nested
+
+
+def inspect_surface_velocity(prim, bodies, covered, errors):
+    """Lee los atributos USD aun cuando PhysxSchema no esté instalado."""
+    path = prim.GetPath()
+    kinematic = bodies.get(path, {}).get("kinematic", False)
+    prefix = "physxSurfaceVelocity:surfaceVelocity"
+    local = prim.GetAttribute(prefix + "LocalSpace")
+    local_space = (local.Get() if local and str(local.GetTypeName()) == "bool"
+                   and local.HasAuthoredValueOpinion() else None)
+    velocity = prim.GetAttribute(prefix)
+    times = velocity.GetTimeSamples() if velocity else []
+    vector = velocity and str(velocity.GetTypeName()) == "vector3f" and velocity.HasAuthoredValueOpinion()
+    default = velocity.Get() if vector else None
+    finite = default is not None and all(map(math.isfinite, default))
+
+    if errors is not None:
+        if not kinematic or path not in covered:
+            errors.append(f"{path} requiere un cuerpo cinemático habilitado con colisionador efectivo.")
+        if local_space is not True or any(local.Get(t) is not True for t in local.GetTimeSamples()):
+            errors.append(f"{path} requiere bool {prefix}LocalSpace = true.")
+        # USD permite una serie temporal sin valor predeterminado.
+        if not vector or (default is None and not times) or (default is not None and not finite):
+            errors.append(f"{path} requiere vector3f {prefix} con valores finitos.")
+        else:
+            for time in times:
+                value = velocity.Get(time)
+                if value is None or not all(map(math.isfinite, value)):
+                    errors.append(f"{path} tiene una muestra inválida de {prefix} en {time}.")
+                    break
+    return dict(path=str(path), kinematic=kinematic, collider=path in covered,
+                localSpace=local_space, defaultVelocity=list(default) if finite else None,
+                samples=len(times))
+
+
 def endpoint(prim, side, bodies, errors):
     """Un extremo puede ser el mundo, un prim estático o un hijo del cuerpo."""
     name = "physics:body" + str(side)
@@ -53,10 +127,7 @@ def endpoint(prim, side, bodies, errors):
     if len(targets) != 1 or not path.IsPrimPath() or not prim.GetStage().GetPrimAtPath(path):
         errors.append(f"{prim.GetPath()} {name} requiere un solo prim existente ({targets}).")
         return str(path), None
-    body = path
-    while body and body not in bodies:
-        body = body.GetParentPath()
-    return str(path), bodies.get(body)
+    return str(path), bodies.get(owning_body(path, bodies))
 
 
 def inspect_joint(prim, bodies, errors, warnings):
@@ -178,7 +249,9 @@ def inspect_stage(Usd, stage, args, report):
             errors.append(f"{key} debe ser positivo y finito.")
 
     types, schemas, bodies = Counter(), Counter(), {}
-    roots, joints, scenes = [], [], []
+    roots, joints, scenes, surfaces = [], [], [], []
+    covered = set()
+    active_colliders = 0
     unknown = set()
     for prim in Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies()):
         path = prim.GetPath()
@@ -187,8 +260,10 @@ def inspect_stage(Usd, stage, args, report):
         apis = prim.GetAppliedSchemas()
         schemas.update(apis)
         authored = prim.GetMetadata("apiSchemas")
-        if authored:
-            unknown.update(set(authored.GetAppliedItems()).difference(apis))
+        declared = set(authored.GetAppliedItems()) if authored else set()
+        unknown.update(declared.difference(apis))
+        if "PhysxSurfaceVelocityAPI" in declared or "PhysxSurfaceVelocityAPI" in apis:
+            surfaces.append(prim)
         if kind == "PhysicsScene":
             scenes.append(str(path))
         if "PhysicsArticulationRootAPI" in apis:
@@ -196,7 +271,15 @@ def inspect_stage(Usd, stage, args, report):
         if "PhysicsRigidBodyAPI" in apis:
             enabled = attribute(prim, "physics:rigidBodyEnabled", True)
             kinematic = attribute(prim, "physics:kinematicEnabled", False)
-            bodies[path] = dict(dynamic=enabled and not kinematic, kinematic=enabled and kinematic)
+            bodies[path] = dict(enabled=enabled, dynamic=enabled and not kinematic,
+                                kinematic=enabled and kinematic)
+        if "PhysicsCollisionAPI" in apis and attribute(prim, "physics:collisionEnabled", True):
+            active_colliders += 1
+            # PrimRange visita primero a los padres. No acreditar al padre
+            # los colisionadores de otro cuerpo, aunque éste esté desactivado.
+            owner = owning_body(path, bodies)
+            if owner:
+                covered.add(owner)
         if kind.endswith("Joint") and kind.startswith(("Physics", "Physx")):
             joints.append(prim)
     if unknown:
@@ -208,6 +291,10 @@ def inspect_stage(Usd, stage, args, report):
     if not roots or not joints:
         warnings.append("El archivo no contiene un robot articulado completo.")
 
+    strict = args.factory and args.require_dynamic
+    missing, nested = inspect_body_hierarchy(stage, bodies, covered, errors if strict else warnings)
+    velocities = [inspect_surface_velocity(p, bodies, covered, errors if strict else None)
+                  for p in surfaces]
     details = [inspect_joint(p, bodies, errors, warnings) for p in joints]
     active = [j for j in details if j["enabled"]]
     no_dynamic = sum(not j["dynamicEndpoint"] for j in active)
@@ -230,7 +317,11 @@ def inspect_stage(Usd, stage, args, report):
                   physics=dict(scenes=scenes, articulationRoots=roots, rigidBodies=len(bodies),
                                dynamicBodies=sum(b["dynamic"] for b in bodies.values()),
                                kinematicBodies=sum(b["kinematic"] for b in bodies.values()),
-                               colliders=schemas["PhysicsCollisionAPI"], joints=len(details),
+                               colliders=schemas["PhysicsCollisionAPI"], activeColliders=active_colliders,
+                               bodiesWithoutCollider=missing, nestedBodiesWithoutReset=nested,
+                               surfaceVelocities=velocities, surfaceVelocityCount=len(velocities),
+                               surfaceVelocitySamples=sum(s["samples"] for s in velocities),
+                               joints=len(details),
                                activeJoints=len(active), withoutDynamicEndpoint=no_dynamic,
                                worldAnchors=sum(bool(j.get("worldAnchor")) for j in active),
                                targetSamples=sum(j.get("targetSamples", 0) for j in details),
@@ -323,7 +414,8 @@ def main():
     parser.add_argument("file", type=Path, help="Archivo USD, USDA, USDC o USDZ local")
     parser.add_argument("--usd-only", action="store_true", help="Leer con pxr sin arrancar Isaac Sim")
     parser.add_argument("--factory", action="store_true",
-                        help="Exigir Nova Cola. Con --require-dynamic exige también bases ancladas.")
+                        help="Exigir Nova Cola. Con --require-dynamic comprueba también bases "
+                             "ancladas, colisiones y anidación de cuerpos rígidos.")
     parser.add_argument("--require-dynamic", action="store_true",
                         help="Exigir un robot y un extremo dinámico en cada joint activo")
     parser.add_argument("--steps", type=int, default=10, help="Mínimo de pasos físicos de Isaac (10)")

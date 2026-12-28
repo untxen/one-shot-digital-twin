@@ -16,7 +16,13 @@ export function applyAt(o,frame){
 
 // Author standard UsdGeomMesh.points samples. Reduce unchanging runs to their
 // two boundaries so a parked arm holds still up to the exact start of motion.
-export function deformationClip({root,cables,curtain,liquid,start,end,fps}){
+export function deformationClip(doc){
+ const steps=deformationSteps(doc)
+ let result
+ do{result=steps.next()}while(!result.done)
+ return result.value
+}
+export function* deformationSteps({root,cables,curtain,liquid,start,end,fps}){
  const result=new Map()
  const systems=[cables,curtain].filter(v=>v?.meshes.length)
  const savedFrame=liquid?.frame||0
@@ -48,6 +54,9 @@ export function deformationClip({root,cables,curtain,liquid,start,end,fps}){
     else clip.push({frame:f,points:hold?last.points:arr.slice()})
    }
    if(f===end)break
+   // A streaming export can yield to the browser between animation samples.
+   // The empty string has no effect on a synchronous USDA serialization.
+   if(Math.round((f-start)/step)%8===0)yield ''
   }
  }finally{
   keyed.forEach((o,i)=>{
@@ -61,12 +70,39 @@ export function deformationClip({root,cables,curtain,liquid,start,end,fps}){
  return result
 }
 
-export function pointSamples(clip){
+export function* pointSampleParts(clip){
  const q=x=>Math.round(x*1e5)/1e5
- const fields=clip.map(({frame,points:p})=>{
-  const section=[]
-  for(let i=0;i<p.length;i+=3)section.push('('+q(p[i])+','+q(p[i+1])+','+q(p[i+2])+')')
-  return '    '+frame+': ['+section.join(',')+'],'
- })
- return 'point3f[] points.timeSamples = {\n'+fields.join('\n')+'\n}'
+ const parts=['point3f[] points.timeSamples = {\n']
+ const limit=48*1024
+ let length=parts[0].length
+ function flush(){
+  const text=parts.join('')
+  parts.length=0
+  length=0
+  return text
+ }
+ for(let row=0;row<clip.length;row++){
+  if(length>=limit)yield flush()
+  if(row){parts.push('\n');length++}
+  if(!(row in clip))continue
+  const {frame,points:p}=clip[row]
+  const prefix='    '+frame+': ['
+  parts.push(prefix)
+  length+=prefix.length
+  for(let i=0;i<p.length;i+=3){
+   const point=(i?',':'')+'('+q(p[i])+','+q(p[i+1])+','+q(p[i+2])+')'
+   parts.push(point)
+   length+=point.length
+   // Bound temporary strings even for a single very dense mesh sample.
+   if(length>=limit)yield flush()
+  }
+  parts.push('],')
+  length+=2
+ }
+ parts.push('\n}')
+ yield flush()
+}
+
+export function pointSamples(clip){
+ return [...pointSampleParts(clip)].join('')
 }

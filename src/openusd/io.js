@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {buildUSDScene} from '@openusd-wasm/three-loader'
-import {unzipSync,strFromU8,strToU8,zip} from 'fflate'
+import {unzipSync,strFromU8} from 'fflate'
 import {readLight} from '../rendering/lighting.js'
 import {installCurtain} from '../physics/curtain.js'
 import {tankOptics} from '../physics/fluids/water-optics.js'
 import {installCables} from '../robots/cables.js'
 import {boxFields,conveyorFields,restoreBox,restoreConveyor} from '../factory/logistics/conveyor.js'
-import {generate,packageUSD} from './write.js'
+import {generate,packageUSD,stageParts} from './write.js'
+import {projectArchive} from './stage-archive.js'
 import {texturePaths} from '../rendering/surfaces.js'
 export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
 const usd=/\.usd[ac]?$/i
@@ -339,15 +340,11 @@ export async function plainStage(doc){
  const path=nameFor(doc)
  return native({op:'flat',path,files:{...filesFor(doc),[path]:generate(doc)}})
 }
-export async function writeStage(doc,fmt){
+export async function writeStage(doc,fmt,onProgress){
  const path=nameFor(doc)
  if(fmt==='usda')return plainStage(doc)
  const isaac=fmt==='isaac'
- let text=generate(doc,undefined,(isaac||fmt==='usdz')&&doc.factory,{dynamicArticulations:isaac&&!!doc.factory})
- if(isaac&&doc.factory){
-  const {addIsaacCameras}=await import('./isaac-cameras.js')
-  text=addIsaacCameras(text,doc)
- }
+ const text=isaac?null:generate(doc,undefined,fmt==='usdz'&&doc.factory)
  if(fmt==='layer')return text
  if(isaac||fmt==='usdz'){
   const files=filesFor(doc)
@@ -362,15 +359,16 @@ export async function writeStage(doc,fmt){
    const names=new Set(Object.keys(files).map(n=>n.toLowerCase()))
    let entry='EasyTwin.usda'
    for(let i=1;names.has(entry.toLowerCase());i++)entry='EasyTwin_'+i+'.usda'
-   // Compress the large generated text layer asynchronously. The ZIP is
-   // extracted before opening and doesn't need USDZ's 64-byte alignment.
-   const entries=Object.create(null)
-   entries[entry]=[strToU8(text),{level:3,consume:true}]
-   for(const [name,data] of Object.entries(files)){
-    if(!pathOk(name))throw Error('Ruta de dependencia no válida.')
-    entries[name]=[data,{level:0}]
+   for(const name of Object.keys(files))if(!pathOk(name))throw Error('Ruta de dependencia no válida.')
+   const cameras=doc.factory?(await import('./isaac-cameras.js')).cameraScope:null
+   let credits=''
+   if(doc.factory&&!doc.source){
+    const r=await fetch('./simready.txt')
+    if(!r.ok)throw Error('No se pudieron leer los créditos de la fábrica.')
+    credits=await r.text()
    }
-   return new Promise((resolve,reject)=>zip(entries,(err,bytes)=>err?reject(err):resolve(bytes)))
+   const parts=stageParts(doc,undefined,!!doc.factory,{dynamicArticulations:!!doc.factory,cameras,credits})
+   return projectArchive(entry,parts,files,onProgress)
   }
   return packageUSD(path,text,files)
  }

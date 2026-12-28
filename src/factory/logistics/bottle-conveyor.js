@@ -204,6 +204,18 @@ export function bottleConveyor({period,hold,travel,stroke,fps,n}){
    }
    return current
   }
+  // Sample the nominal velocity without seeking the line, moving the roller
+  // or reading the live interlocks. Preserve pauses between indexed strokes.
+  rail.conveyorProfile=command=>{
+   const gain=Math.sign(command)*Math.min(1,Math.abs(command)/peak)
+   const samples=[[0,0]],ticks=travel*8
+   for(let i=0;i<n;i++){
+    const start=i*period+hold
+    for(let k=0;k<=ticks;k++)samples.push([start+k/8,drive(k/ticks)*gain])
+   }
+   samples.push([period*n,0])
+   return samples
+  }
   rail.conveyorDrive=(seconds,playback)=>{
    const c=rail.userData.conveyor
    if(playback)return beltSpeed/(c?.speed||1)

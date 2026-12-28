@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import {createRecording} from '../../src/rendering/recording.js'
 
 const original=globalThis.MediaRecorder
+const webmSample=Buffer.from(
+ '1a45dfa39f4286810142f7810142f2810442f381084282847765626d4287810442858102'+
+ '1853806701ffffffffffffff1549a966992ad7b1830f42404d80864368726f6d655741864368726f6d65'+
+ '1654ae6bbeaebcd7810173c5878b427f4788b13d83810155ee81018685565f565038','hex')
 function fixture({accept=()=>true,fail=()=>false,ended=false,empty=false,badSave=false,badFrame=false}={}){
  let time=0
  const log={frames:0,redraws:0,streams:[],events:[],saved:[],errors:[],attempts:[],copies:[]}
@@ -61,6 +65,7 @@ function fixture({accept=()=>true,fail=()=>false,ended=false,empty=false,badSave
  const rec=createRecording({
   canvas,now:()=>time,invalidate(){log.redraws++},
   download(blob,filename){
+   if(badSave==='async')return Promise.reject(Error('Descarga bloqueada'))
    if(badSave)throw Error('Descarga bloqueada')
    log.saved.push({blob,filename})
   },
@@ -254,6 +259,68 @@ try{
   assert.equal(log.errors.length,1)
  }
  {
+  const {rec,log,wait}=fixture({empty:true})
+  rec.start({format:'webm'})
+  log.media.chunk(webmSample.subarray(0,20))
+  wait(1500);rec.pause();wait(5000);rec.resume();wait(750)
+  log.media.chunk(webmSample.subarray(20))
+  const lateStop=log.media.onstop,lateError=log.media.onerror
+  const pending=rec.stop()
+  await Promise.resolve()
+  assert.equal(rec.status().state,'stopping')
+  assert.equal(log.track.stops,1)
+  assert.throws(()=>rec.start(),/curso/)
+  assert.equal(rec.stop(),pending)
+  lateStop();lateError({error:Error('Notificación tardía')})
+  const result=await pending
+  assert.equal(log.saved.length,1)
+  const data=Buffer.from(await log.saved[0].blob.arrayBuffer())
+  assert.equal(result.bytes,webmSample.length+11)
+  assert.equal(result.seconds,2.25)
+  assert.deepEqual(data.subarray(0,52),webmSample.subarray(0,52))
+  assert.equal(data[52],0xa4)
+  assert.deepEqual(data.subarray(53,78),webmSample.subarray(53,78))
+  assert.equal(data.subarray(78,81).toString('hex'),'448988')
+  assert.equal(data.readDoubleBE(81),2250)
+  assert.deepEqual(data.subarray(89),webmSample.subarray(78))
+  // A second pass must leave an existing Duration untouched.
+  rec.start({format:'webm'});log.media.chunk(data);wait(4000)
+  await rec.stop()
+  assert.deepEqual(Buffer.from(await log.saved[1].blob.arrayBuffer()),data)
+ }
+ for(const [format,offset,value] of [['webm',36,0],['webm',40,0x80],['webm',48,0x11],['webm',53,0xbf],
+                                    ['webm',59,0],['webm',78,0x11],['mp4',0,webmSample[0]]]){
+  const {rec,log,wait}=fixture({empty:true})
+  const bytes=Buffer.from(webmSample);bytes[offset]=value
+  rec.start({format});log.media.chunk(bytes);wait(1500)
+  await rec.stop()
+  assert.deepEqual(Buffer.from(await log.saved[0].blob.arrayBuffer()),bytes)
+ }
+ {
+  const {rec,log,wait}=fixture({empty:true})
+  const read=Blob.prototype.arrayBuffer,reads=[]
+  try{
+   Blob.prototype.arrayBuffer=async function(){reads.push(this.size);throw Error('No se pudo leer la cabecera')}
+   rec.start({format:'webm'});log.media.chunk(webmSample);wait(1500)
+   // A spontaneous stop must share its pending download with a manual stop.
+   log.media.stop()
+   await Promise.resolve()
+   assert.equal((await rec.stop()).reason,'ended')
+  }finally{Blob.prototype.arrayBuffer=read}
+  assert.deepEqual(reads,[82])
+  assert.equal(log.saved.length,1)
+  assert.deepEqual(Buffer.from(await log.saved[0].blob.arrayBuffer()),webmSample)
+ }
+ {
+  const {rec,log,wait}=fixture({empty:true,badSave:'async'})
+  rec.start({format:'webm'});log.media.chunk(webmSample);wait(1500)
+  await assert.rejects(rec.stop(),/Descarga/)
+  assert.equal(rec.status().state,'idle')
+  assert.equal(rec.status().reason,'error')
+  assert.equal(log.errors.length,1)
+  assert.equal(log.track.stops,1)
+ }
+ {
   const {rec,log}=fixture()
   rec.start()
   // Report the byte threshold without allocating a large Blob.
@@ -262,7 +329,7 @@ try{
   assert.equal(await log.saved[0].blob.text(),'datosfin')
   assert.equal(log.track.stops,1)
  }
- console.log('Recording OK · formats, fixed-size MP4, timing, complete files, track lifecycle, errors and byte limit')
+ console.log('Recording OK · WebM duration, fixed-size MP4, timing, complete files, track lifecycle, errors and byte limit')
 }finally{
  if(original===undefined)delete globalThis.MediaRecorder
  else globalThis.MediaRecorder=original

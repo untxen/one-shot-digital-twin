@@ -795,10 +795,13 @@ function viewportMeter(el,canvas){
   start=now;frames=0
  }
 }
-let last=0,sampleViewport
+let last=0,sampleViewport,writingProject=false
 function animate(now){
  requestAnimationFrame(animate)
  const dt=Math.min(.1,(now-last)/1000);last=now
+ // Sampling deformations temporarily poses the live meshes. Keep the last
+ // completed frame visible until the writer restores the original pose.
+ if(writingProject)return
  const lineWorld=sim?.line?sim:null
  if(visitMode){
   const n=walkUI?.roomFrame?.()
@@ -950,6 +953,18 @@ function showCompatibility(){
   return false
  })
 }
+async function prepareDownload(fmt){
+ if(fmt!=='isaac')return writeStage(doc,fmt)
+ writingProject=true
+ const progress=bytes=>notice(bytes?'Preparando el ZIP de Isaac Sim · '+Math.ceil(bytes/1048576)+' MiB procesados…':'Calculando la animación para Isaac Sim…',120000)
+ try{
+  return await writeStage(doc,fmt,progress)
+ }finally{
+  writingProject=false
+  view.invalidate()
+  $('#toast').hidden=true
+ }
+}
 function save(preferred){
  pause()
  const linkedAssets=!!doc.source||activeAssets().length>0||!!doc.extraFiles
@@ -960,7 +975,7 @@ function save(preferred){
  dialog('Guardar como',`<label class="modalField">Nombre del archivo<input id="savename" value="${esc(name)}"></label><label class="modalField">Formato${selectHtml('format',opts,preferred==='isaac'?'isaac':linkedAssets?'usdz':'usda')}</label><div class="info" id="saveinfo"></div>`,'Descargar',async()=>{
   const fmt=$('#format').value,n=$('#savename').value.trim().replace(/\.usd[acz]?$/i,'').replace(/[\\/:*?"<>|]/g,'_')||'Escena'
   await run('Escribiendo la escena…',async()=>{
-   const out=await writeStage(doc,fmt)
+   const out=await prepareDownload(fmt)
    download(out,n+(fmt==='layer'?'_edicion.usda':fmt==='isaac'?'_Isaac.zip':'.'+fmt))
    if(fmt!=='layer'){saved=revision;header()}
    notice('Archivo generado. Revisa las descargas del navegador.')
@@ -1967,7 +1982,7 @@ async function execute(name,p={},signal){
   if(['usd','usdc'].includes(fmt)&&!canNative())throw Error('Se requiere OpenUSD WASM.')
   const n=(p.name||doc.name).replace(/\.usd[acz]?$/i,'').replace(/[\\/:*?"<>|]/g,'_')+(fmt==='layer'?'_edicion.usda':fmt==='isaac'?'_Isaac.zip':'.'+fmt)
   busy=true
-  try{download(await writeStage(doc,fmt),n)}finally{busy=false}
+  try{download(await prepareDownload(fmt),n)}finally{busy=false}
   return {downloadRequested:n}
  }
  if(name==='mesh.create'){

@@ -264,7 +264,7 @@ Prueba la [demo de operarios](https://untxen.github.io/one-shot-digital-twin/?pe
 
 [![Panel de compatibilidad OpenUSD e Isaac Sim con los ejes, los actuadores y los avisos de la fábrica](examples/isaac.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0)
 
-La [guía de intercambio con Isaac Sim](docs/ISAAC.md) explica cómo comprobar las capas y los actuadores. En Nova Cola, el proyecto ZIP prepara los brazos para el control por actuadores. El USDZ de demostración conserva las trayectorias cinemáticas.
+En Nova Cola, el proyecto ZIP incluye cinco brazos con 30 ejes accionados, palés con huecos para las horquillas y ocho cintas con velocidad de superficie PhysX. La cinta PET guarda las 16 paradas de llenado. El USDZ de demostración conserva las trayectorias cinemáticas. Consulta el [informe de OpenUSD del ZIP exportado desde el navegador](examples/Comprobacion-OpenUSD.json) y la [guía de comprobación en Isaac Sim](docs/ISAAC.md). Quedan pendientes las pruebas de dinámica en Isaac Sim.
 
 <details>
 <summary><strong>Modelar, animar y editar materiales</strong></summary>

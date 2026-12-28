@@ -26,7 +26,9 @@ export function compatibility(doc){
  if(unresolved)warnings.add('Articulaciones activas sin un enlace resoluble · '+unresolved)
  if(doc.engine==='USD · Compatible')warnings.add('Lector de compatibilidad activo. Comprueba los enlaces y las formas de colisión con OpenUSD.')
  if(extensions.mdl||extensions.mtlx)warnings.add('Las redes MDL y MaterialX requieren un renderizador compatible. Se adjuntan sus archivos de origen.')
- if(counts.conveyors)warnings.add('El comportamiento de las cintas de Easy Twin requiere un controlador de transporte en destino.')
+ if(counts.conveyors)warnings.add(doc.factory&&!doc.source
+  ?'Cintas con velocidad de superficie PhysX en el ZIP · '+counts.conveyors+'. Comprueba el arrastre de cargas en Isaac Sim.'
+  :'El comportamiento de las cintas de Easy Twin requiere un controlador de transporte en destino.')
  if(doc.factory)warnings.add('Los flujos, comunicaciones y controles interactivos de la fábrica se ejecutan en Easy Twin.')
  return {name:doc.name,engine:doc.engine||'Escena del editor',upAxis:doc.axis,metersPerUnit:doc.unit,
   layers:doc.layers?.length||1,variants:doc.variants?.length||0,sourceFiles:files.length,extensions,

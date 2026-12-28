@@ -301,6 +301,8 @@ El menú de cámara permite cambiar entre perspectiva y ortográfica. Crea una c
 3. Usa **Pausar grabación** antes de preparar otra vista y **Continuar grabación** al terminar. La simulación sigue su propio reloj.
 4. Pulsa **Finalizar y descargar** antes de cerrar la pestaña. La aplicación conserva el vídeo en memoria y solicita el cierre automático al alcanzar 30 minutos de grabación o unos 256 MiB. En la misma pestaña, usa **Grabar → Ver último vídeo** para revisarlo.
 
+En MP4, el vídeo conserva sus dimensiones iniciales si cambias el tamaño del visor. Las medidas impares se redondean hacia arriba para H.264. WebM captura directamente el visor. En archivos WebM de Chrome con una cabecera reconocida, Easy Twin añade la duración de la toma sin contar las pausas. Puedes ver [un recorrido MP4 de ejemplo](../examples/Nova-Cola-recorrido.mp4) con cinco cambios de cámara.
+
 Desde la consola de Copilot o por MCP, ejecuta las órdenes de una en una. `recording.status` muestra los formatos disponibles y el estado. Deja que el visor dibuje la parte que quieres guardar entre las órdenes de inicio y pausa, y entre la reanudación y el final.
 
 | Acción | Orden en la consola |
@@ -503,6 +505,8 @@ El motor de física calcula impulsos de fricción en los contactos a 120 Hz. Las
 | Paletizado | `Cinta_paquetes` |
 
 **Intercambio OpenUSD.** Al guardar, Easy Twin escribe los atributos personalizados `axis:conveyor:enabled`, `axis:conveyor:axis`, `axis:conveyor:speed` en m/s y `axis:conveyor:friction`. Cuando corresponde, añade las semidimensiones y el desplazamiento de las cajas de colisión. Al reabrir el archivo en Easy Twin puedes volver a simular las cintas. En otros visores, la geometría puede verse sin que se reproduzca el arrastre.
+
+El [proyecto de Nova Cola para Isaac Sim](ISAAC.md) incorpora además una superficie móvil PhysX por cada cinta. Los ocho transportadores conservan su velocidad en el eje local y la cinta PET incluye el avance y las paradas programadas. Comprueba con una caja dinámica el efecto de la fricción en Isaac Sim. La secuencia de control de Easy Twin sigue en el editor.
 
 **Envases PET.** En `Cinta_envases_indexada`, la línea avanza 16 veces por ciclo. Cada paso de 984 mm equivale a tres puestos de 328 mm. El [modelo de contacto longitudinal](../src/factory/logistics/bottle-conveyor.js) calcula la tracción en pasos de hasta 1/120 s con una fricción nominal de 0,55. La pinza mantiene su trayectoria programada al recoger los envases. Las guías limitan su movimiento al eje X. El modelo omite vuelcos individuales y fuerzas de cierre de la pinza.
 

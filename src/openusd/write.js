@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {deformationClip,pointSamples} from '../scene/animation.js'
+import {deformationSteps,pointSampleParts} from '../scene/animation.js'
 import {writeLight} from '../rendering/lighting.js'
 import {previewMaps} from '../rendering/surfaces.js'
+import {isaacBelt} from './isaac-belts.js'
 import {zipSync,strToU8} from 'fflate'
 const num=n=>Number.isFinite(n)?Number(n.toPrecision(8)):0
 const tuple=a=>'('+a.map(num).join(', ')+')'
@@ -23,7 +24,7 @@ function mesh(g,clip){
  const len=index?.length||v.count
  if(len%3)throw Error('La malla no está triangulada.')
  const parts=[attr('point3f[] points',v),'int[] faceVertexCounts = ['+Array(len/3).fill(3).join(', ')+']','int[] faceVertexIndices = ['+(index||Array.from({length:len},(_,i)=>i)).join(', ')+']','uniform token subdivisionScheme = "none"','uniform bool doubleSided = true']
- if(clip?.length)parts.push(pointSamples(clip))
+ if(clip?.length)parts.push(pointSampleParts(clip))
  else if(g.attributes.normal)parts.push(attr('normal3f[] normals',g.attributes.normal)+' (\n    interpolation = "vertex"\n)')
  if(g.attributes.uv)parts.push(attr('texCoord2f[] primvars:st',g.attributes.uv)+' (\n    interpolation = "vertex"\n)')
  return parts
@@ -53,7 +54,7 @@ function jointFields(j,paths){
 }
 // The stage reads these fields from its root layer, not from subLayers.
 // In particular a preview timeline may extend a source with no authored end.
-function stageHeader(doc,overlay,defaultPrim){
+function stageHeader(doc,overlay,defaultPrim,credits){
  const source=overlay&&doc.source,metadata=source&&doc.stageMetadata
  const fields={defaultPrim,metersPerUnit:doc.unit,upAxis:doc.axis,startTimeCode:doc.start,endTimeCode:doc.end,timeCodesPerSecond:doc.fps,framesPerSecond:doc.fps}
  if(metadata){
@@ -65,6 +66,7 @@ function stageHeader(doc,overlay,defaultPrim){
   }
  }
  let out='#usda 1.0\n(\n'
+ if(credits)out+='    doc = """'+credits.replaceAll('\\','\\\\').replaceAll('"""','\\"\\"\\"').trimEnd()+'\n"""\n'
  for(const [key,value] of Object.entries(fields)){
   if(typeof value==='string'&&(key==='defaultPrim'||key==='upAxis'))out+='    '+key+' = '+str(value)+'\n'
   else if(Number.isFinite(value))out+='    '+key+' = '+value+'\n'
@@ -149,15 +151,76 @@ function hasVolume(g){
  }
  return false
 }
-export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured=false,options={}){
+// The MiR payload and carton columns use Rapier's combined local bounds.
+// Individual printed labels and cardboard faces are not separate solids.
+function measuredBox(o,body){
+ if(o.isMesh||!o.children.length||!o.children.every(c=>c.isMesh&&!c.userData.body&&!c.userData.keys?.length))return body
+ const bounds=new T.Box3(),local=new T.Matrix4()
+ for(const c of o.children){
+  local.compose(c.position,c.quaternion,c.scale)
+  bounds.union(new T.Box3().setFromBufferAttribute(c.geometry.attributes.position).applyMatrix4(local))
+ }
+ if(bounds.isEmpty())return body
+ const half=bounds.getSize(new T.Vector3()).multiplyScalar(.5).max(new T.Vector3(.001,.001,.001))
+ return {...body,half:half.toArray(),offset:bounds.getCenter(new T.Vector3()).toArray()}
+}
+// Nova Cola uses several small Rapier boxes on the same moving assembly.
+// In USD a rigid body owns its descendant collision shapes. Keep rigid bodies
+// on separate branches when the fork carriage moves relative to its chassis.
+function isaacAssemblies(root){
+ const bodies=new Map(),children=new Map()
+ const driven=o=>!o.userData.orig&&o.userData.body?.mode==='kinematic'&&o.userData.body.shape==='box'
+ const attached=o=>driven(o)&&!o.userData.keys?.length
+ function combine(owner,parts,base){
+  let mass=base.mass
+  for(const part of parts.filter(attached)){
+   const child=bodies.get(part)||part.userData.body
+   mass+=child.mass
+   // An attached collider inherits the motion of the nearest rigid ancestor.
+   bodies.set(part,{...child,mode:'fixed'})
+  }
+  bodies.set(owner,{...base,mass})
+ }
+ // Fold the complete pallet, including the skids, into W07's shipment
+ // after its own subassembly has been resolved. Never re-enable a child.
+ const groups=[]
+ root.traverse(o=>{if(driven(o))groups.push(o)})
+ for(const o of groups.reverse()){
+  // W07 stores lift motion in the operator controller, off the global
+  // timeline. Its fork carriage is still a separate rigid assembly.
+  const lifts=o.children.filter(c=>!c.userData.body&&(c.userData.keys?.length||o.userData.rackMotion)&&c.children.some(attached))
+  if(lifts.length){
+   // The original truck Xform keeps its full route. Its two rigid children
+   // inherit that route, and the carriage also retains its own lift samples.
+   const chassis=new T.Group(),parts=o.children.filter(c=>!lifts.includes(c))
+   chassis.name='Chasis'
+   children.set(o,[chassis,...lifts])
+   children.set(chassis,parts)
+   bodies.set(o,null)
+   combine(chassis,parts,o.userData.body)
+   for(const lift of lifts)combine(lift,lift.children,{mode:'kinematic',shape:'compound',mass:0})
+  }else if(o.children.some(attached))combine(o,o.children,o.userData.body)
+ }
+ return {bodies,children}
+}
+export function generate(...args){
+ let result=''
+ for(const part of stageParts(...args))result+=part
+ return result
+}
+// A textured factory with point animation is hundreds of megabytes of text.
+// Yield prim fields in file order so a ZIP writer never has to flatten it.
+export function* stageParts(doc,overlay=!!doc.source||!!doc.packages?.size,textured=false,options={}){
  const paths=new Map(),materials=new Map(),phys=new Map(),names=new Map(),defs=[]
- const root=doc.root,clips=doc.source?new Map():deformationClip(doc)
- const arms=options.dynamicArticulations&&doc.factory&&!doc.source?dynamicArms(root):null
+ const root=doc.root,clips=doc.source?new Map():yield* deformationSteps(doc)
+ const isaac=options.dynamicArticulations&&doc.factory&&!doc.source
+ const arms=isaac?dynamicArms(root):null,assemblies=isaac?isaacAssemblies(root):null
+ const childrenOf=o=>assemblies?.children.get(o)||o.children
  const defsName=unique('AxisLooks'),sceneName=unique('AxisPhysics')
  function unique(n){while(root.children.some(o=>o.name===n)||doc.reserved?.includes(n))n+='_';return n}
  function assign(o,path){
   const taken=new Set()
-  for(const c of o.children){
+  for(const c of childrenOf(o)){
    let n=overlay&&c.userData.orig?c.userData.orig.split('/').pop():id(c.name)
    while(taken.has(n))n+='_'
    taken.add(n);paths.set(c.uuid,path+'/'+n);names.set(c,n);assign(c,path+'/'+n)
@@ -166,7 +229,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
  assign(root,'')
  const dp=(doc.dp&&root.children.find(c=>c.name===doc.dp))||root.children[0]
  if(overlay&&doc.source&&/[@\r\n]/.test(doc.source.path))throw Error('Renombra la capa de origen sin el carácter @.')
- let out=stageHeader(doc,overlay,names.get(dp))
+ yield stageHeader(doc,overlay,names.get(dp),options.credits)
  const removed=new Set(doc.removed||[])
  // A variant can live on a Material or another prim omitted from Three's
  // scene tree. Build the missing over path without recreating that geometry.
@@ -199,10 +262,43 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
   }
   return text
  }
- function prim(o,depth,ancestor=null){
-  const u=o.userData,arm=arms?.get(o),j=arm?.joint||u.joint,b=arm?.body||u.body,orig=overlay&&u.orig
+ function physicsMaterial(body,base='',friction=true,bounce=true){
+  const key=[base,friction?body.friction:'',bounce?body.bounce:''].join('|')
+  if(!phys.has(key)){
+   const name='Fisica_'+phys.size
+   phys.set(key,name)
+   const props=[]
+   if(friction)props.push('float physics:staticFriction = '+num(body.friction),'float physics:dynamicFriction = '+num(body.friction))
+   if(bounce)props.push('float physics:restitution = '+num(body.bounce))
+   const ref=base?'\n        prepend references = <'+base+'>':''
+   defs.push('    def Material '+str(name)+' (\n        prepend apiSchemas = ["PhysicsMaterialAPI"]'+ref+'\n    )\n    {\n        '+props.join('\n        ')+'\n    }')
+  }
+  return 'rel material:binding:physics = </'+defsName+'/'+phys.get(key)+'>'
+ }
+ function boxCollider(o,b,pad){
+  let name='Colision'
+  while(childrenOf(o).some(c=>names.get(c)===name))name+='_'
+  const fields=[
+   'uniform token purpose = "guide"',
+   'token visibility = "invisible"',
+   'double size = 2',
+   'float3[] extent = [(-1, -1, -1), (1, 1, 1)]',
+   'double3 xformOp:translate = '+tuple(b.offset||[0,0,0]),
+   'float3 xformOp:scale = '+tuple(b.half),
+   'uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]',
+   'bool physics:collisionEnabled = true',
+   physicsMaterial(b)
+  ]
+  return pad+'def Cube '+str(name)+' (\n'+pad+'    prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]\n'+
+   pad+')\n'+pad+'{\n'+fields.map(field=>pad+'    '+field+'\n').join('')+pad+'}\n'
+ }
+ function* prim(o,depth,ancestor=null){
+  const u=o.userData,arm=arms?.get(o),j=arm?.joint||u.joint,orig=overlay&&u.orig
+  let b=assemblies?.bodies.has(o)?assemblies.bodies.get(o):arm?.body||u.body
   const path=paths.get(o.uuid),n=names.get(o),pad='    '.repeat(depth),ii=pad+'    '
   const attributes=[],meta=[],apis=[],del=[]
+  if(isaac&&u.conveyor)b=isaacBelt(o,b,doc,apis,attributes)
+  if(isaac&&!orig&&u.body?.mode==='kinematic'&&b?.shape==='box'&&!b.half)b=measuredBox(o,b)
   if(u.liquid&&!orig)attributes.push('custom bool easyTwin:liquid = true')
   if(u.curtain)attributes.push('custom string easyTwin:curtain = '+str(JSON.stringify(u.curtain)))
   if(u.conveyor&&b?.shape==='box'&&['fixed','kinematic'].includes(b.mode)){
@@ -228,7 +324,9 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
   // visual mesh below an imported rigid body must remain purely visual.
   const added=!orig||u.bodyEdit&&!oldBody
   const removedBody=orig&&u.bodyEdit&&!b&&oldBody
+  const box=isaac&&!orig&&b?.shape==='box'&&!!b.half
   const pass=b?{
+   separate:box||b.shape==='compound',
    body:b,arm:!!arm,create:added,shape:u.bodyEdit&&b.shape!==oldBody?.shape,
    friction:u.bodyEdit&&b.friction!==oldBody?.friction,bounce:u.bodyEdit&&b.bounce!==oldBody?.bounce
   }:removedBody?{disabled:true}:ancestor
@@ -271,7 +369,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
    }else if(removedBody&&hasAPI('PhysicsRigidBodyAPI'))attributes.push('bool physics:rigidBodyEnabled = false')
    const collider=orig&&(u.collisionOriginal||hasAPI('PhysicsCollisionAPI'))
    if(pass?.disabled&&collider)attributes.push('bool physics:collisionEnabled = false')
-   if(pass?.body&&!u.cable&&!u.cableAnchor){
+   if(pass?.body&&!pass.separate&&!u.cable&&!u.cableAnchor){
     const body=pass.body,create=o.isMesh&&(!orig||pass.create&&!collider)&&(!pass.arm||hasVolume(o.geometry))
     const edit=collider&&collider.enabled!==false
     if(create){
@@ -288,17 +386,7 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
      // without changing any other bodies sharing the material.
      const base=path===u.orig&&collider?.material||''
      const friction=!base||pass.friction,bounce=!base||pass.bounce
-     const key=[base,friction?body.friction:'',bounce?body.bounce:''].join('|')
-     if(!phys.has(key)){
-      const name='Fisica_'+phys.size
-      phys.set(key,name)
-      const props=[]
-      if(friction)props.push('float physics:staticFriction = '+num(body.friction),'float physics:dynamicFriction = '+num(body.friction))
-      if(bounce)props.push('float physics:restitution = '+num(body.bounce))
-      const ref=base?'\n        prepend references = <'+base+'>':''
-      defs.push('    def Material '+str(name)+' (\n        prepend apiSchemas = ["PhysicsMaterialAPI"]'+ref+'\n    )\n    {\n        '+props.join('\n        ')+'\n    }')
-     }
-     attributes.push('rel material:binding:physics = </'+defsName+'/'+phys.get(key)+'>')
+     attributes.push(physicsMaterial(body,base,friction,bounce))
     }
    }
    if(o.isMesh){
@@ -336,30 +424,47 @@ export function generate(doc,overlay=!!doc.source||!!doc.packages?.size,textured
   }
   if(apis.length)meta.push('prepend apiSchemas = '+JSON.stringify([...new Set(apis)]))
   if(del.length)meta.push('delete apiSchemas = '+JSON.stringify(del))
-  let children=''
-  for(const c of o.children)children+=prim(c,depth+1,pass)
-  if(arm?.base){
-   // Keep the sole ArticulationRootAPI on the existing parent Xform.
-   let name='Anclaje_mundo'
-   while(o.children.some(c=>names.get(c)===name))name+='_'
-   const joint=worldAnchor(arm.base,root,arms.get(arm.base).first)
-   children+=ii+'def PhysicsFixedJoint '+str(name)+'\n'+ii+'{\n'
-   children+=jointFields(joint,paths).map(field=>ii+'    '+field+'\n').join('')+ii+'}\n'
+  function* descendants(){
+   for(const c of childrenOf(o))yield* prim(c,depth+1,pass)
+   if(box)yield boxCollider(o,b,ii)
+   if(arm?.base){
+    // Keep the sole ArticulationRootAPI on the existing parent Xform.
+    let name='Anclaje_mundo'
+    while(o.children.some(c=>names.get(c)===name))name+='_'
+    const joint=worldAnchor(arm.base,root,arms.get(arm.base).first)
+    yield ii+'def PhysicsFixedJoint '+str(name)+'\n'+ii+'{\n'
+    yield jointFields(joint,paths).map(field=>ii+'    '+field+'\n').join('')+ii+'}\n'
+   }
+   if(overlay){
+    const extra=extraVariants(path,ii)+deletions(path,ii)
+    if(extra)yield extra
+   }
   }
-  if(overlay)children+=extraVariants(path,ii)+deletions(path,ii)
-  if(orig&&!attributes.length&&!meta.length&&!children)return ''
-  return pad+(orig?(u.ref?'def ':'over ')+(j&&u.jointEdit&&oldJoint?.type!==j.type?type+' ':''):'def '+type+' ')+str(n)+(meta.length?' (\n'+ii+meta.join('\n'+ii)+'\n'+pad+')':'')+'\n'+pad+'{\n'+attributes.map(a=>ii+a+'\n').join('')+children+pad+'}\n'
+  const children=descendants()
+  // An unchanged over is only needed if it has an edited descendant.
+  let first
+  if(orig&&!attributes.length&&!meta.length){
+   first=children.next()
+   if(first.done)return
+  }
+  yield pad+(orig?(u.ref?'def ':'over ')+(j&&u.jointEdit&&oldJoint?.type!==j.type?type+' ':''):'def '+type+' ')+str(n)+(meta.length?' (\n'+ii+meta.join('\n'+ii)+'\n'+pad+')':'')+'\n'+pad+'{\n'
+  if(o===dp&&isaac&&options.cameras&&type==='Xform')yield options.cameras(doc,o)
+  for(const a of attributes){
+   if(typeof a==='string')yield ii+a+'\n'
+   else{yield ii;yield* a;yield '\n'}
+  }
+  if(first)yield first.value
+  yield* children
+  yield pad+'}\n'
  }
  function deletions(path,pad){
   return [...removed].filter(x=>x.slice(0,x.lastIndexOf('/'))===path).map(x=>pad+'over '+str(x.split('/').pop())+' (\n'+pad+'    active = false\n'+pad+')\n'+pad+'{\n'+pad+'}\n').join('')
  }
- for(const c of root.children)out+=prim(c,0)+'\n'
- if(overlay)out+=extraVariants('','')+deletions('','')
- if(defs.length)out+='def Scope '+str(defsName)+'\n{\n'+defs.join('\n')+'\n}\n'
+ for(const c of root.children){yield* prim(c,0);yield '\n'}
+ if(overlay)yield extraVariants('','')+deletions('','')
+ if(defs.length)yield 'def Scope '+str(defsName)+'\n{\n'+defs.join('\n')+'\n}\n'
  const dir=doc.axis==='Z'?'(0, 0, -1)':'(0, -1, 0)'
- if(!overlay||!doc.source||!doc.physicsScene&&doc.gravityEdit)out+='def PhysicsScene '+str(sceneName)+'\n{\n    vector3f physics:gravityDirection = '+dir+'\n    float physics:gravityMagnitude = '+num(doc.gravity??9.81/doc.unit)+'\n}\n'
-
- return out
+ if(!overlay||!doc.source||!doc.physicsScene&&doc.gravityEdit)yield 'def PhysicsScene '+str(sceneName)+'\n{\n    vector3f physics:gravityDirection = '+dir+'\n    float physics:gravityMagnitude = '+num(doc.gravity??9.81/doc.unit)+'\n}\n'
 }
 export function packageUSD(path,txt,files){
  let offset=0

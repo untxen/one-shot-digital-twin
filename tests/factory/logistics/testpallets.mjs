@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import {Matrix4,PerspectiveCamera,Raycaster,Vector3} from 'three'
+import {Group,Matrix4,PerspectiveCamera,Raycaster,Vector3} from 'three'
+import {generate} from '../../../src/openusd/write.js'
 import {MeshBVH} from 'three-mesh-bvh'
 import {buildPlant} from '../../../src/factory/factory.js'
 import {stations,restartPick,g2Camera,warehousePallet} from '../../../src/factory/logistics/pallets.js'
@@ -323,9 +324,11 @@ export function verifyPallets(doc){
  console.log('Pallet exchange · 2 stackers, 2 G2 tiller constraints, 16 rolling wheels, 2 loads of 12, W07 handoffs and dispatch queue, 2 replacements, 8 in reserve · half-frame clearance OK')
 }
 
-async function verifyWarehouseCycle(doc){
+async function verifyWarehouseCycle(doc,replay){
  const {warehouseOperator}=await import('../../../src/factory/logistics/operator-warehouse.js')
  const job=await warehouseOperator(doc),map=new Map()
+ verifyIsaacWarehouse(doc)
+ if(!replay)return
  doc.root.traverse(o=>map.set(o.uuid,o))
  const live=bindClamps(map,{up:doc.axis,unit:doc.unit})
  assert.equal(live.size,2)
@@ -375,8 +378,108 @@ async function verifyWarehouseCycle(doc){
  console.log('W07 integration · AP02 and AP03 turns, 24 original cartons, both live G2 links · 4,802 half-frame samples OK')
 }
 
+function block(source,type,name){
+ const at=source.indexOf('def '+type+' "'+name+'"')
+ assert.ok(at>=0,'Missing '+name)
+ const pad=source.slice(source.lastIndexOf('\n',at)+1,at)
+ const end=source.indexOf('\n'+pad+'}\n',at)
+ assert.ok(end>at,'Unclosed '+name)
+ return source.slice(at,end)
+}
+const count=(s,token)=>s.split(token).length-1
+function factorySubset(doc,names){
+ const root=new Group()
+ root.children=names.map(name=>doc.root.getObjectByName(name))
+ return {root,axis:'Z',factory:true,unit:1,gravity:9.81,start:0,end:1200,fps:24}
+}
+
+function verifyIsaacWarehouse(doc){
+ const scene=factorySubset(doc,['Control_W07'])
+ const cell=scene.root.children[0]
+ assert.ok(cell.getObjectByName('Operario_almacen'))
+ assert.equal(cell.getObjectByName('Horquillas').userData.keys,undefined)
+ const options={dynamicArticulations:true}
+ const normal=generate(scene,false,false)
+ const text=generate(scene,false,false,options)
+ assert.equal(count(text,'PhysicsRigidBodyAPI'),3)
+ assert.equal(count(text,'def Cube "Colision"'),13)
+ assert.ok(!text.includes('PhysicsMeshCollisionAPI'))
+ for(const [name,shapes,mass] of [['Chasis',3,864],['Horquillas',2,48],['Expedicion_8',8,132]]){
+  const body=block(text,'Xform',name)
+  assert.equal(count(body,'PhysicsRigidBodyAPI'),1)
+  assert.equal(count(body,'def Cube "Colision"'),shapes)
+  assert.ok(body.includes('float physics:mass = '+mass+'\n'))
+ }
+ for(const name of ['Diente_A','Diente_B','SimReady_Pale']){
+  assert.equal(count(block(text,'Xform',name),'PhysicsRigidBodyAPI'),0)
+ }
+ assert.ok(!normal.includes('def Xform "Chasis"')&&!normal.includes('def Cube "Colision"'))
+ assert.ok(generate(scene,false,false)===normal)
+ assert.ok(generate({...scene,factory:false},false,false,options)===normal)
+ console.log('Isaac · W07, three independent rigid bodies, 13 shapes, normal export unchanged')
+}
+
+// Check the authored Isaac shapes separately from the visible triangles.
+// Keep the test small by serializing just one dock and the two MiR payloads.
+function verifyIsaacShapes(doc){
+ const names=['Nuevo_R03','Carretilla_R03','MiR_100_01','MiR_100_02']
+ const scene=factorySubset(doc,names)
+ const [pallet,truck]=scene.root.children,forks=truck.getObjectByName('Horquillas')
+ const text=generate(scene,false,false,{dynamicArticulations:true})
+ const transform=name=>block(text,'Xform',name)
+ const vector=(cube,op)=>cube.split('xformOp:'+op+' = (')[1].split(')')[0].split(',').map(Number)
+ function shape(name){
+  const source=transform(name),at=source.lastIndexOf('def Cube "Colision"')
+  assert.ok(at>=0,'Missing contact box for '+name)
+  return source.slice(at)
+ }
+ assert.equal(count(text,'PhysicsRigidBodyAPI'),5)
+ assert.equal(count(text,'def Cube "Colision"'),16)
+ for(const field of ['PhysicsCollisionAPI','uniform token purpose = "guide"','token visibility = "invisible"',
+    'double size = 2','rel material:binding:physics = ', 'bool physics:collisionEnabled = true']){
+  assert.equal(count(text,field),16,field)
+ }
+ assert.ok(!text.includes('PhysicsMeshCollisionAPI'))
+ assert.equal(count(transform('Nuevo_R03'),'PhysicsRigidBodyAPI'),1)
+ assert.equal(count(transform('Nuevo_R03'),'def Cube'),7)
+ assert.equal(count(transform('Chasis'),'def Cube'),3)
+ assert.equal(count(transform('Horquillas'),'def Cube'),2)
+ assert.equal(count(transform('Horquillas'),'PhysicsRigidBodyAPI'),1)
+ for(const name of names.slice(2)){
+  assert.equal(count(transform(name),'PhysicsRigidBodyAPI'),1)
+  assert.equal(count(transform(name),'def Cube'),2)
+ }
+ for(const part of [...pallet.children,...truck.children,...forks.children].filter(c=>c.userData.body)){
+  assert.deepEqual(vector(shape(part.name),'scale'),part.userData.body.half)
+ }
+ // The pallet is rotated 90 degrees to the truck. The open slots lie
+ // between block rows, above the bottom boards and below the upper deck.
+ const deck=shape('Nuevo_R03')
+ const underside=vector(deck,'translate')[2]-vector(deck,'scale')[2]
+ const bottom=pallet.getObjectByName('Patin_2').position.z+vector(shape('Patin_2'),'scale')[2]
+ const liftSamples=transform('Horquillas').split('xformOp:transform:axis.timeSamples = {')[1].split('}')[0]
+ const heights=liftSamples.trim().split('\n').map(line=>Number(line.split('), (').at(-1).split(',')[2]))
+ assert.equal(heights.length,forks.userData.keys.length)
+ heights.forEach((z,i)=>near(z,forks.userData.keys[i].p[2]))
+ assert.ok(Math.max(...heights)-Math.min(...heights)>.66)
+ for(const name of ['Diente_A','Diente_B']){
+  const {position:p}=forks.getObjectByName(name),half=vector(shape(name),'scale')
+  assert.ok(Math.abs(p.x)-half[0]>vector(shape('Tacos_2'),'scale')[1])
+  assert.ok(Math.abs(p.x)+half[0]<pallet.getObjectByName('Tacos_3').position.y-vector(shape('Tacos_3'),'scale')[1])
+  assert.ok(p.z-half[2]+heights[258]>bottom&&p.z+half[2]+heights[258]<underside)
+ }
+ assert.equal(forks.parent,truck)
+ assert.equal(truck.getObjectByName('Chasis'),undefined)
+ assert.equal(pallet.userData.body.mass,6)
+ const normal=generate(scene,false,false)
+ assert.ok(!normal.includes('def Cube "Colision"')&&!normal.includes('def Xform "Chasis"'))
+ assert.ok(normal.includes('PhysicsMeshCollisionAPI'))
+ console.log('Isaac · 16 contact boxes, five rigid bodies, 601 fork heights and two clear slots')
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const doc=buildPlant(readFileSync('assets/plant/plant.bin'))
+ verifyIsaacShapes(doc)
  verifyPallets(doc)
- if(process.argv.includes('--warehouse'))await verifyWarehouseCycle(doc)
+ await verifyWarehouseCycle(doc,process.argv.includes('--warehouse'))
 }

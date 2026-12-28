@@ -8,6 +8,31 @@ const fileStem=name=>String(name||'').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').trim
  .replace(/\.(?:webm|mp4|usd[acz]?)$/i,'').replace(/[ .]+$/,'').slice(0,120)||
  'Easy-Twin-'+new Date().toISOString().slice(0,19).replaceAll(':','-')
 
+// Chrome's live WebM header: unknown-length Segment, 25-byte Info with
+// 1 ms ticks, then Tracks. No Duration, SeekHead or CRC in this prefix.
+// Only this exact layout can be extended here without parsing the container.
+const legacyWebM=Uint8Array.from((
+ '1a45dfa39f4286810142f7810142f2810442f381084282847765626d4287810442858102'+
+ '1853806701ffffffffffffff'+
+ '1549a966992ad7b1830f42404d80864368726f6d655741864368726f6d65'+
+ '1654ae6b'
+).match(/../g),hex=>parseInt(hex,16))
+
+async function webmDuration(blob,seconds){
+ const ms=seconds*1000
+ if(!Number.isFinite(ms)||ms<=0||blob.size<=legacyWebM.length)return blob
+ try{
+  const head=new Uint8Array(await blob.slice(0,legacyWebM.length).arrayBuffer())
+  if(!legacyWebM.every((value,i)=>value===head[i]))return blob
+  const duration=new Uint8Array(11)
+  duration.set([0x44,0x89,0x88]) // Duration ID and an 8-byte EBML float
+  new DataView(duration.buffer).setFloat64(3,ms,false)
+  head[52]+=duration.length
+  // Keep the entire encoded payload as a Blob range. This adds no seek index.
+  return new Blob([head.subarray(0,78),duration,blob.slice(78)],{type:blob.type})
+ }catch{return blob}
+}
+
 function release(source){
  if(!source)return
  for(const track of source.stream.getTracks())track.stop()
@@ -66,15 +91,29 @@ export function createRecording({canvas,download,invalidate,onChange,onError,now
   if(media.state!=='inactive')try{media.stop()}catch{}
   release(s)
  }
- function finish(s,error){
-  if(active!==s)return
+ function beginStop(s,reason){
+  s.done=new Promise((resolve,reject)=>{s.resolve=resolve;s.reject=reject})
+  s.info.seconds=elapsed(s)
+  s.info.state='stopping';s.info.reason=reason
+  clearTimeout(s.timer)
+  clearTimeout(s.redraw)
+ }
+ async function finish(s,error){
+  if(active!==s||s.finishing)return
+  s.finishing=true
+  // The recorder can stop on its own. Keep the session locked through the
+  // asynchronous header read and share the same promise with any stop call.
+  if(!s.done){beginStop(s,'ended');s.done.catch(()=>{})}
   const info=s.info
-  info.seconds=elapsed(s)
   close(s)
   try{
    if(error)throw error
    if(!info.bytes)throw Error('No se capturaron fotogramas. Espera a que se dibuje el visor antes de detener.')
-   download(new Blob(s.chunks,{type:info.mimeType}),info.filename)
+   let blob=new Blob(s.chunks,{type:info.mimeType})
+   if(info.format==='webm')blob=await webmDuration(blob,info.seconds)
+   info.bytes=blob.size
+   const saved=download(blob,info.filename)
+   if(saved?.then)await saved
   }catch(e){error=e}
   s.chunks.length=0
   active=null
@@ -87,11 +126,7 @@ export function createRecording({canvas,download,invalidate,onChange,onError,now
   const s=active
   if(!s)return Promise.resolve(status())
   if(s.done)return s.done
-  s.done=new Promise((resolve,reject)=>{s.resolve=resolve;s.reject=reject})
-  s.info.seconds=elapsed(s)
-  s.info.state='stopping';s.info.reason=reason
-  clearTimeout(s.timer)
-  clearTimeout(s.redraw)
+  beginStop(s,reason)
   // An ended track may already have queued the final dataavailable and stop.
   s.timer=setTimeout(()=>finish(s,Error('El navegador no terminó de codificar el vídeo.')),15000)
   publish()
@@ -163,7 +198,7 @@ export function createRecording({canvas,download,invalidate,onChange,onError,now
     const s=active={...source,initialWidth:width,initialHeight:height,media,info,chunks:[]}
     media.onstart=()=>{if(info.state==='recording')wake(s)}
     media.ondataavailable=({data})=>{
-     if(active!==s||!data?.size)return
+     if(active!==s||s.finishing||!data?.size)return
      if(!s.chunks.length){
       const actual=data.type||media.mimeType
       const match=/^video\/(webm|mp4)\b/i.exec(actual)

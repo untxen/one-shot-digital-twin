@@ -50,17 +50,10 @@ function cameraPrims(unit,end){
 
 // Only called on Easy Twin's generated factory layer. Leave imported layers,
 // the live scene hierarchy, its timeline and the current viewport untouched.
-export function addIsaacCameras(text,doc){
- const root=text.slice(0,512).match(/\n    defaultPrim = "([^"]+)"/)?.[1]
- if(!root||doc.source)return text
- const start=text.indexOf('\ndef Xform "'+root+'"')
- if(start<0)return text
- const brace=text.indexOf('\n{\n',start)
- if(brace<0)return text
- const world=doc.root.children.find(o=>o.name===root)||doc.root.children[0]
+export function cameraScope(doc,world){
  let scope='Cameras'
  while(world?.children.some(o=>o.name===scope))scope+='_'
  const end=Number.isFinite(doc.end)?Math.min(doc.end,1200):1200
  const cameras=cameraPrims(doc.unit||1,end)
- return text.slice(0,brace+3)+'    def Scope "'+scope+'"\n    {\n'+cameras+'\n    }\n'+text.slice(brace+3)
+ return '    def Scope "'+scope+'"\n    {\n'+cameras+'\n    }\n'
 }

@@ -10,7 +10,7 @@ El proyecto ZIP reúne una capa de entrada y los archivos locales compatibles de
 
 1. Abre la [fábrica en pausa](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0) o importa tu escena con **Archivo → Abrir carpeta**. Selecciona la capa principal y conserva las subcarpetas con las texturas y las referencias.
 2. Usa **Archivo → OpenUSD e Isaac Sim…**. Comprueba el eje vertical, los metros por unidad, las capas, las raíces articuladas, los ejes activos y los actuadores. Revisa los enlaces pendientes y los avisos en **Capas**. El recuento corresponde al documento abierto en el editor.
-3. Pulsa **Guardar proyecto…**. En **Guardar como**, confirma **Isaac Sim · Proyecto con capas (.zip)** y pulsa **Descargar**. También puedes abrir **Guardar como** con **Ctrl+S**.
+3. Pulsa **Guardar proyecto…**. En **Guardar como**, confirma **Isaac Sim · Proyecto con capas (.zip)** y pulsa **Descargar**. También puedes abrir **Guardar como** con **Ctrl+S**. El editor calcula las animaciones y comprime la capa por partes. Durante la escritura verás cuántos MiB ha procesado.
 4. Extrae el ZIP completo en una carpeta nueva. Abre la capa raíz `EasyTwin.usda` en Isaac Sim. Si la escena importada ya incluía un archivo con ese nombre, Easy Twin lo conserva y usa `EasyTwin_1.usda` o el siguiente sufijo libre para la capa nueva.
 
 Desde la consola de Copilot puedes consultar `/scene.compatibility {}` y descargar con `/scene.export {"format":"isaac"}`. En MCP, usa `axis_run` con los mismos nombres sin la barra inicial. El campo `runtimeValidated: false` recuerda que el informe se calcula en Easy Twin.
@@ -22,11 +22,19 @@ Desde la consola de Copilot puedes consultar `/scene.compatibility {}` y descarg
 | Escena USD importada | El ZIP coloca los cambios en una capa sobre los archivos locales compatibles que abriste. Verifica las referencias y las rutas de recursos externos. Una dependencia ausente de la carpeta de origen puede seguir sin resolverse. |
 | [Nova Cola en USDZ](../examples/Nova_Cola_07.usdz) | Los brazos siguen claves de transformación. Es la versión para reproducir el recorrido de la fábrica. Las 30 juntas activas tienen extremos cinemáticos. |
 | Nova Cola en el proyecto ZIP | Cada brazo tiene una base dinámica anclada al mundo mediante una junta fija y seis ejes de giro con actuadores. Las consignas de posición se guardan como muestras de tiempo. El perfil prepara los cinco brazos de la fábrica incluida y conserva los robots que importes. |
-| Materiales y automatización | Los archivos MDL y MaterialX locales compatibles pueden viajar con el proyecto. El aspecto depende del renderizador de destino. Las cintas requieren un controlador en destino. Los flujos, el Copilot, los perfiles de comunicaciones y los enlaces FMI permanecen en Easy Twin. |
+| Materiales y automatización | Los archivos MDL y MaterialX locales compatibles pueden viajar con el proyecto. El aspecto depende del renderizador de destino. Los flujos, el Copilot, los perfiles de comunicaciones y los enlaces FMI permanecen en Easy Twin. |
 
 Para obtener las consignas de los cinco brazos, exporta desde la **fábrica incluida** en Easy Twin. Al volver a importar el USDZ como archivo de origen se aplica la ruta de conservación de capas de un USD externo.
 
 El anclaje de cada brazo utiliza `PhysicsFixedJoint` y una raíz de articulación en un antecesor de la unión. Es la estructura de base fija descrita en la [guía de articulaciones de NVIDIA](https://docs.omniverse.nvidia.com/kit/docs/omni_physics/latest/dev_guide/rigid_bodies_articulations/articulations.html).
+
+### Cintas y carretillas de Nova Cola
+
+Las ocho cintas reciben una superficie de contacto cinemática. El [exportador](../src/openusd/isaac-belts.js) guarda la dirección y la velocidad locales mediante `PhysxSurfaceVelocityAPI`. La cinta PET incluye 16 ciclos de parada, aceleración y frenada. Los otros siete tramos usan su velocidad configurada. La respuesta al contacto depende del motor y la fricción. [Superficies móviles en la documentación de NVIDIA](https://docs.omniverse.nvidia.com/kit/docs/omni_physics/107.3/dev_guide/rigid_bodies_articulations/rigid_bodies.html).
+
+Para comprobar el arrastre en Isaac Sim, coloca una caja dinámica suelta con colisión sobre una cinta encendida. Comprueba el sentido y la velocidad de la caja. Las botellas y las cargas que ya tienen trayectorias programadas pueden seguir sus propias claves. Los enclavamientos y la lógica de control de Easy Twin no se ejecutan en Isaac Sim.
+
+En las carretillas de R02 y R03, el chasis y las horquillas tienen cuerpos independientes que siguen la misma ruta. Las horquillas conservan su elevación. En los cuatro palés de intercambio, las formas de contacto de la tabla superior, los patines y los tacos dejan libres los huecos de entrada. Activa la visualización de colisiones en Isaac Sim para comprobar la separación durante la recogida y la retirada. El apilador del almacén W07 conserva la pose del momento de la exportación. Su controlador y las tareas de los operarios se ejecutan en Easy Twin.
 
 ## Comprobar el resultado en Isaac Sim
 
@@ -47,6 +55,8 @@ python tests/openusd/validar_isaac.py proyecto/EasyTwin.usda --usd-only --factor
 ```
 
 Elimina `--factory` para escenas propias. Esa opción exige la escena física, los colisionadores y al menos cinco raíces de articulación con seis ejes de giro activos, límites y actuador por raíz. `--require-dynamic` exige al menos una articulación y un cuerpo dinámico en cada junta activa. Úsalo si esperas respuesta a esfuerzos.
+
+En el informe, `physics.bodiesWithoutCollider` y `physics.nestedBodiesWithoutReset` cuentan los cuerpos sin forma de contacto y las anidaciones sin reinicio de la transformación. La comprobación de la fábrica dinámica considera ambos casos errores. `physics.surfaceVelocities` detalla cada cinta. Si OpenUSD avisa de que falta el esquema de NVIDIA `PhysxSurfaceVelocityAPI`, aún puede leer sus atributos y comprobar las muestras. La prueba física necesita un entorno que reconozca ese esquema.
 
 **Prueba pendiente con Isaac Sim.** Ejecuta el mismo verificador mediante el Python de Isaac Sim y omite `--usd-only`. Sustituye la ruta al lanzador de tu instalación y usa el nombre real de la capa raíz.
 
@@ -70,8 +80,8 @@ Elimina `--factory` para escenas propias. Esa opción exige la escena física, l
 
 ## Pruebas realizadas
 
-- **USDZ de Nova Cola.** Con OpenUSD 26.11 en Python y `--usd-only --factory` se detectaron cinco raíces y 30 juntas sin extremo dinámico, como corresponde a la reproducción cinemática.
-- **Proyecto para Isaac Sim.** La capa `EasyTwin.usda` superó también `--require-dynamic`. Se comprobaron los cinco anclajes fijos al mundo, los 30 ejes con actuador y sus 17 382 consignas angulares dentro de los límites. El proyecto incluye 3 035 mallas, 30 cámaras y cuatro luces. Las pruebas verifican la estructura del archivo. Medir la respuesta de los brazos requiere ejecutar el simulador.
+- **USDZ de Nova Cola.** Con OpenUSD 26.11 en Python y `--usd-only --factory` se detectaron cinco raíces y 30 juntas sin extremo dinámico, como corresponde a la reproducción cinemática. El perfil de la fábrica para Isaac incorpora formas de contacto adicionales en palés y carretillas.
+- **Proyecto descargado desde el navegador.** La capa `EasyTwin.usda` superó también `--require-dynamic`. El [informe de OpenUSD](../examples/Comprobacion-OpenUSD.json) registra cinco anclajes fijos al mundo, 30 ejes con actuador, 17 382 consignas angulares dentro de los límites y 3 730 muestras de velocidad de la cinta PET. Se verificaron 116 cuerpos y 353 colisionadores activos, sin cuerpos huérfanos ni anidaciones incorrectas. El proyecto con los puestos de trabajo incluye 3 167 mallas, 30 cámaras y cuatro luces. La prueba comprueba la estructura del archivo. Medir la respuesta de los brazos y las cintas requiere ejecutar el simulador.
 - **OpenUSD en WebAssembly.** La [prueba de intercambio](../tests/openusd/testinterop.mjs) usa una célula con un eje de giro, uno prismático y dos colisionadores. Cambia la masa de un eslabón de 3 a 4,5 kg y la consigna del primer eje de 12° a −22°. Tras reabrir el USDZ, el USDC y el proyecto ZIP, compara la composición, las relaciones, las juntas y los atributos de física. También comprueba que la edición de un colisionador respeta el otro, que se conservan los metadatos de fabricante y que el proyecto mantiene el archivo MDL y su referencia. El visor avisó de que no podía representar el material MDL de prueba.
 
 Para repetir la prueba de intercambio con las [dependencias de desarrollo](LEEME.md#desarrollo-y-pruebas), ejecuta `node --disable-wasm-trap-handler tests/openusd/testinterop.mjs`.

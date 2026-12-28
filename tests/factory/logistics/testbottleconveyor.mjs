@@ -6,6 +6,7 @@ import {buildPlant} from '../../../src/factory/factory.js'
 import {applyAt} from '../../../src/scene/animation.js'
 import {setConveyor} from '../../../src/factory/logistics/conveyor.js'
 import {lineStatus} from '../../../src/factory/bottling/bottling.js'
+import {isaacBelt} from '../../../src/openusd/isaac-belts.js'
 
 const doc=buildPlant(readFileSync('assets/plant/plant.bin'))
 const {root,line}=doc,rail=root.getObjectByName('Cinta_envases_indexada')
@@ -14,6 +15,44 @@ const group=root.getObjectByName('Envases_en_transito')
 const PET=group.children[15].children[1]
 const near=(x,y,tol=1e-6)=>assert.ok(Math.abs(x-y)<tol,'Expected '+y+', got '+x)
 const set=p=>setConveyor(doc,rail,p)
+// The Isaac profile must not step the live controller or replace the fixed
+// boxes used by Rapier. Integrate the serialized PET velocity over 16 stops.
+{
+ const before=line.status(),belts=[]
+ root.traverse(o=>{if(o.userData.conveyor)belts.push(o)})
+ assert.equal(belts.length,8)
+ for(const o of belts){
+  const b=o.userData.body,apis=[],attrs=[]
+  const result=isaacBelt(o,b,doc,apis,attrs)
+  assert.equal(result.mode,'kinematic')
+  assert.equal(b.mode,'fixed')
+  assert.equal(result.friction,o.userData.conveyor.friction)
+  assert.deepEqual(apis,['PhysxSurfaceVelocityAPI'])
+  assert.ok(attrs.includes('bool physxSurfaceVelocity:surfaceVelocityLocalSpace = true'))
+  assert.equal(attrs.some(s=>s.includes('.timeSamples')),o===rail)
+  if(o!==rail)continue
+  const samples=Array.from(attrs.at(-1).matchAll(/([\d.]+): \(([\d.e+-]+), 0, 0\)/g),m=>[+m[1],+m[2]])
+  assert.equal(samples.length,3730)
+  let distance=0
+  for(let i=1;i<samples.length;i++){
+   const [t,v]=samples[i],[t0,v0]=samples[i-1]
+   assert.ok(t>t0&&v>=0&&v<=line.defaults.speed+1e-7)
+   if(t%75<=45||t%75>=74)assert.equal(v,0)
+   distance+=(t-t0)*(v+v0)/2/doc.fps
+  }
+  near(distance,16*.984,.0004)
+ }
+ assert.deepEqual(line.status(),before)
+ const c={axis:'Y',enabled:true,speed:-.64,friction:.5}
+ const b=rail.userData.body,fake={userData:{conveyor:c}},out=[]
+ isaacBelt(fake,b,{unit:.01},[],out)
+ assert.ok(out.includes('vector3f physxSurfaceVelocity:surfaceVelocity = (0, -64, 0)'))
+ c.enabled=false
+ const off=[]
+ isaacBelt(fake,b,doc,[],off)
+ assert.ok(off.includes('bool physxSurfaceVelocity:surfaceVelocityEnabled = false'))
+ assert.ok(off.includes('vector3f physxSurfaceVelocity:surfaceVelocity = (0, 0, 0)'))
+}
 let frame=0
 function seek(f){
  for(const tray of group.children)applyAt(tray,f)
