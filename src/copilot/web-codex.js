@@ -36,10 +36,46 @@ export async function connectWebCodex(scope,signal){
  }
  if(r.status===403)throw Error(t('Conexión no autorizada.','Connection was not authorized.'))
  if(r.status===429)throw Error(t('Revisa la autorización en Windows o vuelve a intentarlo en unos segundos.','Check the Windows permission dialog or retry in a few seconds.'))
+ if(scope==='r03'&&r.status===400)throw Error(t('Actualiza el conector de Easy Twin en este PC para usar R03.','Update the Easy Twin connector on this PC to use R03.'))
+ if(scope==='r03'&&r.status===503)throw Error('R03_NOT_INSTALLED')
  if(r.status===503)throw Error(t('No se encontró Codex. Abre Codex e inicia sesión en este equipo.','Codex was not found. Open Codex and sign in on this PC.'))
  const value=r.ok?await r.json():{}
  if(value.scope!==scope||!/^[a-zA-Z0-9_-]{43}$/.test(value.key||''))throw Error(offline())
  return value
+}
+// R03 has its own capability. Never reuse the editor or vision credentials.
+export function createWebGPU(){
+ let key=''
+ function disconnect(){
+  const previous=key
+  key=''
+  if(previous)send('disconnect',{},previous,AbortSignal.timeout(2500)).catch(()=>{})
+ }
+ return {
+  get linked(){return !!key},
+  disconnect,
+  async connect(signal){
+   if(key)return
+   const session=await connectWebCodex('r03',signal)
+   key=session.key
+   if(signal.aborted){disconnect();signal.throwIfAborted()}
+  },
+  async request(op,data,signal){
+   if(!key)throw Error('R03_SESSION_EXPIRED')
+   const current=key
+   let r
+   try{r=await send('r03/'+op,data,current,signal)}
+   catch(e){signal?.throwIfAborted()}
+   if(!r||r.status===401||r.status===403||current!==key){
+    if(current===key)key=''
+    throw Error('R03_SESSION_EXPIRED')
+   }
+   if(r.status===429)throw Error('R03_GPU_BUSY')
+   const reply=await r.json().catch(()=>({}))
+   if(!r.ok||!reply.ok)throw Error(reply.error||'R03_INVALID_REQUEST')
+   return reply
+  }
+ }
 }
 let visionKey=''
 export const visionLinked=()=>!!visionKey

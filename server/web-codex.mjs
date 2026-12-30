@@ -5,32 +5,61 @@ import {join} from 'node:path'
 import {bridge,openEditorSession} from './copilot/bridge.mjs'
 import {askVision,hasVision} from './copilot/physical.mjs'
 import {VisionError,profileAction} from './copilot/providers.mjs'
+import {r03Available,r03Operations,readR03,runR03} from './r03.mjs'
 
 const origin='https://untxen.github.io'
 const port=4296,sessionTTL=30*60000,standby=120000
 const editorPaths=['/api/stream','/api/ask','/api/models','/api/result','/api/stop','/api/reset','/api/disconnect']
 const visionPaths=['/api/physical','/api/models','/api/disconnect']
-const routes=new Set(['/api/connect',...editorPaths,...visionPaths])
+const r03Paths=r03Operations.map(op=>'/api/r03/'+op)
+const allowed={editor:editorPaths,vision:visionPaths,r03:[...r03Paths,'/api/disconnect']}
+const routes=new Set(['/api/connect',...editorPaths,...visionPaths,...r03Paths])
+const gpuError={status:'R03_STATUS_FAILED',vision:'R03_VISION_FAILED',plan:'R03_PLAN_FAILED'}
+
+// Keep exceptions and Python diagnostics (which can include local paths)
+// off the public origin. A successful status probe can contain two failures.
+function publicStatus(data){
+ const result={}
+ for(const [section,flag,op] of [['vision','ok','vision'],['planning','available','plan']]){
+  const info=data?.[section],ok=info?.[flag]===true
+  const safe=result[section]={[flag]:ok}
+  if(!ok){safe.error=gpuError[op];continue}
+  for(const key of ['gpu','version','model','backend']){
+   if(typeof info[key]==='string'&&/^[\w .()+-]{1,120}$/.test(info[key]))safe[key]=info[key]
+  }
+  if(typeof info.loaded==='boolean')safe.loaded=info.loaded
+ }
+ return result
+}
 
 // Only fixed messages reach the OS. Never run a command, URL or model name
 // received from a webpage. Closing the window or timing out denies access.
 function confirmOnDesktop(scope,language,signal){
  if(process.platform!=='win32')return Promise.resolve(false)
- const en=language==='en'
- const action=scope==='vision'?
+ const en=language==='en',r03=scope==='r03'
+ const action=r03?
+  (en?'Process the simulated wrist photo and instruction with Cosmos and plan movement with cuRobo on this PC. No cloud, Codex, editor access or physical robot control.':'Analizar la foto simulada y la instrucción con Cosmos y calcular el movimiento con cuRobo en este PC. Sin nube, Codex, acceso al editor ni control de un robot físico.'):
+  scope==='vision'?
   (en?'Send the simulated wrist camera images and prompts to Codex for analysis. No editor tools.':'Enviar a Codex las fotos simuladas de la cámara y tus instrucciones para analizarlas. Sin herramientas de edición.'):
   (en?'Use Codex for chat, attached images and editing the open Easy Twin scene.':'Usar Codex para conversar, analizar imágenes adjuntas y editar la escena abierta de Easy Twin.')
- const message=[en?'Allow this website to use Codex on this PC?':'¿Permitir a esta web usar Codex en este PC?',origin,'',action,'',
-  en?'Only approve a connection you just requested. This uses your Codex quota. Access expires after 30 minutes of inactivity.':'Acepta solo si acabas de solicitar la conexión. Consume cuota de Codex. El acceso caduca tras 30 minutos de inactividad.'].join('\r\n')
- const script="Add-Type -AssemblyName System.Windows.Forms; $r=[System.Windows.Forms.MessageBox]::Show('"+message+"','Easy Twin · Codex','YesNo','Question','Button2','DefaultDesktopOnly'); if ($r -ne 'Yes'){exit 1}"
+ const title=r03?'Easy Twin · R03 · GPU':'Easy Twin · Codex'
+ const question=r03?
+  (en?'Allow this website to use the local GPU for the R03 simulation?':'¿Permitir a esta web usar la GPU local para simular R03?'):
+  (en?'Allow this website to use Codex on this PC?':'¿Permitir a esta web usar Codex en este PC?')
+ const message=[question,origin,'',action,'',
+  en?'Only approve a connection you just requested.':'Acepta solo si acabas de solicitar la conexión.',
+  ...r03?[]:[en?'This uses your Codex quota.':'Consume cuota de Codex.'],
+  en?'Access expires after 30 minutes of inactivity.':'El acceso caduca tras 30 minutos de inactividad.'].join('\r\n')
+ const script="Add-Type -AssemblyName System.Windows.Forms; $r=[System.Windows.Forms.MessageBox]::Show('"+message+"','"+title+"','YesNo','Question','Button2','DefaultDesktopOnly'); if ($r -ne 'Yes'){exit 1}"
  const exe=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
  return new Promise(done=>execFile(exe,['-NoProfile','-NonInteractive','-Command',script],
   {windowsHide:true,timeout:85000,signal},err=>done(!err)))
 }
 
-export function createConnector({approve=confirmOnDesktop,available=hasVision,vision=askVision,now=Date.now,onIdle}={}){
+export function createConnector({approve=confirmOnDesktop,available=hasVision,vision=askVision,
+ gpuAvailable=r03Available,gpu=runR03,now=Date.now,onIdle}={}){
  const grants=new Map()
- let prompting=false,blockedUntil=0,activity=now(),busy=false
+ let prompting=false,blockedUntil=0,activity=now(),busy=false,gpuBusy=false
  function revoke(key){
   const g=grants.get(key)
   if(g){grants.delete(key);g.close?.();g.cancel?.abort();activity=now()}
@@ -59,8 +88,9 @@ export function createConnector({approve=confirmOnDesktop,available=hasVision,vi
   expire()
   const grant=grants.get(key)
   if(!connecting){
-   if(!grant)return send(401,{error:'Sesión finalizada. Vuelve a conectar Codex.'})
-   if(!(grant.scope==='editor'?editorPaths:visionPaths).includes(url))return send(403)
+   if(!grant)return send(401,{error:r03Paths.includes(url)?'R03_SESSION_EXPIRED':'Sesión finalizada. Vuelve a conectar Codex.'})
+   if(!allowed[grant.scope].includes(url))return send(403)
+   if(grant.scope==='r03'&&h['x-easy-twin']!=='codex-web')return send(403)
    grant.expires=now()+sessionTTL
    if(url==='/api/disconnect'){revoke(key);return send(200,{ok:true})}
    if(grant.scope==='editor')return bridge(req,res,localPort,true)
@@ -68,6 +98,33 @@ export function createConnector({approve=confirmOnDesktop,available=hasVision,vi
   if(h['x-easy-twin']!=='codex-web')return send(403)
   const cancel=new AbortController()
   res.once('close',()=>cancel.abort())
+  // A GPU grant never enters the Codex dispatcher. Disconnecting revokes
+  // just this grant, cancels its worker and discards any in-flight result.
+  if(!connecting&&grant.scope==='r03'){
+   const op=url.slice('/api/r03/'.length)
+   const fail=(status,error)=>send(status,{ok:false,error})
+   const revoked=()=>cancel.signal.aborted||grants.get(key)!==grant||now()>=grant.expires
+   let ownsWorker=false
+   try{
+    const {status,data}=await readR03(req,op)
+    if(status)return fail(status,'R03_INVALID_REQUEST')
+    if(revoked())return fail(401,'R03_SESSION_EXPIRED')
+    if(gpuBusy)return fail(429,'R03_GPU_BUSY')
+    gpuBusy=ownsWorker=true
+    grant.cancel=cancel
+    const reply=await gpu(op,data,cancel.signal)
+    if(revoked())return fail(401,'R03_SESSION_EXPIRED')
+    if(reply?.ok!==true){
+     if(reply?.error==='R03 GPU busy')return fail(429,'R03_GPU_BUSY')
+     return fail(503,reply?.error==='R03_NOT_INSTALLED'?'R03_NOT_INSTALLED':gpuError[op])
+    }
+    return send(200,{ok:true,data:op==='status'?publicStatus(reply.data):reply.data,ms:reply.ms})
+   }catch{
+    return revoked()?fail(401,'R03_SESSION_EXPIRED'):fail(503,gpuError[op])
+   }finally{
+    if(ownsWorker){grant.cancel=null;gpuBusy=false}
+   }
+  }
   let locked=false,consenting=false
   try{
    let length=0,chunks=[]
@@ -81,9 +138,9 @@ export function createConnector({approve=confirmOnDesktop,available=hasVision,vi
    const language=data.language==='en'?'en':'es'
    if(connecting){
     const scope=data.scope
-    if(!['vision','editor'].includes(scope)||Object.keys(data).some(k=>!['scope','language'].includes(k)))return send(400)
+    if(typeof scope!=='string'||!Object.hasOwn(allowed,scope)||Object.keys(data).some(k=>!['scope','language'].includes(k)))return send(400)
     if(prompting||now()<blockedUntil||grants.size>=6)return send(429)
-    if(!available())return send(503,{reason:'missing'})
+    if(!(scope==='r03'?gpuAvailable():available()))return send(503,{reason:'missing'})
     prompting=consenting=true
     const accepted=await approve(scope,language,cancel.signal)
     if(!accepted||cancel.signal.aborted){blockedUntil=now()+5000;return send(403,{reason:'denied'})}
@@ -110,7 +167,7 @@ export function createConnector({approve=confirmOnDesktop,available=hasVision,vi
  })
  const timer=setInterval(()=>{
   expire()
-  if(!grants.size&&!prompting&&!busy&&now()-activity>standby)onIdle?.(server)
+  if(!grants.size&&!prompting&&!busy&&!gpuBusy&&now()-activity>standby)onIdle?.(server)
  },5000)
  timer.unref()
  server.on('close',()=>{clearInterval(timer);for(const key of grants.keys())revoke(key)})

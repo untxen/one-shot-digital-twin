@@ -35,6 +35,8 @@
 .r03Health span{display:inline-flex;align-items:center;gap:5px;color:#bac2ce;font-size:11px}
 .r03Health .yes{color:#89dabc}
 .r03Health .no{color:#f9af7f}
+.r03Guide{color:#8acbff;font-size:11px;margin-left:8px;text-decoration:underline}
+#r03Dock .r03Bar .r03Linked{color:#85e7bf;background:#24453e}
 .r03Credit{margin-top:12px;display:block}
 #r03Dock{flex-shrink:0;border-top:1px solid #090b10}
 .r03Bar{padding:8px 11px;background:#1b1d22;gap:5px}

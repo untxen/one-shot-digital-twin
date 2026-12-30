@@ -1,10 +1,20 @@
-# Conectar mi Codex desde la web
+# Conectar la GPU de R03 o Codex desde la web
 
-[Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=es) · [Editor](https://untxen.github.io/one-shot-digital-twin/?panel=copilot) · [English](#english)
+[R03](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0) · [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=es) · [Editor](https://untxen.github.io/one-shot-digital-twin/?panel=copilot) · [English](#english)
+
+## R03 con tu GPU NVIDIA
+
+1. Si falta el motor, [prepara la GPU](../tools/physical-ai/README.md#preparación-inicial-en-windows) una vez con `tools/physical-ai/setup.ps1`. Abre **Instalar conector Codex.cmd** en la misma copia actualizada de Easy Twin y confirma con **S**. R03 no requiere iniciar sesión en Codex ni consume créditos.
+2. Abre [R03 en GitHub Pages](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0) y pulsa **Conectar GPU** en la barra inferior. Si el navegador o Windows piden permiso, acepta solo la apertura del conector Easy Twin y la conexión a R03 que acabas de solicitar. El origen `https://untxen.github.io` es compartido. Comprueba la ruta `/one-shot-digital-twin/`.
+3. Pulsa **Ejecutar**. Cosmos y cuRobo trabajan en el PC para la simulación. Puedes usar la web sin abrir una consola ni el editor local. Para usar el editor local, abre **Iniciar R03 local.cmd**.
+
+La autorización se mantiene en memoria solo para R03. Caduca tras 30 minutos de inactividad y se revoca al cerrar R03 o pulsar **Desconectar GPU**.
+
+## Copilot con tu cuenta de Codex
 
 Con el conector instalado, abre Copilot y pulsa **Conectar mi Codex**. Si el navegador te pregunta, permite el acceso al equipo local y la apertura del enlace de Easy Twin. Comprueba el origen y la función en la ventana de Windows. Autoriza solo la conexión que acabas de solicitar. En la demo pulsa **Ejecutar flujo** cuando veas **Codex conectado**.
 
-## Primera vez en un PC con Windows
+### Primera vez con Codex en Windows
 
 1. Inicia sesión en Codex en tu equipo. Necesitas el ejecutable de Codex y Node.js 24.2 o posterior, incluido en las versiones compatibles del entorno de ejecución de Codex.
 2. [Descarga el ZIP de Easy Twin](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip) y extrae el proyecto en una carpeta que vayas a conservar. Si ya tienes la versión actual, usa esa misma copia.
@@ -13,9 +23,9 @@ Con el conector instalado, abre Copilot y pulsa **Conectar mi Codex**. Si el nav
 
 El enlace abre el conector bajo demanda. No se instala un servicio al iniciar Windows. Si Node.js cambia de ubicación al actualizarse, vuelve a ejecutar el instalador en la misma carpeta. Para quitar la asociación, desconecta las pestañas y abre **Quitar conector Codex.cmd** antes de mover o borrar la carpeta.
 
-## Qué autorizas
+### Qué autorizas en Codex
 
-- **Physical AI** envía a Codex la foto numerada de la simulación y el prompt cuando ejecutas el análisis. El modelo puede identificar piezas. El control de la pinza se calcula en la demo.
+- **Las demos del Panda con Codex** envían la foto numerada de la simulación y el prompt cuando ejecutas el análisis. El modelo puede identificar piezas. El control de la pinza se calcula en la demo.
 - **Copilot del editor** abre otra sesión para consultar y modificar la escena de esa pestaña. Puede enviar el texto, la vista adjunta y los datos de escena consultados a Codex.
 - Las consultas consumen la cuota de tu cuenta. La web recibe una autorización temporal para la sesión. Las credenciales de tu cuenta permanecen en el equipo. Selecciona **Visión local** para practicar sin enviar imágenes a un modelo.
 
@@ -24,6 +34,16 @@ El conector escucha en 127.0.0.1, puerto 4296. Solo admite el origen web `https:
 Si no aparece el diálogo, prueba en una pestaña independiente de Chrome o Edge, comprueba los permisos del sitio y vuelve a pulsar el botón. El navegador puede solicitar [permiso para acceder a la red local](https://developer.chrome.com/blog/local-network-access). Si las políticas de tu organización bloquean la conexión, consulta con el administrador o usa **Visión local**.
 
 ## English
+
+### R03 on your NVIDIA GPU
+
+1. If needed, [set up the GPU engine](../tools/physical-ai/README.md#preparación-inicial-en-windows) once with `tools/physical-ai/setup.ps1`. Run **Instalar conector Codex.cmd** from the same updated project folder and press **S**. R03 requires no Codex sign-in or credits.
+2. Open [R03 on GitHub Pages](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) and click **Connect GPU** in the bottom bar. The origin `https://untxen.github.io` is shared. Check the `/one-shot-digital-twin/` path. If your browser or Windows asks for permission, approve only the Easy Twin connector and R03 request you just initiated.
+3. Click **Run**. Cosmos and cuRobo run locally for simulation only. Daily use requires no console or local editor. You can still open the local editor with **Iniciar R03 local.cmd**.
+
+The in-memory authorization applies only to R03 and expires after 30 minutes of inactivity. Close R03 or click **Disconnect GPU** to revoke it.
+
+### Copilot with your Codex account
 
 Open [Mixed 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en) or [Easy Twin](https://untxen.github.io/one-shot-digital-twin/?panel=copilot&lang=en). Click **Connect my Codex** in Copilot. Allow the local connection and opening the Easy Twin link if your browser asks. Confirm only the Windows prompt you just requested. When connected, click **Run workflow**.
 

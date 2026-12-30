@@ -5,11 +5,56 @@ import {createInterface} from 'node:readline'
 
 const local=rel=>fileURLToPath(new URL('../'+rel,import.meta.url))
 const python=process.env.EASYTWIN_GPU_PYTHON||local('.r03/py312/'+(process.platform==='win32'?'Scripts/python.exe':'bin/python'))
+export const r03Available=()=>existsSync(python)&&existsSync(local('tools/physical-ai/worker.py'))
+const limits=Object.freeze({status:2048,vision:4000000,plan:65536})
+export const r03Operations=Object.freeze(Object.keys(limits))
+
+const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
+const only=(v,names)=>Object.keys(v).every(k=>names.includes(k))
+const number=(v,max)=>Number.isFinite(v)&&Math.abs(v)<=max
+const vector=(v,n=3,max=30)=>Array.isArray(v)&&v.length===n&&v.every(x=>number(x,max))
+function obstacle(v){
+ return object(v)&&only(v,['center','size','yaw'])&&vector(v.center)&&vector(v.size)&&
+  v.size.every(x=>x>0)&&(!Object.hasOwn(v,'yaw')||number(v.yaw,360))
+}
+// Both callers share the same bounded input schema. Python also checks
+// decoded frame dimensions, model output and simulated joint limits.
+function valid(op,v){
+ if(!object(v))return false
+ if(op==='status')return Object.keys(v).length===0
+ if(op==='vision'){
+  if(!only(v,['image','prompt'])||typeof v.image!=='string'||typeof v.prompt!=='string'||
+     !v.prompt.trim()||v.prompt.length>500||v.prompt.includes('<|')||v.prompt.includes('|>'))return false
+  const prefix=/^data:image\/(?:png|jpeg);base64,/.exec(v.image)
+  if(!prefix)return false
+  const encoded=v.image.slice(prefix[0].length)
+  return encoded.length%4===0&&/^[a-zA-Z0-9+/]+={0,2}$/.test(encoded)
+ }
+ return op==='plan'&&only(v,['q','pick','place','yaw','placeYaw','obstacles'])&&
+  vector(v.q,6,360)&&vector(v.pick)&&vector(v.place)&&number(v.yaw,180)&&number(v.placeYaw,180)&&
+  Array.isArray(v.obstacles)&&v.obstacles.length>=1&&v.obstacles.length<=64&&v.obstacles.every(obstacle)
+}
+export async function readR03(req,op){
+ if(!r03Operations.includes(op))return {status:404}
+ const chunks=[]
+ let bytes=0
+ if(Number(req.headers['content-length'])>limits[op])return {status:413}
+ for await(const part of req){
+  if((bytes+=part.length)>limits[op])return {status:413}
+  chunks.push(part)
+ }
+ try{
+  const data=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  if(valid(op,data))return {data}
+ }catch{}
+ return {status:400}
+}
 let child,pending,idle
 function finish(reply){
  const current=pending
  if(!current)return
  pending=null
+ current.signal?.removeEventListener('abort',closeR03)
  clearTimeout(current.timeout)
  current.resolve(reply)
  idle=setTimeout(closeR03,2*60*1000)
@@ -35,13 +80,15 @@ function start(){
  const died=()=>{if(child===proc)closeR03()}
  proc.on('error',died);proc.stdin.on('error',died);proc.on('exit',died)
 }
-function run(operation,data){
+export function runR03(operation,data,signal){
+ if(signal?.aborted)return {ok:false,error:'R03 GPU worker stopped'}
  if(pending)return {ok:false,error:'R03 GPU busy'}
- if(!existsSync(python))return {ok:false,error:'R03_NOT_INSTALLED'}
+ if(!r03Available())return {ok:false,error:'R03_NOT_INSTALLED'}
  clearTimeout(idle)
  if(!child)start()
  return new Promise(resolve=>{
-  pending={resolve,timeout:setTimeout(closeR03,operation==='plan'?300000:120000)}
+  pending={resolve,signal,timeout:setTimeout(closeR03,operation==='plan'?300000:120000)}
+  signal?.addEventListener('abort',closeR03,{once:true})
   child.stdin.write(JSON.stringify({operation,data})+'\n')
  })
 }
@@ -55,19 +102,10 @@ export async function r03API(req,res,port){
     req.headers['content-type']!=='application/json'||req.headers['x-easytwin']!=='R03')
   return respond(403,{ok:false,error:'Local editor only'})
  const op=req.url.slice('/api/r03/'.length)
- if(!['status','vision','plan'].includes(op))return respond(404,{ok:false,error:'Unknown operation'})
- const chunks=[]
- let bytes=0
  try{
-  for await(const part of req){
-   bytes+=part.length
-   if(bytes>(op==='vision'?4000000:65536))return respond(413,{ok:false,error:'Payload too large'})
-   chunks.push(part)
-  }
-  const data=JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  if(!data||typeof data!=='object'||Array.isArray(data))throw Error()
-  if(op==='vision'&&(typeof data.prompt!=='string'||data.prompt.length>500||typeof data.image!=='string'))throw Error()
-  const reply=await run(op,data)
+  const {status,data}=await readR03(req,op)
+  if(status)return respond(status,{ok:false,error:status===404?'Unknown operation':status===413?'Payload too large':'Invalid local R03 request'})
+  const reply=await runR03(op,data)
   respond(reply.ok?200:503,reply)
  }catch{respond(400,{ok:false,error:'Invalid local R03 request'})}
 }

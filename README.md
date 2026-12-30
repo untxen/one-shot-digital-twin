@@ -6,11 +6,13 @@
 
 ### [R03 · Physical AI en la Línea 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
 
-En Windows, abre **Iniciar R03 local.cmd** y pulsa **Ejecutar**. El FANUC de la escena principal fotografía la caja de CV-03. Cosmos Reason2 2B la localiza, la profundidad simulada permite medir el giro y cuRobo calcula una trayectoria para los seis ejes. Prueba con un giro de **+18°** o de **−18°**. La línea amarilla muestra el plan y la turquesa, el recorrido de la herramienta.
+Abre R03 desde el enlace de arriba. En la barra inferior pulsa **Conectar GPU**. Si el navegador o Windows piden permiso, acepta únicamente la conexión de Easy Twin para R03 que acabas de solicitar. Pulsa **Ejecutar**. La primera vez en Windows, [prepara el motor y registra el conector](tools/physical-ai/README.md). En el uso diario puedes trabajar desde GitHub Pages sin abrir una consola ni el editor local.
+
+El FANUC de la escena principal fotografía la caja de CV-03. Cosmos Reason2 2B la localiza, la profundidad simulada permite medir el giro y cuRobo calcula la trayectoria de los seis ejes. Ambos se ejecutan en tu GPU NVIDIA sin iniciar sesión ni gastar créditos de Codex. Prueba con **+18°** o **−18°**. La línea amarilla muestra el plan y la turquesa, el recorrido de la herramienta.
 
 [![Plan de recogida de la caja girada en R03](examples/r03-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
 
-Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. La web pública permite explorar el editor y la captura. La inferencia y la planificación funcionan en el [editor local con GPU NVIDIA](tools/physical-ai/README.md). La primera instalación descarga los componentes. Durante el ciclo, la foto se procesa en el PC. Solo simulación.
+Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. También puedes abrir **Iniciar R03 local.cmd** para usar el editor local. Solo simulación.
 
 Built on NVIDIA Cosmos.
 

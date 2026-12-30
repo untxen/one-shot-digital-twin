@@ -4,7 +4,13 @@ Built on NVIDIA Cosmos.
 
 ## Uso diario en Windows
 
-Abre **Iniciar R03 local.cmd** en la raíz de Easy Twin. La web y el motor de GPU funcionan en el mismo PC. El acceso directo abre [R03 en la Línea 07](http://127.0.0.1:4293/?demo=factory&panel=r03&play=0). También puedes entrar por **Demos → Physical AI** o seleccionar el FANUC R03 en el árbol de la escena y pulsar **R03 · Physical AI**. La interfaz cambia con el idioma del editor.
+Abre [R03 en GitHub Pages](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0) desde el PC con la GPU. Pulsa **Conectar GPU** en la barra inferior. Si aparecen avisos del navegador o de Windows, comprueba el origen y acepta únicamente la apertura del conector de Easy Twin y el acceso a R03 que acabas de solicitar. Pulsa **Ejecutar**. El uso diario no requiere una consola, el editor local, una cuenta de Codex ni créditos.
+
+La autorización se guarda en memoria, sirve solo para R03 y caduca tras 30 minutos de inactividad. Se revoca al cerrar R03 o pulsar **Desconectar GPU**. El origen `https://untxen.github.io` es compartido por los proyectos de esa cuenta. Comprueba que la dirección corresponda a `/one-shot-digital-twin/`. [Más sobre el conector](../../docs/CODEX-WEB.md).
+
+También puedes abrir **Iniciar R03 local.cmd** en la raíz del proyecto para usar [el editor local](http://127.0.0.1:4293/?demo=factory&panel=r03&play=0). En ambos editores puedes entrar por **Demos → Physical AI** o seleccionar el FANUC R03 en el árbol de la escena y pulsar **R03 · Physical AI**.
+
+## Probar el ciclo paso a paso
 
 1. En **Robot**, elige el giro inicial de la caja. Pulsa **Paso a paso** para tomar la foto con la cámara RGB-D simulada de la muñeca.
 2. Deja la instrucción predeterminada o escribe el objetivo. Cosmos devuelve el rectángulo de la caja. La profundidad virtual y la calibración estiman el centro y la orientación en el sistema del robot. El giro de prueba cambia la caja en la escena. El planificador recibe el giro observado.
@@ -18,7 +24,9 @@ Abre **Iniciar R03 local.cmd** en la raíz de Easy Twin. La web y el motor de GP
 
 El escenario utiliza la primera caja de CV-03 en el fotograma inicial, la primera posición libre del palé y una pose de observación conocida. La fábrica queda pausada mientras R03 tiene el control. La rutina requiere esta geometría. No controla un robot físico. Los obstáculos, el contacto y las ventosas son aproximaciones de simulación. El [modelo de movimiento](robot/README.md) describe sus límites.
 
-## Instalación inicial en otro equipo
+## Preparación inicial en Windows
+
+Actualiza tu copia de Easy Twin o [descarga y extrae el ZIP](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip). Si ya tienes el motor instalado, ve al paso del conector.
 
 Se ha probado con Windows x64, RTX 4080 SUPER de 16 GB, controlador 616.56, Python 3.12 y Node.js 24. Instala Git, Node.js y Python 3.12 con pip, y usa un controlador compatible con CUDA 13.4. Cierra la instancia local antes de preparar el entorno. En PowerShell, desde la raíz del repositorio, ejecuta una vez el siguiente comando. Si tu Python 3.12 tiene otro nombre, añade `-Python` con su ruta.
 
@@ -28,7 +36,9 @@ Se ha probado con Windows x64, RTX 4080 SUPER de 16 GB, controlador 616.56, Pyth
 
 El instalador descarga las dependencias, [cuRobo v0.9.0](https://github.com/NVlabs/curobo/tree/v0.9.0) y los [pesos BF16 redistribuidos con licencia de NVIDIA](https://huggingface.co/Simoji/Cosmos-Reason2-2B/tree/e11b59e1dea3767d747b693e70d2db8931ef398c). Los archivos de inferencia se verifican con SHA-256. Consulta el [aviso de licencia](vision/Notice.txt). Los pesos, la caché y el entorno privado de Python quedan fuera de Git. La caché CUDA de Warp se guarda en la carpeta de usuario. El instalador no cambia las políticas de Windows ni los controladores.
 
-La página de GitHub Pages permite inspeccionar la escena y capturar la foto. Para el ciclo completo utiliza la web local. El servidor solo acepta peticiones de R03 del mismo origen por la dirección de bucle local. Inicia Python bajo demanda y lo cierra al cabo de dos minutos de inactividad. Python procesa los datos en memoria mediante tuberías, carga el modelo exclusivamente desde disco y rechaza conexiones de red de Python. No necesita cuenta de Copilot ni clave de API. Si falta algún componente, se detiene el ciclo y se muestra el error.
+Para usar GitHub Pages, abre **Instalar conector Codex.cmd** en la misma copia actualizada del proyecto donde preparaste el motor. Confirma con **S**. Si ya tienes el motor, basta con registrar el conector de esa copia. Conserva la carpeta en su ubicación.
+
+El motor inicia Python bajo demanda, carga el modelo desde disco y procesa la foto y los datos de la escena en el PC. La inferencia y la planificación funcionan sin servicios en la nube. Si falta un componente, el ciclo se detiene y muestra el error.
 
 ## Verificación
 
