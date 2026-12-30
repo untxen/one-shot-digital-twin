@@ -1,4 +1,5 @@
 import {attachView,captureControl} from './capture.js'
+import {showMarkdown} from './markdown.js'
 import {mountConversation} from './conversation.js'
 import {localDictation} from './dictate.js'
 
@@ -70,7 +71,7 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
  </div>
  <p id="wpState" role="status"></p>
  <p id="wpQuestion" hidden></p><div id="wpConversation" role="log" aria-label="Consulta del paseo" aria-live="off" tabindex="0">
- <p id="wpAnswer">¿Qué máquina tienes delante? También puedes preguntar por el estado de la línea.</p></div>
+ <div id="wpAnswer">¿Qué máquina tienes delante? También puedes preguntar por el estado de la línea.</div></div>
  <div class="wpLine" id="wpPlayer" hidden>
  <button id="wpRepeat">${icon('RotateCcw',14)} Repetir</button>
  <button id="wpStop">${icon('Square',13)} Detener</button>
@@ -204,14 +205,15 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
   try{
    const response=await current.ask(text,model.value,delta=>{
     if(!active()||session!==current)return
-    answer.textContent=delta
+    showMarkdown(answer,delta)
     conversation.scrollTop=conversation.scrollHeight
    },packet)
    if(!active()||session!==current)return
    if(!response)throw Error('El asistente no devolvió texto.')
-   reply=answer.textContent=response
+   showMarkdown(answer,response)
+   reply=answer.innerText||answer.textContent
    busy=false;render()
-   if(!muted&&voice.canSpeak&&!document.hidden)voice.speak(response)
+   if(!muted&&voice.canSpeak&&!document.hidden)voice.speak(reply)
    if(!voice.speaking)input.focus({preventScroll:true})
   }catch(e){
    if(!active()||turn!==epoch||session!==current&&session!==null)return
@@ -229,12 +231,13 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
   try{
    const response=await current.ask(text,model.value,delta=>{
     if(signal.aborted||session!==current)return
-    answer.textContent=delta
+    showMarkdown(answer,delta)
     conversation.scrollTop=conversation.scrollHeight
    },packet)
    if(session!==current||signal.aborted)return ''
-   reply=answer.textContent=response
-   return response
+   showMarkdown(answer,response)
+   reply=answer.innerText||answer.textContent
+   return reply
   }finally{signal.removeEventListener('abort',interrupt);if(current===session){busy=false;render()}}
  }
  function minimize(){

@@ -32,6 +32,9 @@ importers:
       lucide:
         specifier: 1.96.0
         version: 1.96.0
+      marked:
+        specifier: 18.4.5
+        version: 18.4.5
       peerjs:
         specifier: 1.5.5
         version: 1.5.5
@@ -245,6 +248,11 @@ packages:
   lucide@1.96.0:
     resolution: {integrity: sha512-ghqF7plsmPz9v5I7i6bk26/y+wuv79yc6k0/0ZVj8rk+GcKYEvRbmXFHKzg9323yULu1BUudS5wBtZVJJ5yfQQ==}
 
+  marked@18.4.5:
+    resolution: {integrity: sha512-iabnNqolmUQPpe52I8bWvcPRrqf7Ytl5pxF1Yq3X0A1/+qiCQG0Oj4Pj63WwLuryY0E/Uc6hr852m0VfmKfjlA==}
+    engines: {node: '>= 20'}
+    hasBin: true
+
   peerjs-js-binarypack@2.1.0:
     resolution: {integrity: sha512-YIwCC+pTzp3Bi8jPI9UFKO0t0SLo6xALnHkiNt/iUFmUUZG0fEEmEyFKvjsDKweiFitzHRyhuh6NvyJZ4nNxMg==}
     engines: {node: '>= 14.0.0'}
@@ -411,6 +419,8 @@ snapshots:
   fflate@0.8.2: {}
 
   lucide@1.96.0: {}
+
+  marked@18.4.5: {}
 
   peerjs-js-binarypack@2.1.0: {}
 

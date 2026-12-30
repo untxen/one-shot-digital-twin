@@ -713,6 +713,8 @@ Un flujo admite hasta 150 nodos y 1000 pasos por ejecución. Las esperas y los m
 
 ## Copilot y MCP
 
+Las respuestas de Copilot muestran Markdown mientras se reciben. Puedes pedir una tabla, una lista de pasos o un ejemplo de código. Los bloques de código conservan los caracteres literales. Tus mensajes y los resultados de comandos mantienen su formato original. Los enlaces web se abren en otra pestaña y las imágenes externas no se descargan automáticamente.
+
 ### Elegir proveedor y modelo
 
 1. Inicia sesión en **Codex** o en **Claude Code** en tu PC. Basta con tener disponible el proveedor que vayas a utilizar.

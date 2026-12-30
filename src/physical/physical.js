@@ -1,4 +1,5 @@
 import {Flow} from '../automation/flows/flow-engine.js'
+import {showMarkdown} from '../copilot/markdown.js'
 import {interpolate} from '../copilot/commands.js'
 import {makeCell,lensAngle} from './cell.js'
 import {ask,markPhoto,validateSelection,mm} from './perception.js'
@@ -164,7 +165,9 @@ function response(p){
  if(!r){$('.copilot').scrollTop=0;return}
  const tag=document.createElement('b')
  tag.textContent=t('Foto ','Photo ')+p.id+' · '+r.model
- box.append(tag,document.createTextNode(r.answer))
+ const message=document.createElement('div')
+ showMarkdown(message,r.answer)
+ box.append(tag,message)
  const resultList=document.createElement('div')
  resultList.className='results'
  for(const v of r.found){

@@ -1,4 +1,5 @@
 import {attachView,captureControl} from './capture.js'
+import {showMarkdown,streamingReply} from './markdown.js'
 import {asResult,mcpTools,routeTool} from './mcp.js'
 import {mountConversation} from './conversation.js'
 import {walkSpeech} from './walk-pilot.js'
@@ -308,7 +309,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
    card.textContent=title+'\nRevisando el informe…'
    const response=await session.ask(prompt,selected)
    if(review.cancelled||!response)throw Error('No hay respuesta.')
-   card.textContent=title+'\n'+response
+   showMarkdown(card,title+'\n\n'+response)
    return response
   }catch{
    const error=review.cancelled?'Revisión cancelada. Conservas el informe local.':
@@ -327,6 +328,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
   review.session.close()
  }
  function result(command,p,value,error){
+  answer?.finish()
   answer=null
   const d=document.createElement('details');d.className='cpAction'+(error?' fail':'')
   const s=document.createElement('summary');s.textContent=(error?'× ':'✓ ')+command;d.append(s)
@@ -374,11 +376,12 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
     .then(({value})=>({id:m.id,value}),e=>({id:m.id,error:e.message}))
     .then(b=>request('result',b,key,signal)).catch(e=>{if(token===key)bubble('err',e.message)})
   }else if(m.type==='delta'){
-   if(!answer)answer=bubble('assistant','')
-   answer.textContent+=m.text;chat.scrollTop=chat.scrollHeight
+   if(!answer)answer=streamingReply(bubble('assistant',''),chat)
+   answer.append(m.text)
    if(spoken)spoken.text=(spoken.text+m.text).slice(-6000)
-  }else if(m.type==='break'){answer=null;if(spoken)spoken.text=''}
+  }else if(m.type==='break'){answer?.finish();answer=null;if(spoken)spoken.text=''}
   else if(m.type==='done'){
+   answer?.finish()
    if(m.error)bubble('err',m.error)
    if(m.stopped)bubble('meta','Respuesta detenida.')
    finishSpoken(m.error)
