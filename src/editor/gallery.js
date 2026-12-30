@@ -8,6 +8,8 @@ export const gallery=[
  ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','?panel=panda&mode=mezcla'],
  ['Fábrica','shipping-loads','Palés y cajas en expedición','Compara la colocación de las cargas y localiza la caja que sobresale en la última fila.','?demo=factory&detailView=loads&play=0'],
  ['Fábrica','pet-outfeed','Botellas a la salida','Observa el giro de las etiquetas y la separación de las botellas. Pulsa Espacio para seguir su recorrido.','?demo=factory&detailView=bottles&play=0'],
+ ['Editor 3D','robot-path','Trayectoria del robot','Cambia entre rectas y spline, arrastra un punto y mueve el brazo con el control de reproducción.','?demo=arm&panel=path&example=1&play=0'],
+ ['Fábrica','robot-path-r03','Trayectoria manual de R03','Reproduce una curva de cinco puntos con el robot de descarga de Nova Cola.','?demo=factory&panel=path&example=1&play=0'],
  ['Editor 3D','ao-loads-on','Oclusión ambiental','Compara la sombra entre las cajas y bajo los palés con el botón AO.','?demo=factory&detailView=loads&play=0&ao=1'],
  ['Editor 3D','snap-objects','Ajustar una tapa a un tubo','Elige el centro o un punto del borde y comprueba la posición antes de aplicar el ajuste.','?demo=snap'],
  ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],

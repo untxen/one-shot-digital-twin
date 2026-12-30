@@ -7,6 +7,7 @@ const src=[
  'src/editor/authoring.js',
  'src/editor/workspace.js',
  'src/editor/snap-panel.js',
+ 'src/editor/path-editor.js',
  'src/editor/guide-code.js',
  'src/automation/flows/st-lab.js',
  'src/physical/r03-ui.js',
@@ -63,7 +64,7 @@ for(const image of readdirSync('examples').filter(n=>/^[a-z0-9-]+\.jpg$/.test(n)
 for(const n of copypaths)copy(n,'dist/'+n.split('/').pop())
 write('dist/style.css',read('src/editor/style.css','utf8')+'\n'+read('src/visits/visit-chat.css','utf8')+'\n'+read('src/copilot/walk-pilot.css','utf8')+'\n'+read('src/editor/onboarding.css','utf8')+'\n'+read('src/copilot/capture.css','utf8')+'\n'+read('src/visits/visit-people.css','utf8')+'\n'+read('src/people/people-panel.css','utf8')+'\n'+read('src/visits/share-visit.css','utf8')+'\n'+read('src/physics/clamp-panel.css','utf8')+'\n'+read('src/safety/safety-panel.css','utf8')+'\n'+read('src/safety/safety-pilot.css','utf8')+'\n'+read('src/electrical/eplan-panel.css','utf8')+'\n'+read('src/automation/models/model-diagram.css','utf8')+'\n'+read('src/copilot/markdown.css','utf8'))
 write('dist/style.css',read('dist/style.css','utf8')+'\n'+read('src/physical/r03.css','utf8'))
-for(const sheet of ['src/physics/soft/panel.css','src/physical/end-tools.css','src/automation/flows/flow-results.css','src/editor/authoring.css','src/editor/workspace.css','src/editor/ambient.css','src/editor/snap-panel.css','src/automation/flows/st-lab.css','src/automation/flows/st-navigator.css'])write('dist/style.css',read('dist/style.css','utf8')+'\n'+read(sheet,'utf8'))
+for(const sheet of ['src/physics/soft/panel.css','src/physical/end-tools.css','src/automation/flows/flow-results.css','src/editor/authoring.css','src/editor/workspace.css','src/editor/ambient.css','src/editor/path-editor.css','src/editor/snap-panel.css','src/automation/flows/st-lab.css','src/automation/flows/st-navigator.css'])write('dist/style.css',read('dist/style.css','utf8')+'\n'+read(sheet,'utf8'))
 copy('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2','dist/inter.woff2')
 for(const ext of ['js','wasm'])copy('node_modules/@openusd-wasm/core/dist/openusd_pxr_wasm.'+ext,'dist/openusd_pxr_wasm.'+ext)
 write('dist/_headers','/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Resource-Policy: same-origin\n  X-Content-Type-Options: nosniff\n')

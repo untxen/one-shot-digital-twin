@@ -1,6 +1,7 @@
 import {normalize} from '../automation/flows/flow-engine.js'
 import {deformation} from '../physics/deformable.js'
 import {mediaConfig,readMedium} from '../physics/media/config.js'
+import {pathJSONLimit,sanitizePath} from '../robots/robot-path.js'
 
 const limit=1024*1024
 const utf8=new TextEncoder()
@@ -48,6 +49,10 @@ export function restoreObjectSettings(o,props){
   const graph=decodeFlow(props.robotFlow)
   if(graph){u.robotFlow=graph;u.robotFlowOriginal=encodeFlow(graph)}
  }catch{}
+ if(typeof props.robotPath==='string'&&props.robotPath.length<=pathJSONLimit)try{
+  const path=sanitizePath(JSON.parse(props.robotPath))
+  if(path){u.robotPath=path;u.robotPathOriginal=JSON.stringify(path)}
+ }catch{}
 }
 
 export function writeObjectSettings(u,orig,attributes){
@@ -62,4 +67,8 @@ export function writeObjectSettings(u,orig,attributes){
   write('medium',medium?JSON.stringify(medium):undefined)
  }
  if(u.robotFlow||u.robotFlowOriginal)write('robotFlow',u.robotFlow?encodeFlow(u.robotFlow):undefined)
+ if(u.robotPath||u.robotPathOriginal){
+  const path=sanitizePath(u.robotPath)
+  write('robotPath',path?JSON.stringify(path):undefined)
+ }
 }

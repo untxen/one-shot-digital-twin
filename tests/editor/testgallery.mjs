@@ -43,6 +43,8 @@ for(const path of media){
 assert.ok(readme.includes(pictures.length+' screenshots'),'README picture count')
 const names=new Set()
 const details=new Map([
+ ['robot-path','?demo=arm&panel=path&example=1&play=0'],
+ ['robot-path-r03','?demo=factory&panel=path&example=1&play=0'],
  ['ao-loads-on','?demo=factory&detailView=loads&play=0&ao=1'],
  ['physical-ai','?panel=panda&mode=mezcla'],
  ['pinza-flexible','?panel=panda&mode=formas&tool=flex&detail=1'],

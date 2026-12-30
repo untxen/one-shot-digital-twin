@@ -78,7 +78,7 @@ La aplicación necesita HTTP local o HTTPS con aislamiento de origen para usar e
 
 El idioma inicial es inglés. Elige **Español** en el pie del editor para guardar tu preferencia. Con **Código → Structured Text · ST** puedes escribir, probar e incorporar lógica a un flujo. Abre la [guía de programación](https://untxen.github.io/one-shot-digital-twin/?guide=programming&lang=es) para ver cómo funcionan los nodos, las ecuaciones FMI y el código de escena USDA.
 
-Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 35 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
+Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 36 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
 
 - Para explorar la fábrica, busca la barra de demos y la línea de tiempo al pie del visor. En la guía también verás cómo añadir modelos desde el catálogo y mover un robot.
 - Para revisar la instalación, busca **Análisis de seguridad**, **Cableado eléctrico** y **Operarios**. Puedes localizar hallazgos, seguir un conductor de la planta, ver el alcance de los robots y programar movimientos.
@@ -90,7 +90,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 72 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 74 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. En las fichas de **Cuerpos blandos** y **Mezcla 50**, pulsa **Pelota**, **Tope de goma** o **Añadir Panda** para trabajar en la escena actual. Las demás fichas tienen sus propios enlaces de apertura.
 
@@ -112,6 +112,20 @@ En la ficha **Visita para dos** puedes abrir el panel de invitaciones o pulsar *
 ## Visitar la fábrica
 
 La planta ficticia Nova Cola usa metros y eje Z vertical. Cada ciclo representa 50 segundos simulados a 24 fotogramas por segundo. La reproducción inicial a 0,45× tarda alrededor de 1 minuto y 51 segundos en completar el ciclo. Cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 suman 30 ejes articulados. Tres vehículos MiR 100 recorren la planta, dos apiladores trabajan en expedición y un tercero en el almacén W07. El [inventario por zonas](GEOMETRIA.md) distingue las piezas propias de las adaptaciones de 24 modelos de NVIDIA, del AGIBOT G2 OmniPicker y del MiR 100 de DFKI. Consulta las [fuentes y licencias](../assets/plant/simready.txt).
+
+### Trayectorias manuales del robot
+
+Abre el [brazo con cinco puntos](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=1&play=0&lang=es), [R03 en Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=1&play=0&lang=es) o [un trazado vacío](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&play=0&lang=es). En tu escena, selecciona el robot y pulsa **Trayectoria** en la barra superior o **Trayectoria del robot** en Propiedades.
+
+1. Activa **Dibujar** y marca puntos en el plano XY, XZ o YZ. Ajusta la coordenada perpendicular en metros o selecciona **Superficie** para apoyar los puntos en la geometría.
+2. Arrastra un marcador para cambiar su posición. Con **Mayús** lo mueves en el eje perpendicular. También puedes editar X, Y y Z, insertar puntos, ordenarlos y deshacer cambios.
+3. Para enseñar posiciones al brazo, abre **Mover ejes y capturar TCP**. Ajusta una articulación y pulsa **Capturar TCP** para añadir la posición actual del centro de la herramienta.
+4. Elige **Rectas** o **Spline**, fija la velocidad en m/s y pulsa ▶ o arrastra el control de tiempo. El anillo blanco sigue al TCP. Revisa el error en milímetros y la separación roja cuando el robot se desvía.
+5. Pulsa **Guardar trayectoria**. Vuelve a seleccionar el robot para ver el trazado u ocultarlo. Guarda la escena USD para conservar los puntos relativos al robot.
+
+La previsualización pausa la producción y recupera la pose inicial al salir. Calcula la posición de la herramienta por cinemática inversa. No fija la orientación, no verifica colisiones ni genera instrucciones para un controlador real.
+
+### Oclusión ambiental y cámaras de la planta
 
 Compara esta misma toma [sin oclusión ambiental](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&ao=0&lang=es) y [con oclusión ambiental](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&ao=1&lang=es). Fíjate en las uniones de las cajas y en los apoyos de los palés. Pulsa **AO**, junto a **RT**, para cambiar la intensidad y el radio de contacto. **Restablecer** recupera los valores iniciales del 100 % y 35 cm. El navegador recuerda los ajustes.
 
@@ -1014,7 +1028,7 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | `node tests/visits/testvoice.mjs --room` | Voz 3D con muestras sintéticas entre dos clientes locales, sin micrófono real. |
 | `node tests/visits/testpeer.mjs` y `node tests/visits/testhost.mjs` | Sala de dos visitantes con transporte simulado y control de un servidor local con un conector de prueba. Estas comprobaciones no abren un túnel público. |
 | `node tests/editor/testgallery.mjs` | Capturas del README, enlaces de detalle, tarjetas interactivas y ejemplos de comandos de modelos, personas y guía. |
-| `node tests/editor/testonboarding.mjs` | Los 35 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
+| `node tests/editor/testonboarding.mjs` | Los 36 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
 | `node tests/visits/testvisit.mjs` | Sala de visitas local, plazas, reloj, saludos, chat, reconexión, caducidad y separación respecto al editor. La prueba usa solo el equipo local. |
 | `node --disable-wasm-trap-handler tests/visits/testwalk.mjs` | Recorrido en primera persona, siete zonas de destino, movimientos y obstáculos fijos y móviles. |
 | `node tests/copilot/testwalkpilot.mjs` | Dictado y lectura simulados, alternativa escrita, selección de modelo, aislamiento de la consulta y cierre sin acceder al micrófono. |

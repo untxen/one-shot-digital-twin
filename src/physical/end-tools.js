@@ -174,5 +174,11 @@ export function mountTools({view,doc,objects,selected,select,dialog,modal,icon,e
   const button=document.querySelector('#inspector .endToolButton')
   if(button)button.outerHTML=info(selected())
  })
- return {info,open,tick,refresh}
+ function pathTip(object){
+  const mount=robotOf(object)?.object,entry=mounts.get(mount)
+  if(!entry?.frame)return
+  track(mount,entry)
+  return entry.frame.children[0].getWorldPosition(new T.Vector3())
+ }
+ return {info,open,tick,refresh,pathTip}
 }

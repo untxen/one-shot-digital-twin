@@ -10,6 +10,7 @@ import {dispatchPanel} from '../factory/logistics/dispatch.js'
 import {mountWalk} from '../visits/walk.js'
 import {onboarding,firstVisit} from './onboarding.js'
 import {mountWorkspace} from './workspace.js'
+import {openPathEditor,savedPathOverlay} from './path-editor.js'
 import {mountAmbient} from './ambient-panel.js'
 import {snapPanel} from './snap-panel.js'
 import {lidAndTube} from './snap-parts.js'
@@ -89,6 +90,48 @@ let doc,sel,view,snapUI,toggleAmbient,treeMode='tree',filter='',linked=false,sta
 let safetyUI,wiringUI,domes,recordUI,photoUI,r03UI,softUI,stationUI,pandaUI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
 let chosen=new Set(),rangeStart,robots,stationBefore
+let pathUI,savedPath
+const hiddenPaths=new WeakSet()
+function syncSavedPath(){
+ const object=!pathUI&&!play&&!sim&&!trace&&!walkUI?.active&&!snapUI?.active&&!r03UI?.active&&
+  !view.wiringOnly&&sel&&chosen.size===1&&robotFor()?.object
+ let show=object?.userData?.robotPath&&!hiddenPaths.has(object)
+ for(let o=object;show&&o;o=o.parent)if(!o.visible)show=false
+ if(savedPath&&(!show||savedPath.object!==object)){savedPath.dispose();savedPath=null}
+ if(show){
+  if(savedPath)savedPath.sync()
+  else savedPath=savedPathOverlay(view,object)
+ }
+}
+function editRobotPath(example=false){
+ if(pathUI||busy||sim||trace||visitMode||walkUI?.active||writingProject||flowUI?.status().running)
+  return notice(t('Detén la simulación o el flujo antes de editar la trayectoria.','Stop simulation or workflow playback before editing the path.'))
+ pause();trackDriver=false
+ snapUI?.close();r03UI?.close();softUI?.close();flowUI?.open(false)
+ wiringUI?.restoreView();safetyUI?.reset();toggleAmbient(false)
+ robots??=robotIndex(doc,map,label)
+ const owners=[...new Set(robots.values())]
+ const r03=owners.find(item=>item.kind==='r03'&&!item.object.userData.aiStation)
+ const owner=robotFor()||r03||owners.find(item=>item.axes?.length>=3)||owners[0]
+ if(!owner)return dialog(t('Trayectoria del robot','Robot path'),
+  '<p>'+t('Añade un brazo articulado a la escena para definir su trayectoria.','Add an articulated arm to the scene to define its path.')+'</p>',
+  t('Añadir brazo','Add arm'),()=>{addShape('arm');editRobotPath()})
+ try{
+  savedPath?.dispose();savedPath=null
+  pathUI=openPathEditor({view,doc,map,owners,owner,hardware:{station:stationUI,panda:pandaUI,tools:endTools},
+   icon,esc,notice,example:example&&(doc.demo?'arm':doc.factory&&owner===r03?'r03':false),
+   finish(item,data){
+    pathUI=null
+    if(data!==undefined){
+     hiddenPaths.delete(item.object)
+     edit(()=>{if(data)item.object.userData.robotPath=data;else delete item.object.userData.robotPath})
+     select(item.object)
+     notice(data?t('Trayectoria guardada en el robot.','Path saved on the robot.'):t('Trayectoria eliminada.','Path removed.'))
+    }
+    view.layout();view.invalidate()
+   }})
+ }catch(e){notice(e.message)}
+}
 function robotFor(object=sel){
  if(!object)return null
  robots??=robotIndex(doc,map,label)
@@ -153,7 +196,7 @@ function treeContext(o,e){
   [...(chosen.size===2?[['objectSnap',t('Ajustar objetos','Snap objects'),'Magnet']]:[]),...(canJoinSelection()?[['joint',t('Crear articulación','Create joint'),'Waypoints'],null]:[]),
    ['hide','Mostrar u ocultar','Eye'],['clearSelection',t('Quitar selección','Clear selection'),'X'],['delete',t('Eliminar selección','Delete selection'),'Trash2']]:
   [['addHere',canContain(o)?t('Añadir dentro del grupo…','Add to group…'):t('Añadir a la escena…','Add to scene…'),'Plus'],
-   ...(robotFor(o)?[['robotFlow',t('Flujo del robot','Robot workflow'),'Workflow']]:[]),
+   ...(robotFor(o)?[['robotPath',t('Trayectoria del robot','Robot path'),'Route'],['robotFlow',t('Flujo del robot','Robot workflow'),'Workflow']]:[]),
    ['objectSnap',t('Ajustar objetos','Snap objects'),'Magnet','⇧ S'],
    ...(physicsOptions(o,sceneWorld()).length?[['behavior',t('Editar física…','Edit physics…'),'Settings2']]:[]),
    null,...menus('more')]
@@ -186,6 +229,13 @@ const tools=[['select','MousePointer2','Seleccionar (Q)'],['translate','Move','M
 function setup(){
  $$('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)))
  $('#nav').innerHTML=['Archivo','Edición','Añadir','Física','Código','Vista','Ayuda'].map(n=>act(n,n)).join('')+act('compact','','Menu','compact')
+ function pathLabel(){
+  const button=$('#openPath')
+  button.title=t('Trayectoria del robot','Robot path')
+  button.setAttribute('aria-label',button.title)
+  button.lastChild.textContent=t('Trayectoria','Path')
+ }
+ pathLabel();document.addEventListener('easy-twin-language',pathLabel)
  $('#tools').innerHTML=tools.map(t=>t?`<button data-act="${t[0]}" title="${t[2]}" aria-label="${t[2]}">${icon(t[1])}</button>`:'<i></i>').join('')+act('panelL','','ListTree','mobileL')+act('panelR','','SlidersHorizontal','mobileR')
  document.addEventListener('pointerdown',e=>{if(!popup.contains(e.target))popup.hidden=true})
  document.addEventListener('click',e=>{
@@ -194,6 +244,7 @@ function setup(){
   if(b&&!b.disabled){popup.hidden=true;route(b.dataset.act,b)}
  })
  function pickObject(o,e){
+  if(pathUI)return
   if(visitMode||walkUI?.active||view.wiringOnly)return
   if(snapUI?.pick(o,view.pickedFace))return
   const station=stationUI?.pick(),panda=pandaUI?.pick()
@@ -216,9 +267,9 @@ function setup(){
  $('#axes').onclick=e=>{let a=e.target.closest('[data-axis]');if(a)view.orient(a.dataset.axis)}
  $('#filter').oninput=renderTree
  $('#files').onchange=$('#folder').onchange=e=>{const files=Array.from(e.target.files);e.target.value='';openFiles(files)}
- for(const type of ['dragenter','dragover'])document.addEventListener(type,e=>{e.preventDefault();if(visitMode||walkUI?.active)return;if(!sim&&!busy&&!trace&&e.dataTransfer.types.includes('Files'))$('#drop').hidden=false;else if(e.dataTransfer.types.includes('application/x-axis-asset'))e.dataTransfer.dropEffect='copy'})
+ for(const type of ['dragenter','dragover'])document.addEventListener(type,e=>{e.preventDefault();if(visitMode||walkUI?.active||pathUI)return;if(!sim&&!busy&&!trace&&e.dataTransfer.types.includes('Files'))$('#drop').hidden=false;else if(e.dataTransfer.types.includes('application/x-axis-asset'))e.dataTransfer.dropEffect='copy'})
  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').hidden=true})
- document.addEventListener('drop',async e=>{e.preventDefault();$('#drop').hidden=true;if(visitMode||walkUI?.active||sim||busy||trace)return;const asset=e.dataTransfer.getData('application/x-axis-asset');if(asset){if($('#view').contains(e.target))insertAsset(+asset,dropPosition(e));return}try{const f=await collectDrop(e.dataTransfer);if(f.length)confirmReplace(()=>openFiles(f))}catch(e){error(e)}})
+ document.addEventListener('drop',async e=>{e.preventDefault();$('#drop').hidden=true;if(visitMode||walkUI?.active||pathUI||sim||busy||trace)return;const asset=e.dataTransfer.getData('application/x-axis-asset');if(asset){if($('#view').contains(e.target))insertAsset(+asset,dropPosition(e));return}try{const f=await collectDrop(e.dataTransfer);if(f.length)confirmReplace(()=>openFiles(f))}catch(e){error(e)}})
  footprints=makeFootprints(view)
  domes=createDomes({view,current:()=>({doc,map})})
  document.addEventListener('keydown',keyDown)
@@ -278,6 +329,7 @@ function setup(){
   if(factoryRequested){
    const auto=welcome&&!view.software&&!options.has('model')&&!options.has('gallery')&&!panel&&options.get('play')!=='0'
    await loadFactory(auto||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1')
+   if(!visitMode&&panel==='path')return editRobotPath(options.get('example')==='1')
    if(!visitMode&&(panel==='r03'||options.get('program')==='r03'))return r03UI.open(options.get('program')==='r03'?'line':'robot')
    if(!visitMode&&options.get('record')==='1')return recordUI.show(true)
    if(!visitMode&&panel==='isaac')return showCompatibility()
@@ -322,6 +374,7 @@ function setup(){
    if(options.get('pallets')==='1')return replayPallets()
    if(options.has('impact'))return impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})
   }
+  if(!visitMode&&panel==='path')return editRobotPath(options.get('example')==='1')
   if(panel==='soft')return openSoft(options.get('mode'))
   if(panel==='station')return addStation()
   if(panel==='panda'){
@@ -359,6 +412,7 @@ function emptyScene(){
  install({name:t('Sin_titulo.usda','Untitled.usda'),root,axis:'Z',unit:1,start:0,end:240,fps:24})
 }
 function install(data){
+ pathUI?.dispose();pathUI=null
  snapUI?.close()
  if(data.demo||data.factory)markSample(data.root,!!data.factory)
  flowUI?.reset()
@@ -454,6 +508,7 @@ function jobList(){
  return (doc.operators||[]).filter(job=>map.get(job.actor.uuid)===job.actor).map(j=>({...j.status(),id:j.actor.uuid,role:j.role,name:label(j.actor),camera:plantModule.views.length+doc.operators.indexOf(j)}))
 }
 function refresh(){
+ savedPath?.dispose();savedPath=null
  view.lighting.rebuild(doc)
  header()
  map=new Map(arr(doc.root).map(o=>[o.uuid,o]))
@@ -617,6 +672,8 @@ function inspector(){
  const owner=robotFor(o)
  if(owner&&!j)html+=block('workflow',t('Flujo del robot','Robot workflow'),
   '<div class="info" translate="no">'+esc(owner.label)+' · '+esc(owner.object.userData.robotFlow?.name||t('Plantilla','Template'))+'</div>'+
+  act('robotPath',t('Trayectoria del robot','Robot path')+(owner.object.userData.robotPath?' · '+owner.object.userData.robotPath.points.length:''),'Route','wide')+
+  (owner.object.userData.robotPath?act('showRobotPath',hiddenPaths.has(owner.object)?t('Mostrar trayectoria','Show path'):t('Ocultar trayectoria','Hide path'),hiddenPaths.has(owner.object)?'Eye':'EyeOff','wide'):'')+
   act('robotFlow',owner.object.userData.robotFlow?t('Editar flujo','Edit workflow'):t('Abrir flujo con IA','Open AI workflow'),'Workflow','wide authorPrimary')+
   (owner.object.userData.robotFlow?'':act('blankFlow',t('Nuevo flujo vacío','New blank workflow'),'Plus','wide')))
  html+=endTools?.info(o)||''
@@ -1207,7 +1264,8 @@ function animate(now){
   }
   if(n>doc.end&&!loop){if(sim?.line)stopSim();else pause(true)}
  }
- modelsUI?.tick(dt)
+ if(pathUI)pathUI.tick(dt)
+ else modelsUI?.tick(dt)
  // An FMI mapping may take control of an axis during tick. The production
  // world has already advanced, so manual stepping begins on the next frame.
  if(sim&&sim!==lineWorld){
@@ -1227,11 +1285,11 @@ function animate(now){
  walkUI?.tick(dt)
  if(!trace)softUI?.tick(dt,{frame,play,sim:!!sim})
  if(!trace)stationUI?.tick(dt)
- if(!trace)pandaUI?.tick(now)
+ if(!trace&&!pathUI)pandaUI?.tick(now)
  if(!trace)endTools?.tick()
  if(view.dirty){wiringUI?.update();safetyUI?.paint();domes?.update()}
  const draw=!trace&&view.dirty
- if(draw){if(plantAO)plantAO.update(frame);view.draw();recordUI?.frame?.()}
+ if(draw){if(plantAO)plantAO.update(frame);view.draw();pathUI?.sync();syncSavedPath();recordUI?.frame?.()}
  sampleViewport(performance.now(),draw)
 }
 function leaveRobot(){
@@ -1500,6 +1558,7 @@ async function conveyorDemo(playing=true){
  return conveyorList()
 }
 function route(a,b){
+ if(pathUI)return
  if(snapUI?.active&&a!=='objectSnap'&&!a.startsWith('fold-')&&!['ambient','camera','focus','top','front','side','ortho','perspective','grid','panelL','home','wire','solid','material','png'].includes(a))snapUI.close()
  if(a==='ok')return
  if(a==='close')return modal.close()
@@ -1507,6 +1566,12 @@ function route(a,b){
  if(busy)return
  if(trace){if(a==='exittrace'){trace.stop();trace=null;view.invalidate()}else if(a==='savetrace')trace.save();return}
  if(a==='ambient')return toggleAmbient()
+ if(a==='robotPath')return editRobotPath()
+ if(a==='showRobotPath'){
+  const obj=robotFor()?.object
+  if(obj){if(hiddenPaths.has(obj))hiddenPaths.delete(obj);else hiddenPaths.add(obj);inspector();view.invalidate()}
+  return
+ }
  if(a==='keep'){stopSim(true);return}
  if(a==='simMode'){setProduction(!sim?.line);return}
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
@@ -1702,6 +1767,7 @@ function renderChoice(){
 }
 function keyDown(e){
  if(visitMode||walkUI?.active)return
+ if(pathUI)return pathUI.key(e)
  if($('#toolIndex')?.open||$('#stLab')?.open||$('#models').open||$('#io').open||$('#gallery').open||$('#onboarding')?.open||$('#peoplePanel')?.open||$('#sharePanel')?.open||$('#clampPanel')?.open||$('#safetyPanel')?.open)return
  if(snapUI?.active&&!modal.open&&!e.target.closest('#objectSnapPanel')&&['Escape','Enter'].includes(e.key)){
   e.preventDefault();if(e.key==='Escape')snapUI.close();else snapUI.apply()
@@ -2310,6 +2376,7 @@ function approveChange(){
 }
 async function execute(name,p={},signal){
  check(name,p)
+ if(pathUI&&!['scene.info','help'].includes(name))throw Error(t('Cierra el editor de trayectorias.','Close the robot path editor first.'))
  if(signal?.aborted)throw Error('Detenido.')
  if(visitMode)throw Error('Esta sala es de solo visita.')
  if(walkUI?.active&&!['scene.info','help','factory.walk'].includes(name))throw Error('Sal del paseo antes de editar la escena.')

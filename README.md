@@ -109,6 +109,22 @@ Click **Pin curve**, change the material and compare compression, contact force 
 
 When you reopen the USD, Easy Twin rebuilds the tests and robot stations from saved markers and settings. Other viewers need to understand these custom attributes to recreate them.
 
+### Draw and preview a robot path
+
+| [Articulated arm](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=1&play=0&lang=en) | [R03 in Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=1&play=0&lang=en) |
+| --- | --- |
+| [![Five editable waypoints on a spline in the main editor](examples/robot-path.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=1&play=0&lang=en) | [![R03 with a path from the conveyor toward the pallet](examples/robot-path-r03.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=1&play=0&lang=en) |
+
+[Start with a blank path](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&play=0&lang=en) or select an arm in your own scene. Choose **Path** on the toolbar, **Robots → Robot path** or **Robot path** in Properties.
+
+1. Choose **Draw**. Click points on the **XY**, **XZ** or **YZ** plane at the specified offset. Choose **Surface** to pick points on visible geometry. Orbit by dragging the background.
+2. Drag a marker in the current plane. Hold **Shift** while dragging to move along the perpendicular axis. You can also type world XYZ coordinates in metres, insert a point, reorder the list or use **Ctrl+Z**.
+3. To teach positions with an articulated arm, expand **Jog joints and record TCP**. Move a joint and click **Record TCP** to append the current tool center point. The path stores positions, so multiple joint configurations can reach the same point.
+4. Choose **Linear** for straight segments or **Spline** for a smooth curve through the waypoints. Set the speed in m/s. Press **▶** or drag the time slider. The white ring follows the actual TCP. Check the reported error in millimetres and the red gap if the tool misses the target.
+5. Click **Save path** to keep one path per robot. Selecting that robot displays the path. **Hide path** hides it. Save the scene to retain the robot-relative waypoints in USD.
+
+Preview pauses production and restores the original pose on exit. It solves TCP position using inverse kinematics. It does not enforce a fixed tool orientation, check collisions or generate a controller program.
+
 ### Ambient occlusion
 
 Look under the pallets and between the cartons. Both images show the same frame and camera in Nova Cola.
@@ -141,7 +157,7 @@ The editor opens in English. Use the footer selector to remember a different lan
 
 [![All tools grouped by task in the editor](examples/workspace-tools.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en)
 
-The **Quick guide** introduces the editor in 35 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
+The **Quick guide** introduces the editor in 36 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
 
 Click **Demos** next to **Factory** in the top bar and search by name or topic, such as `R02`. The **Safety** category groups reviews, findings and robot reach envelopes. Choose **Safety review** on the workspace toolbar to [locate a finding on the palletizer](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en) and download a preliminary report.
 
@@ -204,7 +220,7 @@ The plant gives 36 pallets, 159 cartons and 48 bottles individual placements tha
 
 During each **50-second simulation cycle**, four FANUC M-710iC/50E robots and one Addverb Syncro10 cobot coordinate 30 axes. Three MiR 100 robots travel through the plant. Production follows programmed routes. Rapier calculates contact between loose loads.
 
-[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 72 demos. This page includes 113 screenshots and an animated GIF, with links to the views and guides.
+[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 74 demos. This page includes 115 screenshots and an animated GIF, with links to the views and guides.
 
 The factory starts at **0.45×** speed. Open the **fps** menu on the timeline and choose 0.25×, 0.45×, 1× or 2×. The **¼×** button in a process panel slows the current speed by another factor of four. **Impact** has its own speed control.
 

@@ -207,5 +207,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
   return selected
  }
  const wrist=marker=>entries.get(marker)?.model?.root.getObjectByName('J6_link')
- return {insert,refresh,reset,tick,pick,ready,acquire,wrist,get active(){return active}}
+ // A manual seek changes the wrist without acquiring a cuRobo session.
+ const pathCables=marker=>entries.get(marker)?.model?.cables?.step(0)
+ return {insert,refresh,reset,tick,pick,ready,acquire,wrist,pathCables,get active(){return active}}
 }
