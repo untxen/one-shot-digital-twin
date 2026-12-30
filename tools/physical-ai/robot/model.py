@@ -139,34 +139,40 @@ def scene(obstacles):
     return {"cuboid": shapes}
 
 
+def validate_obstacles(raw):
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_OBSTACLES:
+        raise ValueError("R03 requires the local cell's obstacle list")
+    obstacles = []
+    for item in raw:
+        if not isinstance(item, dict) or item.keys() - {"center", "size", "yaw"}:
+            raise ValueError("Invalid R03 obstacle")
+        point, size = vec(item.get("center")), vec(item.get("size"))
+        if min(size) <= 0.:
+            raise ValueError("Invalid obstacle dimensions")
+        obstacles.append((point, size, number(item.get("yaw", 0), 360)))
+    return obstacles
+
+
+def number(x, limit):
+    if type(x) not in (int, float) or not -limit <= x <= limit:
+        raise ValueError("Invalid or out-of-range R03 coordinate")
+    return float(x)
+
+
+def vec(x, length=3, limit=30):
+    if not isinstance(x, list) or len(x) != length:
+        raise ValueError(f"R03 expects a vector of length {length}")
+    return [number(v, limit) for v in x]
+
+
 def validate(payload):
-    def number(x, limit):
-        if type(x) not in (int, float) or not -limit <= x <= limit:
-            raise ValueError("Invalid or out-of-range R03 coordinate")
-        return float(x)
-
-    def vec(x, length=3, limit=30):
-        if not isinstance(x, list) or len(x) != length:
-            raise ValueError(f"R03 expects a vector of length {length}")
-        return [number(v, limit) for v in x]
-
     if not isinstance(payload, dict):
         raise ValueError("Invalid R03 planning request")
     q = np.radians(vec(payload.get("q"), 6, 360))
     forward(q[None])
     pick, place = vec(payload.get("pick")), vec(payload.get("place"))
     yaw, place_yaw = number(payload.get("yaw"), 180), number(payload.get("placeYaw"), 180)
-    raw = payload.get("obstacles")
-    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_OBSTACLES:
-        raise ValueError("R03 requires the local cell's obstacle list")
-    obstacles = []
-    for item in raw:
-        if not isinstance(item, dict):
-            raise ValueError("Invalid R03 obstacle")
-        point, size = vec(item.get("center")), vec(item.get("size"))
-        if min(size) <= 0.:
-            raise ValueError("Invalid obstacle dimensions")
-        obstacles.append((point, size, number(item.get("yaw", 0), 360)))
+    obstacles = validate_obstacles(payload.get("obstacles"))
     # Both box centres need a support surface beneath them. The authored
     # destination leaves a 3.16 mm settling gap and the pick uses camera depth.
     for xyz, angle in ((pick, yaw), (place, place_yaw)):

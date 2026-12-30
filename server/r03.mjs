@@ -6,7 +6,7 @@ import {createInterface} from 'node:readline'
 const local=rel=>fileURLToPath(new URL('../'+rel,import.meta.url))
 const python=process.env.EASYTWIN_GPU_PYTHON||local('.r03/py312/'+(process.platform==='win32'?'Scripts/python.exe':'bin/python'))
 export const r03Available=()=>existsSync(python)&&existsSync(local('tools/physical-ai/worker.py'))
-const limits=Object.freeze({status:2048,vision:4000000,plan:65536})
+const limits=Object.freeze({status:2048,vision:4000000,plan:65536,replan:65536})
 export const r03Operations=Object.freeze(Object.keys(limits))
 
 const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
@@ -31,9 +31,14 @@ function valid(op,v){
   const encoded=v.image.slice(prefix[0].length)
   return encoded.length%4===0&&/^[a-zA-Z0-9+/]+={0,2}$/.test(encoded)
  }
+ if(!Array.isArray(v.obstacles)||v.obstacles.length<1||v.obstacles.length>64||!v.obstacles.every(obstacle))return false
+ if(op==='replan'){
+  const arm=v.model==='arm',axes=arm?5:6,limit=arm?110:360
+  return (arm||v.model==='r03')&&only(v,['model','q','goalQ','obstacles'])&&
+   vector(v.q,axes,limit)&&vector(v.goalQ,axes,limit)
+ }
  return op==='plan'&&only(v,['q','pick','place','yaw','placeYaw','obstacles'])&&
-  vector(v.q,6,360)&&vector(v.pick)&&vector(v.place)&&number(v.yaw,180)&&number(v.placeYaw,180)&&
-  Array.isArray(v.obstacles)&&v.obstacles.length>=1&&v.obstacles.length<=64&&v.obstacles.every(obstacle)
+  vector(v.q,6,360)&&vector(v.pick)&&vector(v.place)&&number(v.yaw,180)&&number(v.placeYaw,180)
 }
 export async function readR03(req,op){
  if(!r03Operations.includes(op))return {status:404}
@@ -88,7 +93,7 @@ export function runR03(operation,data,signal){
  clearTimeout(idle)
  if(!child)start()
  return new Promise(resolve=>{
-  pending={resolve,signal,timeout:setTimeout(closeR03,operation==='plan'?300000:120000)}
+  pending={resolve,signal,timeout:setTimeout(closeR03,['plan','replan'].includes(operation)?300000:120000)}
   signal?.addEventListener('abort',closeR03,{once:true})
   child.stdin.write(JSON.stringify({operation,data})+'\n')
  })
@@ -106,7 +111,9 @@ export async function r03API(req,res,port){
  try{
   const {status,data}=await readR03(req,op)
   if(status)return respond(status,{ok:false,error:status===404?'Unknown operation':status===413?'Payload too large':'Invalid local R03 request'})
-  const reply=await runR03(op,data)
+  const cancel=new AbortController()
+  res.once('close',()=>cancel.abort())
+  const reply=await runR03(op,data,cancel.signal)
   respond(reply.ok?200:503,reply)
  }catch{respond(400,{ok:false,error:'Invalid local R03 request'})}
 }

@@ -6,9 +6,15 @@ Built on NVIDIA Cosmos.
 
 Abre [R03 en GitHub Pages](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0) desde el PC con la GPU. Pulsa **Conectar GPU** en la barra inferior. Si aparecen avisos del navegador o de Windows, comprueba el origen y acepta únicamente la apertura del conector de Easy Twin y el acceso a R03 que acabas de solicitar. Pulsa **Ejecutar**. El uso diario no requiere una consola, el editor local, una cuenta de Codex ni créditos.
 
-La autorización se guarda en memoria, sirve solo para R03 y caduca tras 30 minutos de inactividad. Se revoca al cerrar R03 o pulsar **Desconectar GPU**. El origen `https://untxen.github.io` es compartido por los proyectos de esa cuenta. Comprueba que la dirección corresponda a `/one-shot-digital-twin/`. [Más sobre el conector](../../docs/CODEX-WEB.md).
+La autorización para simular con la GPU se guarda en memoria y caduca tras 30 minutos de inactividad. Se revoca al cerrar la herramienta o pulsar **Desconectar GPU**. El origen `https://untxen.github.io` es compartido por los proyectos de esa cuenta. Comprueba que la dirección corresponda a `/one-shot-digital-twin/`. [Más sobre el conector](../../docs/CODEX-WEB.md).
 
 También puedes abrir **Iniciar R03 local.cmd** en la raíz del proyecto para usar [el editor local](http://127.0.0.1:4293/?demo=factory&panel=r03&play=0). En ambos editores puedes entrar por **Demos → Physical AI** o seleccionar el FANUC R03 en el árbol de la escena y pulsar **R03 · Physical AI**.
+
+## Recalcular una trayectoria manual
+
+Abre [R03 con obstáculo](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=blocked&play=0&lang=es) o [el brazo con poste](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=es). Selecciona **cuRobo · GPU** y pulsa **Desvío**. Si prefieres que el editor pida una propuesta al detectar una colisión, activa **Recalcular auto.**. Autoriza el conector local si se solicita. Este cálculo solo utiliza cuRobo, sin enviar fotos. Reproduce la propuesta turquesa, compárala con la original naranja y acéptala o recházala. [Modelos y límites](robot/README.md).
+
+Si tu conector es anterior a la función de desvíos, actualiza la copia local del repositorio que contiene el conector y vuelve a abrirlo. Si cambias de carpeta, registra de nuevo el conector de Windows. La alternativa **Navegador** funciona con una búsqueda local sin usar la GPU de cuRobo.
 
 ## Probar el ciclo paso a paso
 

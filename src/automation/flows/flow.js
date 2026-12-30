@@ -24,11 +24,11 @@ const ui=s=>tr(s,translate(s))
 const decimal=n=>typeof n==='number'?tr(String(n).replace('.',','),String(n)):n
 const travels=a=>a==='walk'||a==='run'||typeof a==='string'&&a.startsWith('$')
 export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim,peopleList=()=>[],objectsFor=()=>[],
- robotFor=()=>null,objects=()=>new Map(),selected:selection=()=>null,select,saveRobotFlow}){
+ robotFor=()=>null,objects=()=>new Map(),selected:selection=()=>null,select,saveRobotFlow,reviewPath}){
  const host=$('#flow'),toggle=$('#openFlow')
  let graph=normalize(template),selected='',port=null,run=null,playing=false,owned=false,prior='',zoom=1,tx=0,ty=0,statusText='Preparado',moving=null
  let ownsPlayback=false,report={},samples={},previous=null
- let owner=null,standalone=null,savedGraph='',saving=false,pathDraft=false
+ let owner=null,standalone=null,savedGraph='',saving=false,pathDraft=false,collision=null
  try{const data=localStorage.getItem('axis.flow.v1');if(data)graph=normalize(JSON.parse(data))}catch{}
  try{const data=localStorage.getItem('axis.flow.previous');if(data)previous=normalize(JSON.parse(data))}catch{}
  const bt=(id,g,title,text='',cls='')=>`<button data-f="${id}" class="${cls}" title="${title}" aria-label="${title}">${icon(g,15)}${text?'<span>'+text+'</span>':''}</button>`
@@ -38,7 +38,8 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  <div id="flowRobot" hidden translate="no"></div>
  <div class="flowWorkspace"><div id="board" tabindex="0" aria-label="Grafo de simulación"><div id="world"><svg id="edges"></svg><div id="boxes"></div></div><div id="flowEmpty" hidden translate="no"></div></div>
  <section id="flowResult" hidden translate="no"></section></div>
- <div class="flowfoot"><span id="flowStatus" role="status"></span><div class="grow"></div><button id="flowResults" hidden translate="no" aria-controls="flowResult">${icon('Eye',15)}<span></span></button>${bt('minus','Minus','Alejar')}<small id="pct"></small>${bt('plus','Plus','Acercar')+bt('fit','Scan','Encuadrar flujo')}</div>
+ <div class="flowfoot"><span id="flowStatus" role="status"></span><button id="flowReviewPath" data-f="reviewPath" hidden translate="no">${icon('Route',15)}<span></span></button>
+ <div class="grow"></div><button id="flowResults" hidden translate="no" aria-controls="flowResult">${icon('Eye',15)}<span></span></button>${bt('minus','Minus','Alejar')}<small id="pct"></small>${bt('plus','Plus','Acercar')+bt('fit','Scan','Encuadrar flujo')}</div>
  <div id="flowPop" hidden></div><input hidden type="file" id="flowFile" accept=".json,.axisflow"></input>`
  const board=$('#board'),world=$('#world'),pop=$('#flowPop'),by=id=>graph.nodes.find(n=>n.id===id)
  // Localize only labels from shipped examples. Keep edited labels, node IDs
@@ -178,10 +179,12 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   standalone=null
  }
  function reset(){
+  if(collision)status('Preparado')
   if(!owner)return
   release();open(false)
  }
  function refresh(){
+  if(collision&&!blockedRobot())status('Preparado')
   if(!owner||saving)return
   const object=objects().get(owner.object.uuid)
   const target=object&&robotFor(object)
@@ -221,9 +224,22 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    draw();notice(error.message)
   }finally{saving=false}
  }
+ // Keep the actual robot resolved at execution, even for a general workflow
+ // with a variable as its target. Never redirect a review to a new selection.
+ function blockedRobot(){
+  const o=collision?.object
+  if(o&&objects().get(o.uuid)===o&&o.userData.robotPath===collision.path&&robotFor(o)?.object===o)return o
+ }
  function status(text=statusText){
+  if(text!==statusText)collision=null
   statusText=text;$('#flowStatus').textContent=text
   $('#flowStatus').title=text
+  const review=$('#flowReviewPath')
+  review.hidden=playing||!collision
+  if(!review.hidden){
+   review.querySelector('span').textContent=tr('Revisar colisión','Review collision')
+   review.title=tr('Abrir la trayectoria del robot sin ejecutar el flujo','Open the robot path without running the workflow')
+  }
   for(const k of ['run','add','step','menu','line','operario'])host.querySelector('[data-f="'+k+'"]').disabled=playing
   for(const button of $('#flowRobot').querySelectorAll('button'))button.disabled=playing
   $('#flowName').disabled=playing
@@ -320,6 +336,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  }
  function invalidate(){
   if(run&&!playing)halt()
+  if(collision)status('Preparado')
   report={};samples={};results.clear()
   port=null;save();draw()
  }
@@ -584,7 +601,11 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    if(run!==engine)return
    if(owned&&simulating())stopSim()
    pauseOwned()
-   owned=false;run=null;selected=prior;status((document.documentElement.lang==='en'?'Error at ':'Error en ')+prior+' · '+e.message);notice(statusText,6000)
+   owned=false;run=null;selected=prior;status((document.documentElement.lang==='en'?'Error at ':'Error en ')+prior+' · '+e.message)
+   const object=e.pathCollision
+   if(reviewPath&&by(prior)?.command==='robot.path'&&object?.userData?.robotPath)
+    collision={object,path:object.userData.robotPath}
+   notice(statusText,6000)
   }finally{if(run===engine||!run){playing=false;draw()}}
  }
  const state=()=>({name:graph.name,running:playing,next:run?.id||null,status:statusText,report,
@@ -636,6 +657,12 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='minus'||k==='plus')return scale(k==='minus'?.83:1.2)
   if(k==='close'){pop.hidden=true;return}
   if(playing&&k!=='stop')return
+  if(k==='reviewPath'){
+   const object=blockedRobot()
+   if(!object)return status(tr('La trayectoria ha cambiado.','The path has changed.'))
+   pop.hidden=true
+   return reviewPath(object)
+  }
   if(k==='linked'&&preview())return robot(owner.object)
   if(k==='general'){release();open();return}
   if(k==='bind'){save();return}

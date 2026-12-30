@@ -43,7 +43,12 @@ export async function runRobotPath({doc,view,map,owner,hardware,signal,factor=1,
    onProgress:n=>{check();hud.textContent=t('Comprobando colisiones · ','Checking collisions · ')+n},
    yieldFrame:()=>nextFrame(signal)})
   check()
-  if(report.issue)throw Error(issueText(report.issue))
+  const failure=issue=>{
+   const error=Error(issueText(issue))
+   if(issue.collision)error.pathCollision=owner.object
+   return error
+  }
+  if(report.issue)throw failure(report.issue)
   const {frames,seconds,checks,maxErrorMm,maxAngleDeg,approachSeconds}=report
   let index=0,elapsed=0,prior=await nextFrame(signal)
   for(;;){
@@ -53,7 +58,7 @@ export async function runRobotPath({doc,view,map,owner,hardware,signal,factor=1,
    rig.restore(sample.state)
    if(manual)rig.applyTo(manual)
    const hit=detector.check()
-   if(hit)throw Error(issueText({collision:hit,approach:elapsed<approachSeconds,fraction:(elapsed-approachSeconds)/motion.duration}))
+   if(hit)throw failure({collision:hit,approach:elapsed<approachSeconds,fraction:(elapsed-approachSeconds)/motion.duration})
    overlay.update({actual:rig.tcp(),target:sample.target,rotation:sample.rotation})
    hud.textContent=(elapsed<approachSeconds?t('Aproximación','Approach'):t('Trayectoria','Robot path'))+
     ' · '+Math.round(elapsed/seconds*100)+'% · '+(seconds/factor).toFixed(2)+' s'

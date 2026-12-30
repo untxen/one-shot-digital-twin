@@ -8,7 +8,9 @@
 2. Abre [R03 en GitHub Pages](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0) y pulsa **Conectar GPU** en la barra inferior. Si el navegador o Windows piden permiso, acepta solo la apertura del conector Easy Twin y la conexión a R03 que acabas de solicitar. El origen `https://untxen.github.io` es compartido. Comprueba la ruta `/one-shot-digital-twin/`.
 3. Pulsa **Ejecutar**. Cosmos y cuRobo trabajan en el PC para la simulación. Puedes usar la web sin abrir una consola ni el editor local. Para usar el editor local, abre **Iniciar R03 local.cmd**.
 
-La autorización se mantiene en memoria solo para R03. Caduca tras 30 minutos de inactividad y se revoca al cerrar R03 o pulsar **Desconectar GPU**.
+El [editor de trayectorias](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=blocked&play=0&lang=es) usa el mismo conector para calcular desvíos de R03 y del brazo de ejemplo. Selecciona **cuRobo · GPU** y pulsa **Desvío**. Solo se transmiten al PC los ejes, el identificador de modelo y las cajas de obstáculos. Actualiza la copia del repositorio que usaste al instalar el conector para disponer de esta operación.
+
+La autorización de simulación se mantiene en memoria. Caduca tras 30 minutos de inactividad y se revoca al cerrar la herramienta o pulsar **Desconectar GPU**.
 
 ## Copilot con tu cuenta de Codex
 
@@ -41,7 +43,9 @@ Si no aparece el diálogo, prueba en una pestaña independiente de Chrome o Edge
 2. Open [R03 on GitHub Pages](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) and click **Connect GPU** in the bottom bar. The origin `https://untxen.github.io` is shared. Check the `/one-shot-digital-twin/` path. If your browser or Windows asks for permission, approve only the Easy Twin connector and R03 request you just initiated.
 3. Click **Run**. Cosmos and cuRobo run locally for simulation only. Daily use requires no console or local editor. You can still open the local editor with **Iniciar R03 local.cmd**.
 
-The in-memory authorization applies only to R03 and expires after 30 minutes of inactivity. Close R03 or click **Disconnect GPU** to revoke it.
+The [path editor](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=blocked&play=0&lang=en) uses the same connector to plan detours for R03 and the sample arm. Choose **cuRobo · GPU** and click **Replan**. Only joint states, model ID and obstacle boxes go to the PC for this operation. Update the copy of the repository used to install the connector to enable this feature.
+
+The in-memory simulation grant expires after 30 minutes of inactivity. Close the tool or click **Disconnect GPU** to revoke it.
 
 ### Copilot with your Codex account
 

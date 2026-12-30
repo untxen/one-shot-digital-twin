@@ -14,7 +14,7 @@ const visionPaths=['/api/physical','/api/models','/api/disconnect']
 const r03Paths=r03Operations.map(op=>'/api/r03/'+op)
 const allowed={editor:editorPaths,vision:visionPaths,r03:[...r03Paths,'/api/disconnect']}
 const routes=new Set(['/api/connect',...editorPaths,...visionPaths,...r03Paths])
-const gpuError={status:'R03_STATUS_FAILED',vision:'R03_VISION_FAILED',plan:'R03_PLAN_FAILED'}
+const gpuError={status:'R03_STATUS_FAILED',vision:'R03_VISION_FAILED',plan:'R03_PLAN_FAILED',replan:'R03_REPLAN_FAILED'}
 
 // Keep exceptions and Python diagnostics (which can include local paths)
 // off the public origin. A successful status probe can contain two failures.
@@ -38,13 +38,13 @@ function confirmOnDesktop(scope,language,signal){
  if(process.platform!=='win32')return Promise.resolve(false)
  const en=language==='en',r03=scope==='r03'
  const action=r03?
-  (en?'Process the simulated wrist photo and instruction with Cosmos and plan movement with cuRobo on this PC. No cloud, Codex, editor access or physical robot control.':'Analizar la foto simulada y la instrucción con Cosmos y calcular el movimiento con cuRobo en este PC. Sin nube, Codex, acceso al editor ni control de un robot físico.'):
+  (en?'Use Cosmos for simulated wrist images and cuRobo for R03 and sample arm paths and detours on this PC. No cloud, Codex, editor access or physical robot control.':'Usar Cosmos para imágenes simuladas y cuRobo para trayectorias y desvíos de R03 y el brazo de ejemplo en este PC. Sin nube, Codex, acceso al editor ni control de un robot físico.'):
   scope==='vision'?
   (en?'Send the simulated wrist camera images and prompts to Codex for analysis. No editor tools.':'Enviar a Codex las fotos simuladas de la cámara y tus instrucciones para analizarlas. Sin herramientas de edición.'):
   (en?'Use Codex for chat, attached images and editing the open Easy Twin scene.':'Usar Codex para conversar, analizar imágenes adjuntas y editar la escena abierta de Easy Twin.')
  const title=r03?'Easy Twin · R03 · GPU':'Easy Twin · Codex'
  const question=r03?
-  (en?'Allow this website to use the local GPU for the R03 simulation?':'¿Permitir a esta web usar la GPU local para simular R03?'):
+  (en?'Allow this website to use the local GPU for robot simulation?':'¿Permitir a esta web usar la GPU local para simular robots?'):
   (en?'Allow this website to use Codex on this PC?':'¿Permitir a esta web usar Codex en este PC?')
  const message=[question,origin,'',action,'',
   en?'Only approve a connection you just requested.':'Acepta solo si acabas de solicitar la conexión.',

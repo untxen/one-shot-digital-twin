@@ -132,6 +132,19 @@ The node reads the robot’s latest saved path and checks it again before moving
 
 **Simulation limits.** Checks sample the paused scene at intervals of up to 10 mm of tool travel or 1.5° of tool rotation, with extra samples for large joint changes. They use visible rigid meshes and exclude adjacent links, cables, skinned and instanced meshes. Thin contacts between samples and moving obstacles can be missed. These checks cannot certify a real robot motion.
 
+### Review a collision-free detour
+
+| [Sample arm with a post](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=en) | [R03 in Nova Cola with a post](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=blocked&play=0&lang=en) |
+| --- | --- |
+| ![Sample arm with the original path in orange and the proposed detour in turquoise](examples/replan-gpu-arm.jpg) | ![A cuRobo detour for the R03 suction head with distance, duration and mesh checks](examples/replan-gpu-factory.jpg) |
+
+1. Both examples stop at a collision between P03 and P04. In your own scene, click **Check path**. If **Follow robot path** stopped at an obstacle, click **Review collision** in the workflow.
+2. Choose **cuRobo · GPU** and click **Replan**. On GitHub Pages, allow the [local GPU connector](docs/CODEX-WEB.md#english) when prompted. Select **Auto replan** to request a proposal whenever the check finds a collision. **Browser** runs a separate, limited search on the device without the connector.
+3. Compare the dashed orange original and the turquoise proposal. The red ring marks the original problem. Scrub or play the new motion and compare distance, duration and TCP error. **Reject** keeps the original. **Accept proposal** inserts editable waypoints while preserving your taught poses. Undo is available.
+4. Choose **Save path** or **Save and open workflow**. The workflow checks the saved path again before playback. No proposal is applied or run automatically.
+
+cuRobo runs locally on the sample arm and the calibrated FANUC R03 with its standard tool and no payload. It plans between joint configurations around the obstruction using up to 64 nearby boxes. The editor converts those samples to tool poses and checks the whole route against the paused scene before offering it. A blocked mandatory waypoint must be moved. These simulations do not send motion commands to hardware.
+
 ### Ambient occlusion
 
 Look under the pallets and between the cartons. Both images show the same frame and camera in Nova Cola.
@@ -164,7 +177,7 @@ The editor opens in English. Use the footer selector to remember a different lan
 
 [![All tools grouped by task in the editor](examples/workspace-tools.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en)
 
-The **Quick guide** introduces the editor in 37 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
+The **Quick guide** introduces the editor in 38 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
 
 Click **Demos** next to **Factory** in the top bar and search by name or topic, such as `R02`. The **Safety** category groups reviews, findings and robot reach envelopes. Choose **Safety review** on the workspace toolbar to [locate a finding on the palletizer](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en) and download a preliminary report.
 
@@ -227,7 +240,7 @@ The plant gives 36 pallets, 159 cartons and 48 bottles individual placements tha
 
 During each **50-second simulation cycle**, four FANUC M-710iC/50E robots and one Addverb Syncro10 cobot coordinate 30 axes. Three MiR 100 robots travel through the plant. Production follows programmed routes. Rapier calculates contact between loose loads.
 
-[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 75 demos. This page includes 117 screenshots and an animated GIF, with links to the views and guides.
+[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 76 demos. This page includes 119 screenshots and an animated GIF, with links to the views and guides.
 
 The factory starts at **0.45×** speed. Open the **fps** menu on the timeline and choose 0.25×, 0.45×, 1× or 2×. The **¼×** button in a process panel slows the current speed by another factor of four. **Impact** has its own speed control.
 

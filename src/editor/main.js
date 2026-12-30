@@ -104,7 +104,7 @@ function syncSavedPath(){
   else savedPath=savedPathOverlay(view,object)
  }
 }
-function editRobotPath(example=false){
+function editRobotPath(example=false,review=false){
  if(pathUI||busy||sim||trace||visitMode||walkUI?.active||writingProject||flowUI?.status().running)
   return notice(t('Detén la simulación o el flujo antes de editar la trayectoria.','Stop simulation or workflow playback before editing the path.'))
  pause();trackDriver=false
@@ -120,7 +120,7 @@ function editRobotPath(example=false){
  try{
   savedPath?.dispose();savedPath=null
   pathUI=openPathEditor({view,doc,map,owners,owner,hardware:{station:stationUI,panda:pandaUI,tools:endTools},
-   icon,esc,notice,example:example&&(doc.demo?'arm':doc.factory&&owner===r03?'r03':false),checkOnOpen:example==='blocked',
+   icon,esc,notice,example:example&&(doc.demo?'arm':doc.factory&&owner===r03?'r03':false),checkOnOpen:review||example==='blocked',
    finish(item,data,workflow=false){
     pathUI=null
     if(data!==undefined){
@@ -130,7 +130,7 @@ function editRobotPath(example=false){
      notice(data?t('Trayectoria guardada en el robot.','Path saved on the robot.'):t('Trayectoria eliminada.','Path removed.'))
     }
     view.layout();view.invalidate()
-    if(workflow)route('pathFlow')
+    if(workflow){if(review&&item.object===owner.object)flowUI.open();else route('pathFlow')}
    }})
  }catch(e){notice(e.message)}
 }
@@ -370,8 +370,8 @@ function setup(){
   if(options.get('demo')==='conveyor')return conveyorDemo(options.get('play')!=='0')
   if(factoryRequested){
    const auto=welcome&&!view.software&&!options.has('model')&&!options.has('gallery')&&!panel&&options.get('play')!=='0'
-   await loadFactory(auto||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1')
-   if(!visitMode&&panel==='path')return editRobotPath(options.get('example')==='1')
+   await loadFactory(auto||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1',!visitMode&&showPathObstacle(options))
+   if(!visitMode&&panel==='path')return editRobotPath(showPathObstacle(options)?'blocked':options.get('example')==='1')
    if(!visitMode&&(panel==='r03'||options.get('program')==='r03'))return r03UI.open(options.get('program')==='r03'?'line':'robot')
    if(!visitMode&&options.get('record')==='1')return recordUI.show(true)
    if(!visitMode&&panel==='isaac')return showCompatibility()
@@ -450,7 +450,7 @@ function setup(){
  requestAnimationFrame(animate)
 }
 function showPathObstacle(options){
- return options.get('demo')==='arm'&&options.get('panel')==='path'&&options.get('example')==='blocked'
+ return ['arm','factory'].includes(options.get('demo'))&&options.get('panel')==='path'&&options.get('example')==='blocked'
 }
 function emptyScene(){
  const root=group('');group('World',root)
@@ -2322,13 +2322,19 @@ function setTour(value){
  $('#tourPlay').title=value?'Salir de la visita':'Iniciar visita'
  if(value){dispatchUI?.open(false);machineUI?.show(false);visitTime=0;if(!sim&&!trace){setFrame(doc.start);preview?.reset()}if(!play&&!sim&&!trace)route('play')}
 }
-async function loadFactory(playing=false,tour=false){
+async function loadFactory(playing=false,tour=false,postExample=false){
  if(busy||sim||trace)throw Error('Detén antes la simulación o el render.')
  busy=true;notice('Montando la planta Nova Cola…',30000)
  try{
   plantModule??=await import('../factory/factory.js')
   const factory=await plantModule.factory()
   factory.operators=await operators(factory)
+  if(postExample){
+   const post=new T.Mesh(new T.BoxGeometry(.08,.08,1.12),material(['Signal red','#dc4051',.15,.42]))
+   post.position.set(11.28,-1,1.58)
+   post.name=t('Poste','Post');post.userData.kind='Mesh'
+   post.castShadow=post.receiveShadow=true;factory.root.children[0].add(post)
+  }
   install(factory);$('#toast').hidden=true
  }finally{busy=false}
  if(playing||tour)await playback()
@@ -2778,7 +2784,7 @@ try{
   return [...map.values()].filter(o=>camera?kind(o)==='Camera':o.userData.softBody)
    .map(o=>({id:camera?pathOf(o):o.name,label:label(o),selected:o===sel}))
  }
- flowUI=mountFlow({$,esc,icon,execute,notice,download,objectsFor,objects:()=>map,selected:()=>sel,select,robotFor,saveRobotFlow,peopleList:()=>people.map(o=>({id:o.uuid,name:label(o)})),closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
+ flowUI=mountFlow({$,esc,icon,execute,notice,download,reviewPath(object){select(object);editRobotPath(false,true)},objectsFor,objects:()=>map,selected:()=>sel,select,robotFor,saveRobotFlow,peopleList:()=>people.map(o=>({id:o.uuid,name:label(o)})),closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
  const components={view,notice,doc:()=>doc,selected:()=>sel,add:addMarker,blocked:componentBlocked}
  softUI=mountSoftBodies({...components,$,icon,esc,select,edit,prepare:prepareComponent})
  stationUI=mountStations({...components,objects:()=>map})

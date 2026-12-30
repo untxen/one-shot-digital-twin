@@ -43,7 +43,7 @@ function outsideHub(g){
 // change per sample. Static obstacles and local mesh bounds are indexed once.
 export function createPathCollision({doc,view,rig}){
  const {groups,moving}=collisionGroups(rig)
- const active=[],obstacles=[],trees=new Map()
+ const active=[],obstacles=[],trees=new Map(),contacts=new WeakMap()
  const epsilon=.00025/(doc.unit||1),up=doc.axis==='Y'?'y':'z'
  const swept=new Box3(),relative=new Matrix4(),point=new Vector3()
  const upper=rig.bodies.find(o=>o.name==='Brazo'&&o.parent?.getObjectByName('Hombro')&&o.parent.getObjectByName('Pinza'))
@@ -95,7 +95,9 @@ export function createPathCollision({doc,view,rig}){
   relative.copy(a.o.matrixWorld).invert().multiply(b.o.matrixWorld)
   const g=a.trim!==undefined&&b.group?.body.name==='Base'?a.trim:a.o.geometry
   if(!g||!tree(g).bvhcast(tree(b.o.geometry),relative,cast)&&!contains(a,b)&&!contains(b,a))return null
-  return {a:name(a.group.body),b:name(b.group?.body||b.o),self:!!b.group}
+  const hit={a:name(a.group.body),b:name(b.group?.body||b.o),self:!!b.group}
+  if(!b.group)contacts.set(hit,b.o)
+  return hit
  }
  function check(){
   swept.makeEmpty()
@@ -123,6 +125,29 @@ export function createPathCollision({doc,view,rig}){
   }
   return null
  }
+ // Build a bounded local planning world in metres. Always include the
+ // actual collider, then nearby fixtures, regardless of scene tree order.
+ // The complete mesh check remains authoritative for the result.
+ function planningBoxes(frame,from,to,collision){
+  const inverse=frame.matrixWorld.clone().invert()
+  const first=contacts.get(collision)
+  const mid=from.clone().lerp(to,.5)
+  const entries=[]
+  for(const {o,group} of obstacles){
+   if(group)continue
+   const box=o.geometry.boundingBox.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse,o.matrixWorld))
+   const size=box.getSize(new Vector3()),center=box.getCenter(new Vector3())
+   const distance=box.distanceToPoint(mid)
+   if(o!==first&&(distance>1.15+from.distanceTo(to)*.5||Math.max(...size.toArray())>5))continue
+   if(![...center.toArray(),...size.toArray()].every(n=>Number.isFinite(n)&&Math.abs(n)<=30))continue
+   entries.push({distance:o===first?-1:distance,box:{center:center.toArray(),size:size.toArray().map(n=>Math.max(.001,n))}})
+  }
+  if(doc.ground){
+   const h=-frame.getWorldPosition(new Vector3())[up]*(doc.unit||1)
+   if(Math.abs(h)<25)entries.push({distance:-.5,box:{center:[0,0,h-.05],size:[10,10,.1]}})
+  }
+  return entries.sort((a,b)=>a.distance-b.distance).slice(0,64).map(entry=>entry.box)
+ }
  function dispose(){trees.clear();active.length=obstacles.length=0}
- return {check,dispose}
+ return {check,dispose,planningBoxes}
 }

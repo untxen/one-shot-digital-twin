@@ -10,6 +10,7 @@ export const gallery=[
  ['Fábrica','pet-outfeed','Botellas a la salida','Observa el giro de las etiquetas y la separación de las botellas. Pulsa Espacio para seguir su recorrido.','?demo=factory&detailView=bottles&play=0'],
  ['Editor 3D','robot-path','Trayectoria del robot','Cambia entre rectas y spline, arrastra un punto y mueve el brazo con el control de reproducción.','?demo=arm&panel=path&example=1&play=0'],
  ['Editor 3D','robot-path-blocked','Colisión de la pinza','Sube P04 a Z = 2,55 m, comprueba la trayectoria y ejecútala desde el flujo.','?demo=arm&panel=path&example=blocked&play=0'],
+ ['Fábrica','replan-gpu-factory','Desvío de R03 con cuRobo','Compara la alternativa con la ruta original. Acepta el desvío o conserva los puntos que enseñaste.','?demo=factory&panel=path&example=blocked&play=0'],
  ['Fábrica','robot-path-r03','Trayectoria manual de R03','Reproduce una curva de cinco puntos con el robot de descarga de Nova Cola.','?demo=factory&panel=path&example=1&play=0'],
  ['Editor 3D','ao-loads-on','Oclusión ambiental','Compara la sombra entre las cajas y bajo los palés con el botón AO.','?demo=factory&detailView=loads&play=0&ao=1'],
  ['Editor 3D','snap-objects','Ajustar una tapa a un tubo','Elige el centro o un punto del borde y comprueba la posición antes de aplicar el ajuste.','?demo=snap'],
