@@ -1,1 +1,1 @@
-one-shot-digital-twin 4ef2f64fca30437badc64b11a50507c5bd54491c
+one-shot-digital-twin b6ee87ddce70d5f10fd0596cd77de2ef4610567c
