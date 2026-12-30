@@ -4,13 +4,24 @@
 
 [![Abrir Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/)
 
-### [Physical AI · Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
+### [Physical AI · Cámara y robot](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
 
-Abre **Demos → Physical AI** y pulsa **Ejecutar flujo**. El Franka Panda toma una foto, localiza un marco azul entre 50 piezas y gira la pinza para recogerlo. Con **Paso a paso** puedes revisar la selección y la trayectoria antes del agarre. Prueba también [Por forma](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=formas) y [Por color](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=color).
+Abre **Demos → Physical AI** y pulsa **Ejecutar flujo**. En [**Mezcla 50**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla), el Franka Panda fotografía 50 piezas con la cámara de la muñeca. Busca el marco azul más cercano al centro de la foto, gira la pinza para alinearla con el marco y lo lleva a la bandeja.
 
 [![Trayectoria de recogida y observaciones de la cámara del Panda](examples/physical-ai.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
 
-La web usa visión local sin IA. Para utilizar Codex, NVIDIA Cosmos u otro modelo visual, descarga el ZIP del proyecto y abre **Iniciar Physical AI.cmd**. [Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de configuración](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en)
+Pulsa **Paso a paso** hasta llegar al cuarto nodo, **Calcular agarre**. A partir de la pieza que seleccionó Copilot, el nodo calcula la trayectoria y el giro de la muñeca, y comprueba que el robot pueda alcanzarla. Puedes revisar el recorrido en el visor antes de cerrar la pinza.
+
+| [**Por color**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=color) | [**Por forma**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=formas) |
+| --- | --- |
+| [![El Panda levanta el primero de los dos cubos azules identificados en la foto](examples/physical-ai-color.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=color) | [![El visor traza la trayectoria hasta la cruz número 7 entre veinte piezas del mismo color](examples/physical-ai-formas.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=formas) |
+| Entre cinco cubos, localiza los dos azules y recoge primero el que aparece a la izquierda en la foto. | Entre 20 piezas del mismo color, elige la cruz más cercana al centro de la foto. |
+
+**Usar tu Codex desde la web.** En el panel Copilot pulsa **Conectar mi Codex** y autoriza la conexión en Windows. El botón funciona en las tres demos y en el editor. Solo la primera vez en cada PC necesitas [registrar el conector de Windows](docs/CODEX-WEB.md). Después no tienes que abrir una consola ni copiar un código.
+
+Puedes probar el flujo completo sin cuenta con **Visión local**, que analiza los píxeles en el navegador. Para conectar NVIDIA Cosmos u otro servidor, abre **Iniciar Physical AI.cmd** en la copia local.
+
+[Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de configuración](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en)
 
 ### Explorar el editor
 
@@ -75,7 +86,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 63 demos. Esta página incluye 84 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 63 demos. Esta página incluye 86 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 

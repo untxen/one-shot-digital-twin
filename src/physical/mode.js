@@ -1,4 +1,5 @@
 import {t} from './language.js'
+import {webCodex} from '../copilot/web-codex.js'
 
 const query=new URLSearchParams(globalThis.location?.search).get('demo')
 export const shapes=query==='formas',mixed=query==='mezcla'
@@ -7,6 +8,7 @@ export const mode=mixed?'mezcla':shapes?'formas':'color'
 // static build must work without that service or sending pictures anywhere.
 export const staticSite=Boolean(globalThis.location&&globalThis.location.hostname!=='127.0.0.1')
 export const defaultEngine=staticSite?'local':'codex'
+export const supportsEngine=value=>!staticSite||value==='local'||(webCodex&&value==='codex')
 export const maxParts=mixed?50:shapes?20:5
 // Reserve up to 200 characters for the shape instructions sent with the photo.
 export const promptLimit=mixed?1200:shapes?1400:1600

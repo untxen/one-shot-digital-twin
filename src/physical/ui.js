@@ -1,7 +1,7 @@
 import {Route,Move3d,Camera,Sparkles,Grab,PackageOpen,Timer,CircleHelp,RotateCcw,Play,Scan,ScanEye,Maximize,Shuffle,Crosshair,Video,Settings2,Maximize2,Images,Download,Send,Workflow,Plus,FolderOpen,StepForward,Square,X,Check,ArrowLeft,ArrowRight,Trash2,FileDown,FileUp,Pause,Minimize,Image,Focus} from 'lucide'
 import {info,commands,subtitle,newNode,graph,initial,imported} from './workflow.js'
 import {mm} from './perception.js'
-import {shapes,mixed,maxParts,mode,examples,inspectionPrompt,promptLimit,staticSite} from './mode.js'
+import {shapes,mixed,maxParts,mode,examples,inspectionPrompt,promptLimit,supportsEngine} from './mode.js'
 import {en,t} from './language.js'
 
 const icons={Route,Move3d,Camera,Sparkles,Grab,PackageOpen,Timer,CircleHelp,RotateCcw,Play,Scan,ScanEye,Maximize,Shuffle,Crosshair,Video,Settings2,Maximize2,Images,Download,Send,Workflow,Plus,FolderOpen,StepForward,Square,X,Check,ArrowLeft,ArrowRight,Trash2,FileDown,FileUp,Pause,Minimize,Image,Focus}
@@ -41,7 +41,7 @@ const engineSelect=choice('eEngine',t('Motor de visión','Vision engine'),[
  ['codex',t('Codex · envía la foto y el prompt','Codex · sends the photo and prompt')],
  ['nvidia','NVIDIA Cosmos'],['remote',t('Otro servidor','Other server')],
  ['local',t('Visión local · '+(mixed?'formas, colores':shapes?'formas':'colores')+' y posiciones','Local vision · '+(mixed?'shapes, colors':shapes?'shapes':'colors')+' and positions')]
-].filter(([value])=>!staticSite||value==='local'))
+].filter(([value])=>supportsEngine(value)))
 const btn=(id,name,ico)=>'<button type="button" class="icon" id="'+id+'" title="'+name+'" aria-label="'+name+'">'+icon(ico)+'</button>'
 export const key='easy-twin.physical.flow.v1.'+mode
 export function restoreFlow(){

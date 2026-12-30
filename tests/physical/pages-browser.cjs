@@ -26,9 +26,11 @@ const base=process.argv[2]||'https://static.example.test/one-shot-digital-twin/'
   const [demo]=await Promise.all([context.waitForEvent('page'),link.click()])
   await demo.waitForSelector('#run:enabled')
   assert.equal(await demo.inputValue('#engine'),'local')
-  assert.equal(await demo.locator('#engine option').count(),1)
+  const official=new URL(base).origin==='https://untxen.github.io'
+  assert.equal(await demo.locator('#engine option').count(),official?2:1)
+  assert.equal(await demo.locator('#linkCodex').isVisible(),official)
   await demo.click('#config')
-  assert.ok(await demo.locator('#content a').getAttribute('href').then(url=>url.endsWith('main.zip')))
+  assert.ok(await demo.locator('#content a').getAttribute('href').then(url=>url.endsWith(official?'CODEX-WEB.md':'main.zip')))
   await demo.click('#close')
   await demo.selectOption('#speed','4')
   await demo.click('#run')

@@ -2,7 +2,7 @@
 
 [Open Mixed 50 in English](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en) · [Watch the 15-second demo](../examples/physical-ai-mixed-50.mp4)
 
-In the Easy Twin editor, open **Demos → Physical AI → Mixed 50**. The public website runs the entire pick-and-place sequence using local pixel analysis. Run the included server for actual AI providers. The video shows a Codex run with a shorter analysis wait and 1.2× motion speed.
+In the Easy Twin editor, open **Demos → Physical AI → Mixed 50**. The public website can run the entire pick-and-place sequence using local pixel analysis. To use your Windows Codex sign-in, click **Connect my Codex** and approve the connection on this PC. See [one-time setup](CODEX-WEB.md#english). Use the local server for NVIDIA Cosmos and other providers. The video shows a Codex run with a shorter analysis wait and 1.2× motion speed.
 
 ## Try a pick in English
 

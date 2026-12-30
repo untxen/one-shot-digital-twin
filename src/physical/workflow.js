@@ -1,7 +1,7 @@
 import {catalog} from '../copilot/commands.js'
 import {normalize} from '../automation/flows/flow-engine.js'
 import {mm} from './perception.js'
-import {examples,mode,shapes,mixed,maxParts,promptLimit,translatedPrompt,staticSite,defaultEngine} from './mode.js'
+import {examples,mode,shapes,mixed,maxParts,promptLimit,translatedPrompt,supportsEngine,defaultEngine} from './mode.js'
 import {en,t} from './language.js'
 
 // Extend the existing Easy Twin catalog only for the robot workspace.
@@ -48,7 +48,7 @@ export function graph(nodes){
    num(p.position[0],.31,.5)&&num(p.position[1],-.2,.2)&&num(p.position[2],.16,.39)&&num(p.seconds,.2,8)
   if(command==='copilot.vision'){
    as='vision'
-   if(staticSite&&p.engine!=='local')throw Error(t('Abre este flujo en el servidor local de Easy Twin para usar modelos de IA.','Open this workflow on your local Easy Twin server to use AI models.'))
+   if(!supportsEngine(p.engine))throw Error(t('Abre este flujo en el servidor local de Easy Twin para usar este modelo.','Open this workflow on your local Easy Twin server to use this model.'))
    if(typeof p.prompt==='string'&&p.prompt.length>promptLimit)
     throw Error(t('El prompt admite hasta '+promptLimit+' caracteres.','The prompt can contain up to '+promptLimit+' characters.'))
    ok=p.photo==='$foto.handle'&&typeof p.prompt==='string'&&p.prompt.trim()&&!p.prompt.startsWith('$')&&['local','codex','nvidia','remote'].includes(p.engine)&&typeof p.model==='string'&&/^[a-zA-Z0-9._:/@+-]{0,150}$/.test(p.model)

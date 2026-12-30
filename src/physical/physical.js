@@ -3,7 +3,8 @@ import {interpolate} from '../copilot/commands.js'
 import {makeCell,lensAngle} from './cell.js'
 import {ask,markPhoto,validateSelection,mm} from './perception.js'
 import {graph,checkSequence,info} from './workflow.js'
-import {mode,shapes,mixed,examples,promptLimit,staticSite,defaultEngine} from './mode.js'
+import {mode,shapes,mixed,examples,promptLimit,staticSite,defaultEngine,supportsEngine} from './mode.js'
+import {webCodex,linkVision,unlinkVision,visionLinked,webVision,connectorGuide} from '../copilot/web-codex.js'
 import {en,t} from './language.js'
 import {settings,refreshProfiles,needsProfile,disclosure} from './providers.js'
 import {nameOf,initLocale,helpEnglish,lensEnglish} from './locale-ui.js'
@@ -16,7 +17,7 @@ const draw=mountEditor({read:()=>list,write,locked})
 const pilot=()=>list.find(n=>n.command==='copilot.vision')?.params
 initLocale()
 if(staticSite){
- for(const option of [...$('#engine').options])if(option.value!=='local')option.remove()
+ for(const option of [...$('#engine').options])if(!supportsEngine(option.value))option.remove()
  $('#config').title=t('Cómo usar modelos de IA','How to use AI models')
 }
 $('#prompt').maxLength=promptLimit
@@ -29,6 +30,48 @@ for(const [label,prompt] of examples){
  $('#examples').append(button)
 }
 const status=(text,cls='')=>{const el=$('#status');el.textContent=text;el.className=cls}
+const linkButton=$('#linkCodex'),linkInfo=$('#linkInfo')
+function linkState(){
+ if(!webCodex)return
+ linkButton.hidden=false
+ linkButton.classList.toggle('connected',visionLinked())
+ linkButton.textContent=visionLinked()?t('Desconectar Codex','Disconnect Codex'):t('Conectar mi Codex','Connect my Codex')
+}
+async function connectFromWeb(choose=false){
+ if(locked())return false
+ const ac=manual=new AbortController()
+ controls()
+ linkInfo.hidden=false
+ linkInfo.textContent=t('Permite abrir Easy Twin y confirma la conexión en Windows.','Allow Easy Twin to open and confirm the connection in Windows.')
+ try{
+  await linkVision(ac.signal)
+  if(choose){
+   $('#engine').value='codex'
+   editPrompt()
+  }
+  linkInfo.hidden=true
+  status(t('Codex conectado','Codex connected'),'good')
+  return true
+ }catch(e){
+  linkInfo.textContent=e.message+' '
+  const guide=document.createElement('a')
+  guide.href=connectorGuide;guide.rel='noopener';guide.target='_blank'
+  guide.textContent=t('Instalación y ayuda ↗','Setup and help ↗')
+  linkInfo.append(guide)
+  return false
+ }finally{manual=null;controls()}
+}
+if(webCodex){
+ linkButton.onclick=()=>{
+  if(!visionLinked())return connectFromWeb(true)
+  unlinkVision()
+  linkInfo.hidden=true
+  $('#engine').value='local'
+  editPrompt();linkState()
+ }
+ addEventListener('pagehide',unlinkVision)
+ addEventListener('pageshow',linkState)
+}
 function save(){
  try{localStorage.setItem(key,JSON.stringify(graph(list)))}catch{}
 }
@@ -53,6 +96,33 @@ function editPrompt(){
  engineInfo();status(t('Preparado','Ready'))
 }
 function configure(){
+ if(webCodex){
+  const help='<p>'+t('Conecta tu sesión de Codex en Windows para analizar la foto numerada y el prompt. La visión local funciona sin IA. Para NVIDIA u otros servidores usa la aplicación local.','Connect your Windows Codex session to analyze the numbered photo and prompt. Local vision works without AI. For NVIDIA and other servers, use the local app.')+'</p>'+
+   '<a href="'+connectorGuide+'" target="_blank" rel="noopener">'+t('Instalación y ayuda ↗','Setup and help ↗')+'</a>'
+  const root=dialog(t('Codex en este equipo','Codex on this PC'),help+'<button id="webAction" class="wide primary">'+(visionLinked()?t('Consultar modelos','List models'):t('Conectar mi Codex','Connect my Codex'))+'</button>')
+  const button=root.querySelector('#webAction')
+  button.onclick=async()=>{
+   if(!visionLinked()){close();return connectFromWeb(true)}
+   const ac=new AbortController()
+   $('#modal').addEventListener('close',()=>ac.abort(),{once:true})
+   button.disabled=true;button.textContent=t('Consultando…','Loading…')
+   try{
+    const {models}=await webVision('models',{language:en?'en':'es'},ac.signal)
+    if(ac.signal.aborted)return
+    const select=document.createElement('select')
+    select.setAttribute('aria-label',t('Modelo','Model'))
+    select.add(new Option(t('Automático','Automatic'),''))
+    for(const id of models)select.add(new Option(id,id))
+    select.value=pilot()?.model||''
+    button.before(select);button.disabled=false;button.textContent=t('Usar modelo','Use model')
+    button.onclick=()=>{
+     if(pilot())pilot().model=select.value
+     $('#engine').value='codex';editPrompt();close()
+    }
+   }catch(e){if(!ac.signal.aborted){close();linkState();toast(e.message,true)}}
+  }
+  return
+ }
  if(staticSite)return dialog(t('Modelos de IA','AI models'),'<p>'+t(
   'Esta web usa visión local sin IA. Para enviar fotos a Codex, NVIDIA Cosmos u otro modelo, descarga el proyecto, descomprime el ZIP y abre “Iniciar Physical AI.cmd”.',
   'This site uses local vision without AI. To send photos to Codex, NVIDIA Cosmos or another model, download the project, extract the ZIP and open “Iniciar Physical AI.cmd”.')+
@@ -73,6 +143,7 @@ $('#engine').onchange=()=>{
 if(!staticSite)refreshProfiles().then(engineInfo).catch(()=>{})
 $('#prompt').oninput=editPrompt
 function controls(){
+ linkState()
  for(const b of document.querySelectorAll('[data-edit]'))b.disabled=locked()
  $('#step').disabled=!cell||!!manual||running
  $('#stop').disabled=!flow&&!manual
@@ -191,6 +262,7 @@ async function run(single=false){
   if(!flow){
    if(cell.held)throw Error(t('La pinza sostiene una pieza','The gripper is holding a part'))
    clearPlan();checkSequence(list)
+   if(webCodex&&!visionLinked()&&list.some(n=>n.command==='copilot.vision'&&n.params.engine==='codex')&&!await connectFromWeb())return
    if(list.some(n=>n.command==='copilot.vision'&&needsProfile(n.params.engine)))
     throw Error(t('Configura el servidor desde los ajustes de Copilot.','Set up the server in Copilot settings.'))
    const slots=list.filter(n=>n.command==='gripper.place')
@@ -230,6 +302,7 @@ async function run(single=false){
 }
 async function byHand(analyzeIt){
  if(locked())return
+ if(analyzeIt&&webCodex&&$('#engine').value==='codex'&&!visionLinked()&&!await connectFromWeb())return
  manual=new AbortController();controls()
  try{
   const {signal}=manual

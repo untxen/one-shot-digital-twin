@@ -1,0 +1,124 @@
+import {createServer} from 'node:http'
+import {randomBytes} from 'node:crypto'
+import {execFile} from 'node:child_process'
+import {join} from 'node:path'
+import {bridge,openEditorSession} from './copilot/bridge.mjs'
+import {askVision,hasVision} from './copilot/physical.mjs'
+import {VisionError,profileAction} from './copilot/providers.mjs'
+
+const origin='https://untxen.github.io'
+const port=4296,sessionTTL=30*60000,standby=120000
+const editorPaths=['/api/stream','/api/ask','/api/models','/api/result','/api/stop','/api/reset','/api/disconnect']
+const visionPaths=['/api/physical','/api/models','/api/disconnect']
+const routes=new Set(['/api/connect',...editorPaths,...visionPaths])
+
+// Only fixed messages reach the OS. Never run a command, URL or model name
+// received from a webpage. Closing the window or timing out denies access.
+function confirmOnDesktop(scope,language,signal){
+ if(process.platform!=='win32')return Promise.resolve(false)
+ const en=language==='en'
+ const action=scope==='vision'?
+  (en?'Send the simulated wrist camera images and prompts to Codex for analysis. No editor tools.':'Enviar a Codex las fotos simuladas de la cámara y tus instrucciones para analizarlas. Sin herramientas de edición.'):
+  (en?'Use Codex for chat, attached images and editing the open Easy Twin scene.':'Usar Codex para conversar, analizar imágenes adjuntas y editar la escena abierta de Easy Twin.')
+ const message=[en?'Allow this website to use Codex on this PC?':'¿Permitir a esta web usar Codex en este PC?',origin,'',action,'',
+  en?'Only approve a connection you just requested. This uses your Codex quota. Access expires after 30 minutes of inactivity.':'Acepta solo si acabas de solicitar la conexión. Consume cuota de Codex. El acceso caduca tras 30 minutos de inactividad.'].join('\r\n')
+ const script="Add-Type -AssemblyName System.Windows.Forms; $r=[System.Windows.Forms.MessageBox]::Show('"+message+"','Easy Twin · Codex','YesNo','Question','Button2','DefaultDesktopOnly'); if ($r -ne 'Yes'){exit 1}"
+ const exe=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+ return new Promise(done=>execFile(exe,['-NoProfile','-NonInteractive','-Command',script],
+  {windowsHide:true,timeout:85000,signal},err=>done(!err)))
+}
+
+export function createConnector({approve=confirmOnDesktop,available=hasVision,vision=askVision,now=Date.now,onIdle}={}){
+ const grants=new Map()
+ let prompting=false,blockedUntil=0,activity=now(),busy=false
+ function revoke(key){
+  const g=grants.get(key)
+  if(g){grants.delete(key);g.close?.();g.cancel?.abort();activity=now()}
+ }
+ function expire(){
+  for(const [key,g] of grants)if(now()>=g.expires||g.alive&&!g.alive())revoke(key)
+ }
+ const server=createServer({requestTimeout:30000,headersTimeout:12000},async(req,res)=>{
+  const {headers:h,method,url}=req
+  const localPort=req.socket.localPort
+  const send=(status,body)=>{
+   if(!res.destroyed&&!res.headersSent)res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'}).end(body?JSON.stringify(body):undefined)
+  }
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  if(h.host!=='127.0.0.1:'+localPort||h.origin!==origin||!routes.has(url))return send(403)
+  res.setHeader('Access-Control-Allow-Origin',origin)
+  res.setHeader('Vary','Origin')
+  res.setHeader('Access-Control-Allow-Private-Network','true')
+  res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Easy-Twin')
+  if(method==='OPTIONS')return send(204)
+  if(method!=='POST'||!/^application\/json(?:;\s*charset=utf-8)?$/i.test(h['content-type']||''))return send(403)
+  const key=h.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1]
+  const connecting=url==='/api/connect'
+  expire()
+  const grant=grants.get(key)
+  if(!connecting){
+   if(!grant)return send(401,{error:'Sesión finalizada. Vuelve a conectar Codex.'})
+   if(!(grant.scope==='editor'?editorPaths:visionPaths).includes(url))return send(403)
+   grant.expires=now()+sessionTTL
+   if(url==='/api/disconnect'){revoke(key);return send(200,{ok:true})}
+   if(grant.scope==='editor')return bridge(req,res,localPort,true)
+  }
+  if(h['x-easy-twin']!=='codex-web')return send(403)
+  const cancel=new AbortController()
+  res.once('close',()=>cancel.abort())
+  let locked=false,consenting=false
+  try{
+   let length=0,chunks=[]
+   for await (const chunk of req){
+    if((length+=chunk.length)>(url==='/api/physical'?720000:2048))return send(413)
+    chunks.push(chunk)
+   }
+   let data
+   try{data=JSON.parse(Buffer.concat(chunks).toString())}catch{}
+   if(!data||typeof data!=='object'||Array.isArray(data))return send(400)
+   const language=data.language==='en'?'en':'es'
+   if(connecting){
+    const scope=data.scope
+    if(!['vision','editor'].includes(scope)||Object.keys(data).some(k=>!['scope','language'].includes(k)))return send(400)
+    if(prompting||now()<blockedUntil||grants.size>=6)return send(429)
+    if(!available())return send(503,{reason:'missing'})
+    prompting=consenting=true
+    const accepted=await approve(scope,language,cancel.signal)
+    if(!accepted||cancel.signal.aborted){blockedUntil=now()+5000;return send(403,{reason:'denied'})}
+    const session=scope==='editor'?openEditorSession(origin,localPort):{key:randomBytes(32).toString('base64url')}
+    grants.set(session.key,{...session,scope,expires:now()+sessionTTL})
+    activity=now()
+    return send(200,{key:session.key,scope})
+   }
+   if(grants.get(key)!==grant)return send(401)
+   if(busy)return send(429)
+   busy=locked=true
+   grant.cancel=cancel
+   if(url==='/api/models')return send(200,await profileAction({action:'models',engine:'codex',language},cancel.signal))
+   if(data.engine!=='codex'||Object.keys(data).some(k=>!['engine','prompt','model','language','image'].includes(k)))return send(400)
+   const {image,prompt,model}=data
+   return send(200,await vision({engine:'codex',image,prompt,model,language,signal:cancel.signal}))
+  }catch(e){
+   if(e instanceof VisionError)return send(e.status||400,{error:e.message})
+   return send(502)
+  }finally{
+   if(consenting)prompting=false
+   if(locked){grant.cancel=null;busy=false}
+  }
+ })
+ const timer=setInterval(()=>{
+  expire()
+  if(!grants.size&&!prompting&&!busy&&now()-activity>standby)onIdle?.(server)
+ },5000)
+ timer.unref()
+ server.on('close',()=>{clearInterval(timer);for(const key of grants.keys())revoke(key)})
+ return server
+}
+
+if(import.meta.main){
+ const server=createConnector({onIdle:s=>s.close()})
+ server.on('error',e=>{if(e.code!=='EADDRINUSE')process.exitCode=1})
+ server.listen(port,'127.0.0.1')
+}
