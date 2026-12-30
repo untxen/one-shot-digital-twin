@@ -35,7 +35,7 @@ export function captureView({view,inspect,render,make}){
   description=String(result.description||label).slice(0,1900)
  }catch{}
  try{
-  if(!render){view.invalidate();view.draw()}
+  if(!render){view.invalidate();view.draw({selection:false})}
   const source=render||view.renderer.domElement
   const pixels=frameJPEG(source,make)
   return {...pixels,label,description}

@@ -1,54 +1,61 @@
 import {profiles,allProfiles} from './safety-rules.js'
+import {auditEnglish} from '../editor/english-safety.js'
+
+const en=()=>globalThis.document?.documentElement?.lang==='en'
+const t=(es,english)=>en()?english:es
+const label=text=>en()?auditEnglish(text):text
 
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const profileById=id=>id==='all'?allProfiles:profiles.find(p=>p.id===id)
-const profileNames=f=>f.profileIds?.map(id=>profileById(id).title).join(' · ')||''
+const profileNames=f=>f.profileIds?.map(id=>label(profileById(id).title)).join(' · ')||''
 const priorities={high:'Alta',medium:'Media',info:'Informativa'}
 const labels={robots:'Robots',guards:'Resguardos',gates:'Accesos',stops:'Paradas',vehicles:'Vehículos',people:'Personas',joints:'Articulaciones',connections:'Conexiones',probes:'Direcciones sondeadas',openProbes:'Direcciones abiertas'}
 const metrics=r=>Object.entries(r.metrics||{}).filter(([k,v])=>Object.hasOwn(labels,k)&&Number.isFinite(v)).map(([k,v])=>[labels[k],v])
-const date=r=>Number.isFinite(+new Date(r.at))?new Date(r.at).toLocaleString('es-ES'):'Fecha sin registrar'
+const date=r=>Number.isFinite(+new Date(r.at))?new Date(r.at).toLocaleString(t('es-ES','en-US')):label('Fecha sin registrar')
 const status=f=>f.status==='observed'?'Observado en la escena':'Por verificar'
 const proposalName=p=>p.type==='guard'?'Resguardo provisional. Los tramos con obstáculos se sustituyen por marcadores.':'Marcador de revisión'
 const limits='Revisión preliminar a partir de la escena y de fichas públicas. Consulta las normas completas y valida la instalación con personal competente. Este informe no certifica la conformidad ni autoriza la puesta en marcha.'
 const stale='La revisión ha quedado desactualizada. Repite el análisis antes de tomar decisiones.'
 const sources=p=>p.sources.filter(s=>/^https:\/\/[^\s<>]+$/i.test(s.url))
-const list=rows=>'<ul>'+rows.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
+const list=rows=>'<ul>'+rows.map(s=>'<li>'+esc(label(s))+'</li>').join('')+'</ul>'
+const criteria=p=>p.id==='all'&&en()?profiles.map(p=>label(p.title)+' — '+label(p.scope)):p.checks.map(label)
 const number=i=>String(i+1).padStart(2,'0')
 function locationLabel(location){
- if(!location)return 'Revisión documental'
+ if(!location)return label('Revisión documental')
  if(location.kind==='perimeter'&&location.rays?.length){
   const open=location.rays.filter(ray=>!ray.hit)
   const sectors=[...new Set(open.map(ray=>ray.sector))]
-  return open.length?'Direcciones abiertas en '+sectors.join(', '):'Perímetro sondeado en '+location.rays.length+' direcciones'
+  return open.length?t('Direcciones abiertas en ','Open directions along ')+sectors.join(', '):
+   t('Perímetro sondeado en '+location.rays.length+' direcciones','Perimeter tested in '+location.rays.length+' directions')
  }
- if(location.segment)return 'Separación medida entre dos objetos'
- if(location.points?.length)return location.points.length===1?'Un punto de revisión':location.points.length+' puntos de revisión'
- return 'Ubicación en la escena'
+ if(location.segment)return label('Separación medida entre dos objetos')
+ if(location.points?.length)return location.points.length===1?label('Un punto de revisión'):location.points.length+t(' puntos de revisión',' review points')
+ return label('Ubicación en la escena')
 }
 
 // Quotes from the scene, documents and AI are data. Never render HTML or
 // Markdown supplied by a model, including in the printable or downloaded report.
 function reportSections(r){
  const p=profileById(r.profile.id)
- const count=metrics(r).map(([k,v])=>k+' · '+v).join('     ')
+ const count=metrics(r).map(([k,v])=>label(k)+' · '+v).join('     ')
  const combined=p.id==='all'
  return [
-  ['Revisión de seguridad · Easy Twin',p.title,date(r),r.stale?stale:'',limits,p.limits],
-  ['Alcance',p.scope,...(combined?[]:p.checks)],
-  ['Nota adjunta · Sin interpretar por las reglas',r.context||'Sin documentación adicional.'],
-  ['Análisis local sin IA',r.summary,count,'La prioridad indica por dónde empezar a revisar. Una observación no basta para declarar un incumplimiento.'],
-  ...(r.coverage||[]).map(c=>['Perfil · '+profileById(c.id).title,
-   c.observed+' observados · '+c.unknown+' por verificar',c.summary,
-   'Hallazgos relacionados · '+r.findings.flatMap((f,i)=>f.profileIds.includes(c.id)?[number(i)]:[]).join(', '),
-   ...profileById(c.id).checks,profileById(c.id).limits]),
-  ...r.findings.map((f,i)=>['Hallazgo '+(i+1),f.title,status(f)+' · Prioridad '+priorities[f.severity],
+  [label('Revisión de seguridad · Easy Twin'),label(p.title),date(r),r.stale?label(stale):'',label(limits),label(p.limits)],
+  [label('Alcance'),label(p.scope),...(combined?[]:criteria(p))],
+  [label('Nota adjunta · Sin interpretar por las reglas'),r.context||label('Sin documentación adicional.')],
+  [label('Análisis local sin IA'),label(r.summary),count,label('La prioridad indica por dónde empezar a revisar. Una observación no basta para declarar un incumplimiento.')],
+  ...(r.coverage||[]).map(c=>[t('Perfil · ','Profile · ')+label(profileById(c.id).title),
+   c.observed+t(' observados · ',' observed · ')+c.unknown+t(' por verificar',' to verify'),label(c.summary),
+   t('Hallazgos relacionados · ','Related findings · ')+r.findings.flatMap((f,i)=>f.profileIds.includes(c.id)?[number(i)]:[]).join(', '),
+   ...criteria(profileById(c.id)),label(profileById(c.id).limits)]),
+  ...r.findings.map((f,i)=>[t('Hallazgo ','Finding ')+(i+1),label(f.title),label(status(f))+t(' · Prioridad ',' · Priority ')+label(priorities[f.severity]),
    profileNames(f),
-   locationLabel(f.location)+(f.location?' · En Easy Twin, abre el hallazgo '+number(i)+' de esta revisión y pulsa «Ver en escena».':''),f.observation,
-   ...(f.objects||[]).map(o=>'Objeto · '+o.name+' ('+o.id+')'),'Medida propuesta · '+f.action,
-   f.proposal?'Borrador 3D disponible · '+proposalName(f.proposal):'']),
-  ...(r.ai?[['Revisión de Copilot',r.aiProvider||'',r.ai]]:[]),
-  ['Evidencias que conviene comprobar',...p.evidence],
-  ['Referencias consultables',...sources(p).map(s=>s.title+'\n'+s.url)]
+   locationLabel(f.location)+(f.location?t(' · En Easy Twin, abre el hallazgo '+number(i)+' de esta revisión y pulsa «Ver en escena».',' · In Easy Twin, open finding '+number(i)+' in this review and select “Show in scene”.'):''),label(f.observation),
+   ...(f.objects||[]).map(o=>t('Objeto · ','Object · ')+o.name+' ('+o.id+')'),label('Medida propuesta')+' · '+label(f.action),
+   f.proposal?t('Borrador 3D disponible · ','3D draft available · ')+label(proposalName(f.proposal)):'']),
+  ...(r.ai?[[label('Revisión de Copilot'),r.aiProvider||'',r.ai]]:[]),
+  [label('Evidencias que conviene comprobar'),...p.evidence.map(label)],
+  [label('Referencias consultables'),...sources(p).map(s=>label(s.title)+'\n'+s.url)]
  ]
 }
 export function safetyReportMarkdown(r){
@@ -61,7 +68,7 @@ export function safetyReportMarkdown(r){
  const sections=reportSections(r)
  return sections.map(([title,...lines],i)=>
   (i?'## ':'# ')+title+'\n\n'+(i===sections.length-1?
-   sources(profileById(r.profile.id)).map(s=>'- ['+plain(s.title)+'](<'+s.url+'>)').join('\n'):
+   sources(profileById(r.profile.id)).map(s=>'- ['+plain(label(s.title))+'](<'+s.url+'>)').join('\n'):
    lines.filter(Boolean).map(plain).join('\n\n'))
  ).join('\n\n')+'\n'
 }
@@ -70,13 +77,13 @@ function download(r){
  try{
   const a=document.createElement('a')
   a.href=url
-  a.download='easy-twin-revision-'+profileById(r.profile.id).id+'.md'
+  a.download=t('easy-twin-revision-','easy-twin-safety-review-')+profileById(r.profile.id).id+'.md'
   a.click()
  }finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
 }
 function printReport(r){
  const article=document.createElement('article')
- article.id='safetyPrintable'
+ article.id='safetyPrintable';article.setAttribute('translate','no')
  article.innerHTML=reportSections(r).map(([title,...lines],i)=>
   `<section><h${i?2:1}>${esc(title)}</h${i?2:1}>${lines.filter(Boolean).map(s=>'<p>'+esc(s)+'</p>').join('')}</section>`
  ).join('')
@@ -112,7 +119,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
    </fieldset>
    <label for="safetyProfile">Perfil de revisión</label>
    <select id="safetyProfile" autofocus><option value="all">${esc(allProfiles.title)}</option>${groups.map(([group,ids])=>
-    `<optgroup label="${group}">${ids.map(profileById).filter(Boolean).map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</optgroup>`
+    `<optgroup label="${esc(label(group))}">${ids.map(profileById).filter(Boolean).map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</optgroup>`
    ).join('')}</select>
    <div class="sfLocal">
     <button id="safetyRun" class="btn accent">${icon('ScanSearch',16)}Analizar escena sin IA</button>
@@ -153,6 +160,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
  }
  function key(r){return r?JSON.stringify([r.profile.id,r.at,r.context]):''}
  function setup(p){
+  select.querySelectorAll('optgroup').forEach((group,i)=>{group.label=label(groups[i][0])})
   select.title=p.title
   const ai=aiButton.checked
   const svc=service?.()
@@ -177,12 +185,12 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
  }
  function finding(f,i,disabled){
   return `<article class="sfFinding" id="sfFinding${i}" tabindex="-1">
-    <div class="sfMeta"><span>${number(i)} · ${status(f)}</span>${severity(f)}</div>
-    <h4>${esc(f.title)}</h4>
-    ${f.profileIds?'<p class="sfOrigins">'+esc(profileNames(f))+'</p>':''}<p>${esc(f.observation)}</p>
+    <div class="sfMeta"><span>${number(i)} · ${label(status(f))}</span>${severity(f)}</div>
+    <h4>${esc(label(f.title))}</h4>
+    ${f.profileIds?'<p class="sfOrigins">'+esc(profileNames(f))+'</p>':''}<p>${esc(label(f.observation))}</p>
     ${f.objects?.length?`<div class="sfTargets">${f.objects.map((o,j)=>
-     `<button data-focus="${i}" data-idx="${j}" ${disabled} title="Enfocar ${esc(o.name)}" aria-label="Enfocar ${esc(o.name)}">${icon('Focus',14)}<span>${esc(o.name)}</span></button>`).join('')}</div>`:''}
-    <p class="sfAction"><b>Qué revisar</b> ${esc(f.action)}</p>
+     `<button data-focus="${i}" data-idx="${j}" ${disabled} title="${t('Enfocar ','Focus on ')}${esc(o.name)}" aria-label="${t('Enfocar ','Focus on ')}${esc(o.name)}">${icon('Focus',14)}<span translate="no">${esc(o.name)}</span></button>`).join('')}</div>`:''}
+    <p class="sfAction"><b>Qué revisar</b> ${esc(label(f.action))}</p>
     <div class="sfActions">
      ${f.location?`<button class="btn accent" data-locate="${i}" ${disabled}>${icon('MapPin',15)}Ver en escena</button>`:
       `<span>${icon('FileText',14)}Revisión documental</span>`}
@@ -195,16 +203,16 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
  function shortcuts(r,disabled){
   if(!r.findings.length)return ''
   return `<div class="sfShortcuts" role="group" aria-label="Ir al hallazgo"><b>Ir al hallazgo</b>${r.findings.map((f,i)=>{
-   const label=(f.location?'Ver en escena':'Revisión documental')+' · '+number(i)+' · '+f.title
-   return `<button ${f.location?'data-locate':'data-article'}="${i}" ${f.location?disabled:''} title="${esc(label)}" aria-label="${esc(label)}">${icon(f.location?'MapPin':'FileText',13)}${number(i)}</button>`
+   const shortcut=label(f.location?'Ver en escena':'Revisión documental')+' · '+number(i)+' · '+label(f.title)
+   return `<button ${f.location?'data-locate':'data-article'}="${i}" ${f.location?disabled:''} title="${esc(shortcut)}" aria-label="${esc(shortcut)}">${icon(f.location?'MapPin':'FileText',13)}${number(i)}</button>`
   }).join('')}</div>`
  }
  function scopePicker(r){
   const detail=r.coverage.find(c=>c.id===scope)
   return `<div class="sfAllProfiles">
     <label for="sfScope">Filtrar informe por perfil</label>
-    <select id="sfScope"><option value="all">Todos los perfiles · ${r.findings.length} hallazgos únicos</option>
-     ${r.coverage.map(c=>`<option value="${esc(c.id)}" ${scope===c.id?'selected':''}>${esc(c.title)} · ${c.observed+c.unknown}</option>`).join('')}
+    <select id="sfScope"><option value="all">${t('Todos los perfiles · ','All profiles · ')}${r.findings.length}${t(' hallazgos únicos',' unique findings')}</option>
+     ${r.coverage.map(c=>`<option value="${esc(c.id)}" ${scope===c.id?'selected':''}>${esc(label(c.title))} · ${c.observed+c.unknown}</option>`).join('')}
     </select>
     <p>${detail?esc(profileById(scope).limits):'Los hallazgos compartidos se cuentan una vez. Los filtros solo cambian la vista. La descarga incluye los nueve perfiles.'}</p>
    </div>`
@@ -213,7 +221,7 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
   const p=profileById(select.value),r=matched()
   const chosen=scope!=='all'&&r?.coverage?profileById(scope):p
   const disabled=r?.stale?'disabled':''
-  const checks=`<h3>${icon('ListChecks',17)}${p.id==='all'?'Perfiles incluidos':'Criterios de revisión'}</h3>${list(p.checks)}`
+  const checks=`<h3>${icon('ListChecks',17)}${p.id==='all'?'Perfiles incluidos':'Criterios de revisión'}</h3>${list(criteria(p))}`
   const evidence=`<h3>${icon('ClipboardList',17)}Evidencias que conviene comprobar</h3>${list(chosen.evidence)}`
   displayedKey=key(r)
   q('#safetyExport').hidden=!r||!!mode
@@ -225,17 +233,17 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
   const filters=[['all','Todos'],['observed','Observados'],['unknown','Por verificar']]
   const combined=!!r.coverage
   const matches=(f,k)=>inScope(f)&&(k==='all'||f.status===k)
-  results.innerHTML=`<div class="sfKicker">${r.ai?'Informe local y revisión de Copilot':'Informe local sin IA'} · ${esc(date(r))}</div>
+  results.innerHTML=`<div class="sfKicker">${label(r.ai?'Informe local y revisión de Copilot':'Informe local sin IA')} · ${esc(date(r))}</div>
    ${r.stale?`<p class="sfStale">${icon('TriangleAlert',16)}${stale}</p>`:''}
-   <h3 id="safetySummary">${esc(r.summary)}</h3>
+   <h3 id="safetySummary">${esc(label(r.summary))}</h3>
    <div class="sfMetrics">${metrics(r).map(([k,v])=>`<span>${k} <strong>${v}</strong></span>`).join('')}</div>
-   ${r.ai?`<div class="sfCopilot"><h3>${icon('Sparkles',16)}Revisión de Copilot · ${esc(r.aiProvider||'IA')}</h3>${shortcuts(r,disabled)}<div class="sfAI">${esc(r.ai)}</div></div>`:''}
+   ${r.ai?`<div class="sfCopilot"><h3>${icon('Sparkles',16)}${label('Revisión de Copilot')} · ${esc(r.aiProvider||t('IA','AI'))}</h3>${shortcuts(r,disabled)}<div class="sfAI" translate="no">${esc(r.ai)}</div></div>`:''}
    ${combined?scopePicker(r):''}
-   <div class="sfFilters" role="group" aria-label="Filtrar hallazgos">${filters.map(([k,label])=>
-    `<button data-filter="${k}" aria-pressed="${k===filter}">${label} · ${r.findings.filter(f=>matches(f,k)).length}</button>`).join('')}</div>
+   <div class="sfFilters" role="group" aria-label="Filtrar hallazgos">${filters.map(([k,filterTitle])=>
+    `<button data-filter="${k}" aria-pressed="${k===filter}">${label(filterTitle)} · ${r.findings.filter(f=>matches(f,k)).length}</button>`).join('')}</div>
    <p class="sfHelp">La prioridad indica por dónde empezar a revisar. Las observaciones por sí solas no demuestran un incumplimiento.</p>
    ${r.findings.map((f,i)=>visible(f)?finding(f,i,disabled):'').join('')||'<p class="sfEmpty">No hay hallazgos en esta selección. Comprueba también la documentación y la instalación real.</p>'}
-   <details><summary>${icon('ListChecks',15)}Criterios de revisión${icon('ChevronRight',14)}</summary>${list(chosen.checks)}</details>
+   <details><summary>${icon('ListChecks',15)}Criterios de revisión${icon('ChevronRight',14)}</summary>${list(criteria(chosen))}</details>
    ${evidence}<div class="sfBounds"><b>Límites de la revisión</b><p>${esc(chosen.limits)}</p><p>${limits}</p></div>`
   if(combined)q('#sfScope').onchange=e=>{
    scope=e.target.value;filter='all'
@@ -319,18 +327,18 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
   const stops=r.findings.map((item,k)=>item.location&&visible(item)?k:-1).filter(k=>k>=0)
   const position=stops.indexOf(i)
   const previous=stops[position-1],next=stops[position+1]
-  q('#safetyTitle').textContent='Hallazgo '+number(i)+' · Seguridad'
+  q('#safetyTitle').textContent=t('Hallazgo ','Finding ')+number(i)+t(' · Seguridad',' · Safety')
   inspect.innerHTML=`<div class="sfRoute" role="group" aria-label="Hallazgos con ubicación">
     <button data-locate="${previous??''}" ${previous==null?'disabled':''} aria-label="Hallazgo anterior">${icon('ChevronLeft',15)}Anterior</button>
     <span>${position+1} de ${stops.length}</span>
     <button data-locate="${next??''}" ${next==null?'disabled':''} aria-label="Hallazgo siguiente">Siguiente${icon('ChevronRight',15)}</button>
    </div>
    <div class="sfMeta"><span>${status(f)}</span>${severity(f)}</div>
-   <h3 aria-live="polite">${esc(f.title)}</h3>
+   <h3 aria-live="polite">${esc(label(f.title))}</h3>
    ${f.profileIds?'<p class="sfOrigins">'+esc(profileNames(f))+'</p>':''}
    <p class="sfWhere">${icon('MapPin',14)}${esc(locationLabel(f.location))}</p>
-   <p>${esc(f.observation)}</p>
-   <p class="sfAction"><b>Medida propuesta</b>${esc(f.action)}</p>
+   <p>${esc(label(f.observation))}</p>
+   <p class="sfAction"><b>Medida propuesta</b>${esc(label(f.action))}</p>
    ${f.proposal?`<button class="btn muted sfPreview" data-preview="${i}">${icon('Box',15)}Ver borrador 3D</button>`:''}
    <button class="btn muted" id="safetyBack">${icon('ArrowLeft',15)}Volver al informe</button>`
  }
@@ -339,9 +347,9 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
   const {kind,title,draft}=mode
   const pending=kind==='draft'
   inspect.innerHTML=`<div class="sfKicker">${pending?'Borrador 3D · Sin aplicar':'Objeto de la escena'}</div>
-   <h3>${esc(title)}</h3>
-   ${pending?`<p>${draft?`${Number(draft.panels)||0} paneles · ${Number(draft.markers)||0} marcadores${draft.metres>0?' · '+Number(draft.metres).toLocaleString('es-ES')+' m':''}`:esc(mode.label)}</p>
-    ${draft?.notes?.length?`<details ${draft.notes.length<=2?'open':''}><summary>${icon('Info',14)}Notas de la propuesta (${draft.notes.length})${icon('ChevronRight',14)}</summary>${list(draft.notes)}</details>`:''}
+   <h3 translate="no">${esc(pending?label(title):title)}</h3>
+   ${pending?`<p>${draft?`${Number(draft.panels)||0}${t(' paneles · ',' panels · ')}${Number(draft.markers)||0}${t(' marcadores',' markers')}${draft.metres>0?' · '+Number(draft.metres).toLocaleString(t('es-ES','en-US'))+' m':''}`:esc(mode.label)}</p>
+    ${draft?.notes?.length?`<details ${draft.notes.length<=2?'open':''}><summary>${icon('Info',14)}${t('Notas de la propuesta','Proposal notes')} (${draft.notes.length})${icon('ChevronRight',14)}</summary>${list(draft.notes)}</details>`:''}
     <p>Verifica los accesos, las distancias y las interferencias. El borrador no acredita una protección real.</p>
     <strong>¿Quieres añadir el borrador a la escena?</strong>
     <button class="btn accent" id="safetyConfirm" ${validPreview()?'':'disabled'}>${icon('Plus',15)}Añadir borrador a la escena</button>`:''}
@@ -402,6 +410,11 @@ export function mountSafety({icon,read,audit,focus,preview,confirm,clear,ask,ser
   if(mode)return showInspect()
   render()
  }
+ document.addEventListener('easy-twin-language',()=>{
+  if(!dialog.open)return
+  setup(profileById(select.value))
+  update()
+ })
  select.value=profileById('robots')?'robots':profiles[0].id
  aiButton.onchange=localButton.onchange=()=>{
   notice()

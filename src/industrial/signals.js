@@ -1,5 +1,8 @@
 import {identifier} from '../copilot/commands.js'
 import {remoteModel,modelAddress} from './remote-model.js'
+import {translate} from '../editor/language.js'
+const en=()=>globalThis.document?.documentElement?.lang==='en'
+const ui=s=>en()?translate(s):s
 
 const protocols={
  demo:['Generador local','','Robot.J1','Valores simulados para probar un flujo sin equipos.'],
@@ -50,6 +53,7 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
   if(Array.isArray(x?.profiles)&&x.profiles.length&&x.scenes)data=x
  }catch{}
  const profile=()=>data.profiles.find(p=>p.key===current)||data.profiles[0]
+ const displayName=p=>p?.key==='demo'&&p.name==='Banco de pruebas'?ui(p.name):p?.name
  const store=()=>{try{localStorage.setItem(slot,JSON.stringify(data))}catch{notice('No se pudo guardar el perfil en el navegador.')}}
  const reset=()=>{
   sceneName='scene/'+scene().name
@@ -133,7 +137,8 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
   if(protocol!=='demo'&&(!address||address.includes('@')||/[?#]/.test(address)))throw Error('Usa una dirección sin credenciales ni parámetros.')
   if(protocol==='remote')modelAddress(address)
   const before=JSON.stringify(p)
-  Object.assign(p,{protocol,address,name:$('#ioName').value.trim()||protocols[protocol][0],interval:Math.min(10000,Math.max(100,+$('#ioInterval').value||500)),unit:+$('#ioUnit').value,net:$('#ioNet').value.trim(),filter:$('#ioFilter').value.trim(),secure:$('#ioSecure').checked})
+  const name=$('#ioName').value.trim()
+  Object.assign(p,{protocol,address,name:name===displayName(p)?p.name:name||protocols[protocol][0],interval:Math.min(10000,Math.max(100,+$('#ioInterval').value||500)),unit:+$('#ioUnit').value,net:$('#ioNet').value.trim(),filter:$('#ioFilter').value.trim(),secure:$('#ioSecure').checked})
   if(JSON.stringify(p)!==before)forget(p.key)
   store();profileList();status()
   return p
@@ -154,14 +159,14 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
   }
  }
  function profileList(){
-  $('#ioProfile').innerHTML=options(Object.fromEntries(data.profiles.map(p=>[p.key,p.name])),current)
+  $('#ioProfile').innerHTML=data.profiles.map(p=>`<option translate="no" value="${esc(p.key)}" ${p.key===current?'selected':''}>${esc(displayName(p))}</option>`).join('')
  }
  function showProfile(){
   const p=profile()
   current=p.key;stack=[];page=0
   profileList()
   $('#ioProtocol').disabled=p.key==='demo'
-  $('#ioName').value=p.name;$('#ioProtocol').value=p.protocol
+  $('#ioName').value=displayName(p);$('#ioProtocol').value=p.protocol
   $('#ioAddress').value=p.address;$('#ioInterval').value=p.interval
   $('#ioUnit').value=p.unit??1;$('#ioNet').value=p.net||'127.0.0.1.1.1';$('#ioFilter').value=p.filter||''
   $('#ioSecure').checked=!!p.secure
@@ -179,9 +184,9 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
   hideRemote()
   const s=sessions.get(current),service=s?.remote,v=service?.variable(source)
   if(!v||$('#ioProtocol').value!=='remote')return
-  $('#ioHelp').textContent=[roles[v.causality],types[v.type],v.unit,v.description].filter(Boolean).join(' · ')
+  $('#ioHelp').textContent=[ui(roles[v.causality]),ui(types[v.type]),v.unit,v.description].filter(Boolean).join(' · ')
   if(!service.writable||v.causality!=='input'||s.failed||profile().address!==$('#ioAddress').value.trim())return
-  $('#ioInputName').textContent='Probar '+v.name.slice(0,40)+(v.unit?' · '+v.unit:'')
+  $('#ioInputName').textContent=ui('Probar')+' '+v.name.slice(0,40)+(v.unit?' · '+v.unit:'')
   $('#ioInputValue').placeholder=v.type==='Boolean'?'1 o 0':'Nuevo valor'
   $('#ioInputRow').hidden=false
  }
@@ -195,7 +200,7 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
    if(!v)continue
    const x=s.remote.sample.values[v.name]
    const n=x.error||(!s.failed?(typeof x.value==='boolean'?(x.value?'Sí':'No'):+x.value.toPrecision(6)):'—')
-   entry.textContent=roles[v.causality]+' · '+n+(v.unit?' '+v.unit:'')
+   entry.textContent=ui(roles[v.causality])+' · '+(n==='Sí'?ui(n):n)+(v.unit?' '+v.unit:'')
   }
  }
  async function browse(){
@@ -219,7 +224,7 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
    }finally{s.browsing=false}
   }
   if(p.key!==current||p.protocol!==$('#ioProtocol').value||s&&s!==sessions.get(p.key))return
-  $('#ioCrumbs').textContent=(p.protocol==='opcua'?'Objects':'Señales')+stack.map(x=>' / '+x.name).join('')+' · '+total
+  $('#ioCrumbs').textContent=(p.protocol==='opcua'?'Objects':ui('Señales'))+stack.map(x=>' / '+x.name).join('')+' · '+total
   $('#ioUp').disabled=!depth;$('#ioNext').disabled=(page+1)*100>=total;$('#ioPrev').disabled=!page
   const el=$('#ioNodes')
   el.innerHTML=list.map((n,i)=>`<button data-index="${i}" title="${esc(n.tooltip||n.source)}">${icon(n.leaf?'Activity':'Folder',14)}<span>${esc(n.name)}</span><small data-reading="${i}">${esc(n.source)}</small>${n.leaf?'':'›'}</button>`).join('')||'<p>Sin señales todavía. En MQTT revisa el filtro y espera al próximo mensaje.</p>'
@@ -236,7 +241,7 @@ export function mountSignals({$,esc,icon,notice,download,scene,objects,find,path
    $('#ioSource').value=n.source
    if(s?.remote)selectRemote(n.source)
    $('#ioVar').value=n.name.replace(/[^a-zA-Z0-9_]/g,'_').replace(/^(\d)/,'V_$1').slice(0,55)||'dato'
-   say('Señal seleccionada · '+n.source)
+   say((en()?'Selected signal · ':'Señal seleccionada · ')+n.source)
   })
  }
 function get(name){
@@ -253,7 +258,7 @@ function get(name){
   $('#ioRows').innerHTML=rows.map((r,i)=>{
    const p=data.profiles.find(x=>x.key===r.profile),s=get(r.name)
    const v=typeof s.value==='number'?Number(s.value.toFixed(5)):s.value??'—'
-   return `<tr><td><strong>${esc(r.name)}</strong><small>${esc(p?.name)} · ${esc(r.source)}</small></td>
+   return `<tr><td translate="no"><strong>${esc(r.name)}</strong><small>${esc(displayName(p))} · ${esc(r.source)}</small></td>
    <td title="${esc(r.target)}">${esc(props[r.property])}<small>${esc(r.target?.split('/').pop()||'')} × ${r.gain} + ${r.bias}</small></td>
    <td class="${s.quality==='buena'?'ioOnline':'ioBad'}">${esc(v)}<small>${esc(s.quality)}</small></td>
    <td><button data-edit="${i}" title="Editar asignación">${icon('Pencil',14)}</button><button data-remove="${i}" title="Quitar asignación">${icon('Trash2',14)}</button></td></tr>`
@@ -338,7 +343,7 @@ function get(name){
  }
  function tick(force=false){return Promise.all(data.profiles.map(p=>poll(p,force)))}
  function newProfile(protocol='opcua'){
-  const p={...test,key:id(),protocol,name:protocol==='remote'?'Depósito remoto':'Perfil '+(data.profiles.length+1),address:protocols[protocol][1],interval:500}
+  const p={...test,key:id(),protocol,name:protocol==='remote'?ui('Depósito remoto'):ui('Perfil')+' '+(data.profiles.length+1),address:protocols[protocol][1],interval:500}
   data.profiles.push(p);current=p.key;showProfile()
  }
  function open(){
@@ -379,6 +384,13 @@ function get(name){
  <div id="ioTable"><table><tbody id="ioRows"></tbody></table></div>
  <div class="ioRow"><span id="ioStatus" role="status"></span><div class="grow"></div><button class="btn accent" id="ioRun">${icon('Play')} Simular</button></div></div>`
  $('#ioClose').onclick=()=>host.close()
+ globalThis.document?.addEventListener?.('easy-twin-language',()=>{
+  if(!host.open)return
+  const p=profile()
+  if(p.key==='demo'&&['Banco de pruebas','Test bench'].includes($('#ioName').value))$('#ioName').value=displayName(p)
+  profileList();table()
+  if(p.protocol==='demo')guarded(browse)()
+ })
  host.addEventListener('close',()=>{$('#ioBearer').value='';hideRemote()})
  $('#ioProfile').onchange=e=>{current=e.target.value;showProfile()}
  $('#ioNew').onclick=()=>newProfile()
@@ -421,7 +433,7 @@ function get(name){
  $('#ioMap').onclick=guarded(async()=>{
   saveProfile()
   const b=bind({source:$('#ioSource').value,name:$('#ioVar').value,property:$('#ioProperty').value,target:$('#ioTarget').value,gain:+$('#ioGain').value,bias:+$('#ioBias').value})
-  await poll(profile(),true);say(b.name+' asignada. Pulsa Simular para aplicarla.')
+  await poll(profile(),true);say(b.name+(en()?' mapped. Select Simulate to apply it.':' asignada. Pulsa Simular para aplicarla.'))
  })
  $('#ioRows').onclick=guarded(e=>{
   const b=e.target.closest('button');if(!b)return

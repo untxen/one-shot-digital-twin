@@ -9,9 +9,13 @@ import {machiningPanel} from '../factory/cnc/cnc-panel.js'
 import {dispatchPanel} from '../factory/logistics/dispatch.js'
 import {mountWalk} from '../visits/walk.js'
 import {onboarding,firstVisit} from './onboarding.js'
+import {mountWorkspace} from './workspace.js'
+import {snapPanel} from './snap-panel.js'
+import {lidAndTube} from './snap-parts.js'
+import {displayName as label,markSample,sampleFile} from './scene-names.js'
 import {captureView} from '../copilot/capture.js'
 import {mountPhoto} from './scene-photo.js'
-import {mountLanguage,originalText} from './language.js'
+import {mountLanguage,originalText,translate} from './language.js'
 import {mountR03} from '../physical/r03-ui.js'
 import {mountStations,placeCell} from '../physical/station-panel.js'
 import {newBall,physique,physicsOptions,changePhysics,checkPair,anchorPoint,robotIndex} from './scene-objects.js'
@@ -73,7 +77,6 @@ function icon(name,size=16,color='currentColor'){
 const act=(a,t,i='',cls='')=>`<button data-act="${a}" class="${cls}">${i?icon(i):''}${t}</button>`
 const control=a=>$('[data-act="'+a+'"]')
 const fmt=x=>Number(Number(x).toFixed(4))
-const label=o=>o?.userData.label||o?.name||'Sin nombre'
 const kind=o=>o.userData.kind||(o.isMesh?'Mesh':'Xform')
 const getMat=o=>[].concat(o.realMat||o.material)[0]
 const groupMat=o=>{let m;o?.traverse(c=>{if(!m&&c.isMesh)m=getMat(c)});return m}
@@ -81,7 +84,7 @@ const arr=o=>{let a=[];o.traverse(c=>{if(c!==o)a.push(c)});return a}
 const vec=v=>new T.Vector3().fromArray(v)
 const pose=o=>({p:o.position.toArray(),q:o.quaternion.toArray(),s:o.scale.toArray()})
 function applyPose(o,a){o.position.fromArray(a.p);o.quaternion.fromArray(a.q);o.scale.fromArray(a.s)}
-let doc,sel,view,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
+let doc,sel,view,snapUI,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
 let safetyUI,wiringUI,domes,recordUI,photoUI,r03UI,softUI,stationUI,pandaUI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
 let chosen=new Set(),rangeStart,robots,stationBefore
@@ -146,10 +149,11 @@ function treeContext(o,e){
  if(!o)return addMenu(null,e.clientX,e.clientY)
  if(!chosen.has(o))select(o)
  const items=chosen.size>1?
-  [...(canJoinSelection()?[['joint',t('Crear articulación','Create joint'),'Waypoints'],null]:[]),
+  [...(chosen.size===2?[['objectSnap',t('Ajustar objetos','Snap objects'),'Magnet']]:[]),...(canJoinSelection()?[['joint',t('Crear articulación','Create joint'),'Waypoints'],null]:[]),
    ['hide','Mostrar u ocultar','Eye'],['clearSelection',t('Quitar selección','Clear selection'),'X'],['delete',t('Eliminar selección','Delete selection'),'Trash2']]:
   [['addHere',canContain(o)?t('Añadir dentro del grupo…','Add to group…'):t('Añadir a la escena…','Add to scene…'),'Plus'],
    ...(robotFor(o)?[['robotFlow',t('Flujo del robot','Robot workflow'),'Workflow']]:[]),
+   ['objectSnap',t('Ajustar objetos','Snap objects'),'Magnet','⇧ S'],
    ...(physicsOptions(o,sceneWorld()).length?[['behavior',t('Editar física…','Edit physics…'),'Settings2']]:[]),
    null,...menus('more')]
  menu(items,null,e.clientX,e.clientY)
@@ -159,8 +163,11 @@ function canContain(o){
 }
 function menus(a){
  const list={
+ Código:[['codeST','Structured Text · ST','CodeXml'],['codeWorkflow','Flujos','Workflow'],['codeRobot',t('Flujo del robot','Robot workflow'),'Bot','',!sel||chosen.size!==1],null,
+  ['source',t('Código de escena · USDA','Scene source · USDA'),'FileCode2'],['codeEquations',t('Ecuaciones FMI','FMI equations'),'ChartSpline'],['codeC',t('Ejemplo de C generado','Generated C example'),'FileCode2'],null,
+  ['codeGuide',t('Guía de programación','Programming guide'),'Compass']],
  Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['wiring','Cableado eléctrico · EPLAN…','Cable'],['compatibility','OpenUSD e Isaac Sim…','Layers'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],['physical','Physical AI · Cámara y robot','Bot'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
- Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
+ Edición:[['objectSnap',t('Ajustar objetos','Snap objects'),'Magnet','⇧ S'],['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['behavior',t('Editar física…','Edit physics…'),'Settings2','',chosen.size!==1],['soft','Cuerpos blandos','Shapes'],['effectors','Herramientas del robot','Grab'],['physicalAI','Physical AI','ScanEye'],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
  Vista:[['reach','Alcance de robots…','Radar'],['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['quickguide','Guía rápida','Compass'],['gallery','Galería de demos','Images'],['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
@@ -174,10 +181,10 @@ function menus(a){
  return list[a]
 }
 const shapes=[['cube','Cubo','Box'],['sphere','Esfera','Circle'],['cylinder','Cilindro','Cylinder'],['cone','Cono','Cone'],['plane','Plano','Square'],['torus','Toroide','Donut']]
-const tools=[['select','MousePointer2','Seleccionar (Q)'],['translate','Move','Mover (W)'],['rotate','Rotate3D','Rotar (E)'],['scale','Scale3D','Escalar (R)'],null,['snap','Magnet','Ajustar a incrementos (S)'],['focus','Scan','Enfocar selección (F)'],['add','Plus','Añadir (Mayús+A)']]
+const tools=[['select','MousePointer2','Seleccionar (Q)'],['translate','Move','Mover (W)'],['rotate','Rotate3D','Rotar (E)'],['scale','Scale3D','Escalar (R)'],null,['snap','Grid2X2','Ajustar a incrementos (S)'],['focus','Scan','Enfocar selección (F)'],['add','Plus','Añadir (Mayús+A)']]
 function setup(){
  $$('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)))
- $('#nav').innerHTML=['Archivo','Edición','Añadir','Física','Vista','Ayuda'].map(n=>act(n,n)).join('')+act('compact','','Menu','compact')
+ $('#nav').innerHTML=['Archivo','Edición','Añadir','Física','Código','Vista','Ayuda'].map(n=>act(n,n)).join('')+act('compact','','Menu','compact')
  $('#tools').innerHTML=tools.map(t=>t?`<button data-act="${t[0]}" title="${t[2]}" aria-label="${t[2]}">${icon(t[1])}</button>`:'<i></i>').join('')+act('panelL','','ListTree','mobileL')+act('panelR','','SlidersHorizontal','mobileR')
  document.addEventListener('pointerdown',e=>{if(!popup.contains(e.target))popup.hidden=true})
  document.addEventListener('click',e=>{
@@ -187,6 +194,7 @@ function setup(){
  })
  function pickObject(o,e){
   if(visitMode||walkUI?.active||view.wiringOnly)return
+  if(snapUI?.pick(o,view.pickedFace))return
   const station=stationUI?.pick(),panda=pandaUI?.pick()
   const hit=softUI?.pick(e)??panda??station??o
   if(e?.type==='contextmenu')return treeContext(hit,e)
@@ -239,7 +247,7 @@ function setup(){
  if(factoryRequested){
   const root=group('');group('World',root)
   install({name:'Nova_Cola_Linea_07.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
- }else if(options.get('demo')==='empty')emptyScene()
+ }else if(['empty','snap'].includes(options.get('demo')))emptyScene()
  else install(assembly())
  machineUI=machiningPanel({$,icon,esc,state:cncState,openCycle:step=>replayCNC(step).catch(error),focus:index=>station(index)})
  dispatchUI=dispatchPanel({$,esc,icon,state:dispatchState,replay:()=>replayPallets().catch(error)})
@@ -262,6 +270,8 @@ function setup(){
  view.renderer.domElement.addEventListener('pointerdown',()=>{trackDriver=false;machineUI.manual();processUI.manual();if(visiting)setTour(false)})
  const panel=options.get('panel')
  const boot=async()=>{
+  if(!visitMode&&!factoryRequested&&['1','safety','programming','function-block','c-source','usda'].includes(options.get('guide')))return openTour(options.get('guide'))
+  if(options.get('demo')==='snap'&&!visitMode)return snapPractice()
   if(options.get('demo')==='conveyor')return conveyorDemo(options.get('play')!=='0')
   if(factoryRequested){
    const auto=welcome&&!view.software&&!options.has('model')&&!options.has('gallery')&&!panel&&options.get('play')!=='0'
@@ -269,7 +279,7 @@ function setup(){
    if(!visitMode&&(panel==='r03'||options.get('program')==='r03'))return r03UI.open(options.get('program')==='r03'?'line':'robot')
    if(!visitMode&&options.get('record')==='1')return recordUI.show(true)
    if(!visitMode&&panel==='isaac')return showCompatibility()
-   if(!visitMode&&!options.has('walk')&&(['1','safety'].includes(options.get('guide'))||(!location.search&&!location.hash&&firstVisit()))){openTour(options.get('guide'));return}
+   if(!visitMode&&!options.has('walk')&&(['1','safety','programming','function-block','c-source','usda'].includes(options.get('guide'))||([...options.keys()].every(k=>k==='lang')&&!location.hash&&firstVisit()))){openTour(options.get('guide'));return}
    if(options.get('walk')==='1'){
     await walkUI.action({enabled:true})
     if(!visitMode&&options.has('guide'))walkUI.guide()
@@ -333,6 +343,7 @@ function setup(){
    if(options.get('run')==='1')return safetyUI.action('safety.audit',{profile})
    return safetyUI.open(profile)
   }
+  if(!visitMode&&options.get('program')==='st')return flowUI.openST({example:options.get('example')==='simple'?'simple':'block'})
   if(panel==='clamp')return openClamps()
   if(panel==='copilot')return $('#openPilot').click()
   if(['layers','lighting','catalog','trace'].includes(panel))return route(panel,control(panel))
@@ -343,9 +354,11 @@ function setup(){
 }
 function emptyScene(){
  const root=group('');group('World',root)
- install({name:'Sin_titulo.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
+ install({name:t('Sin_titulo.usda','Untitled.usda'),root,axis:'Z',unit:1,start:0,end:240,fps:24})
 }
 function install(data){
+ snapUI?.close()
+ if(data.demo||data.factory)markSample(data.root,!!data.factory)
  flowUI?.reset()
  chosen.clear();rangeStart=null
  softUI?.close()
@@ -376,7 +389,7 @@ function install(data){
  for(const c of doc.root.children){expanded.add(c.uuid);if(doc.demo)expanded.add(c.children[0].uuid)}
  view.setSnap(view.snap);$('#vname').textContent='Perspectiva'
  view.floor.visible=!doc.factory;view.grid.visible=!doc.factory
- refresh();setFrame(frame);document.title=doc.name+' · Easy Twin'
+ refresh();setFrame(frame);document.title=sampleFile(doc)+' · Easy Twin'
  if(doc.factory){
   $('#station').innerHTML=cameraList().map(([n],i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')
   station(0);setTour(false)
@@ -396,6 +409,7 @@ function snapshot(){
  return {rows,sel,chosen:[...chosen],curtain:curtainConfig(),rev:revision,settings:{end,fps,gravity,ground,gravityEdit,lighting:structuredClone(doc.lighting)},removed:[...(doc.removed||[])]}
 }
 function restore(src,dst){
+ snapUI?.close()
  if(!src.length||sim)return
  if(r03UI?.active)r03UI.close()
  pause();dst.push(snapshot());let a=src.pop()
@@ -413,13 +427,14 @@ function commit(s,fast=false){
  if(fast){header();view.invalidate();renderPresets()}else refresh()
 }
 function edit(f,fast=false){
+ snapUI?.close()
  if(r03UI?.active)r03UI.close()
  if(sim){notice('Detén la simulación para editar.');return}
  pause();const s=snapshot();if(f()===false)return
  commit(s,fast)
 }
 function header(){
- $('#filename').innerHTML=icon('FileBox')+'<span>'+esc(doc.name)+(revision===saved?'':' •')+'</span>'
+ $('#filename').innerHTML=icon('FileBox')+'<span>'+esc(sampleFile(doc))+(revision===saved?'':' •')+'</span>'
  control('undo').disabled=!stack.length||!!sim;control('redo').disabled=!future.length||!!sim
 }
 function clampOptions(){return {up:doc.axis,unit:doc.unit,handPose}}
@@ -467,6 +482,7 @@ function sceneStats(){
  $('#stats').textContent=n+' mallas  ·  '+Math.round(f).toLocaleString('es-ES')+' triángulos'
 }
 function select(o,multiple){
+ snapUI?.close()
  if(r03UI?.active&&(stationUI.active||o?.userData.aiStation)&&o!==stationUI.active)r03UI.close()
  if(sel!==o)$('#inspector').scrollTop=0
  chosen=new Set(Array.isArray(multiple)?multiple:o?[o]:[])
@@ -523,7 +539,7 @@ function renderTree(){
  const q=$('#filter').value.trim().toLowerCase(),search=q||filter
  let html=''
  function row(o,d){
-  if(search&&(!label(o).toLowerCase().includes(q)||(filter==='meshes'&&!o.isMesh)||(filter==='bodies'&&(!o.userData.body||o.userData.deformable))||
+  if(search&&(!(label(o)+' '+o.name).toLowerCase().includes(q)||(filter==='meshes'&&!o.isMesh)||(filter==='bodies'&&(!o.userData.body||o.userData.deformable))||
    (filter==='deformables'&&!o.userData.deformable)||(filter==='sources'&&!o.userData.medium)||
    (filter==='robots'&&robotFor(o)?.object!==o)||(filter==='joints'&&!o.userData.joint)))return
   const can=o.children.length&&!search,open=expanded.has(o.uuid)
@@ -536,8 +552,9 @@ function renderTree(){
   const mark=e.target.closest('button.mark')
   if(sim||trace||busy||!mark&&e.target.closest('button'))return
   const o=map.get(e.target.closest('.row')?.dataset.id)
-  if(o)selectRow(o,e,!!mark)
+  if(o&&!snapUI?.pick(o))selectRow(o,e,!!mark)
  }
+ snapUI?.setMark()
  el.oncontextmenu=e=>{e.preventDefault();if(!sim&&!trace&&!busy)treeContext(map.get(e.target.closest('.row')?.dataset.id),e)}
 }
 const ball=(color,met)=>`<span class="ball ${met>.71?'metal':''}" style="--c:${color}"></span>`
@@ -615,12 +632,12 @@ function inspector(){
   if(related.length)html+=block('relations','Articulaciones',related.map(x=>act('sel-'+x.uuid,esc(label(x)),'Waypoints','wide')).join(''))
   html+=block('tf','Transformación',tfVals().map((v,i)=>`<div class="field tf"><label>${['Posición','Rotación','Escala'][i]}${i===2?act('linked','',linked?'Link2':'Unlink2',linked?'on':''):''}<small>${[doc.unit===1?'m':doc.unit===.01?'cm':doc.unit===.001?'mm':'ud','°',''][i]}</small></label><div class="xyz">${v.map((x,j)=>'<span><em>'+'XYZ'[j]+'</em>'+num('tf'+i+j,x,i===1?1:.01)+'</span>').join('')}</div></div>`).join(''),'<button data-act="reset" title="Restablecer transformación">'+icon('RotateCcw')+'</button>')
   if(u.person)html+=block('person','Persona',field('Altura con casco',Math.round(u.person.height*100)+' cm')+(u.operator?field('Puesto',esc(jobList().find(j=>j.id===sel.uuid)?.task||'Manual'))+act('personTask',u.operator.auto?'Tomar control manual':'Volver al puesto','HardHat','btn muted'):'')+act('person','Editar persona y movimiento','PersonStanding','btn muted'))
-  if(u.personPart==null&&!u.joint)html+=block('clamp','Anclaje',act('clamp',u.clamp?'Editar o soltar anclaje':'Anclar objeto…','Link2','btn muted'))
+  if(u.personPart==null&&!u.joint)html+=block('clamp','Anclaje',act('objectSnap',t('Ajustar objetos','Snap objects'),'Magnet','btn muted snapTool')+act('clamp',u.clamp?'Editar o soltar anclaje':'Anclar objeto…','Link2','btn muted'))
   if(m?.color&&!u.person){
    const col='#'+m.color.getHexString()
    const opts=presets.map(([n],i)=>[String(i),n])
    const idx=presets.findIndex(p=>p[0]===m.name)
-   if(idx<0)opts.unshift(['-1',m.name||'Personalizado'])
+   if(idx<0)opts.unshift(['-1',m.name&&m.name!=='Personalizado'?m.name:t('Personalizado','Custom')])
    html+=block('mat','Material',`<div class="pair">${ball(col,m.metalness)}${selectHtml('preset',opts,String(idx))}</div>`+field('Color base',`<div class="pair"><input type="color" id="color" value="${col}"><input type="text" id="hex" maxlength="7" value="${col.toUpperCase()}"></div>`)+field('Metálico',slider('metalness',m.metalness??0))+field('Rugosidad',slider('roughness',m.roughness??.6)),act('matmore','', 'Ellipsis'))
   }
   if(u.light)html+=lightFields(u.light)
@@ -711,6 +728,52 @@ function prepareComponent(){
  machineUI?.show(false);processUI?.close();dispatchUI?.open(false)
  setSide('props');document.body.classList.remove('full')
  if(!cat.hidden)openCatalog()
+}
+function startSnap(objects){
+ if(componentBlocked())return
+ prepareComponent()
+ flowUI?.open(false)
+ $('#left').classList.remove('mobile')
+ $('#right').classList.remove('mobile')
+ if(innerWidth<=750)document.body.classList.remove('full')
+ snapUI.open(objects);toolState()
+}
+function acceptSnap(a,b,next,attach){
+ if(componentBlocked()||map.get(a.uuid)!==a||map.get(b.uuid)!==b||a.userData.operator?.auto||a.userData.clamp)
+  throw Error(t('Suelta el anclaje de A o elige otra pieza.','Release the attachment on A or choose another part.'))
+ const initial=pose(a),before=snapshot()
+ applyPose(a,next);a.updateWorldMatrix(true,true)
+ try{
+  if(attach){
+   attachClamp({map,target:a,anchor:b,mode:'rigid',keepOffset:true,...clampOptions()})
+   delete a.userData.clampDetached
+  }
+ }catch(e){applyPose(a,initial);a.updateWorldMatrix(true,true);throw e}
+ snapUI.close()
+ markTransform(a);sel=a;chosen=new Set([a]);rangeStart=a
+ commit(before)
+ notice(attach?t('Ajustado y anclado. Ctrl+Z para deshacer.','Snapped and attached. Ctrl+Z to undo.'):t('Objetos ajustados. Ctrl+Z para deshacer.','Objects snapped. Ctrl+Z to undo.'))
+}
+function snapPractice(){
+ if(componentBlocked())return
+ prepareComponent()
+ const p=baseRoot(),marker=new T.Object3D()
+ placeCell(marker,doc,view,new T.Box3(new T.Vector3(-1.35,-.56,.02),new T.Vector3(1.16,.56,1.8)))
+ const parts=lidAndTube(doc,marker.position)
+ edit(()=>{
+  doc.root.updateMatrixWorld(true)
+  for(const o of parts){
+   o.name=clean(o.name,p);p.attach(o)
+   o.userData.initial=pose(o)
+  }
+  revealObject(parts[0]);chosen=new Set(parts);rangeStart=parts[0]
+ })
+ if(view.camera.isOrthographicCamera)view.setCamera('perspective')
+ const center=marker.position.clone().addScaledVector(view.up,.93/doc.unit)
+ const direction=new T.Vector3(.26,-1,.58).normalize().applyQuaternion(marker.quaternion)
+ view.camera.position.copy(center).addScaledVector(direction,4.6/doc.unit*Math.max(1,1.1/view.camera.aspect))
+ view.orbit.target.copy(center);view.orbit.update();view.invalidate()
+ startSnap(parts)
 }
 async function openSoft(mode){
  try{
@@ -832,7 +895,7 @@ function addShape(k,preset,parent){
   let o
   if(k==='arm'){
    const [arm,joints]=assembly().root.children[0].children
-   arm.add(joints)
+   arm.add(joints);markSample(arm)
    arm.name=clean(t('Brazo_robotico','Robot_arm'),p)
    placeCell(arm,doc,view,new T.Box3(new T.Vector3(-1.6,-.9,.05),new T.Vector3(1.6,.9,5)))
    p.attach(arm);arm.userData.initial=pose(arm)
@@ -847,15 +910,15 @@ function addShape(k,preset,parent){
    placeCell(marker,doc,view,new T.Box3(new T.Vector3(-.32,-.32,.04),new T.Vector3(.32,.32,1.55)))
    o.position.copy(marker.position);o.position[up]=h
   }else if(k==='camera'){
-   o=group('Camara');o.userData.kind='Camera';o.userData.fov=view.camera.getEffectiveFOV?.()??33
+   o=group(t('Camara','Camera'));o.userData.kind='Camera';o.userData.fov=view.camera.getEffectiveFOV?.()??33
    o.position.copy(view.camera.position)
    o.quaternion.copy(view.camera.quaternion)
   }
-  else if(k==='xform')o=group('Grupo')
+  else if(k==='xform')o=group(t('Grupo','Group'))
   else{
    const g=geos[k]()
    if(z&&k!=='torus')g.rotateX(Math.PI/2)
-   o=new T.Mesh(g,material(presets[4]));o.name=clean(shapes.find(s=>s[0]===k)[1],p)
+   o=new T.Mesh(g,material(presets[4]));const name=shapes.find(s=>s[0]===k)[1];o.name=clean(t(name,translate(name)),p)
    o.userData.kind='Mesh';o.scale.setScalar(preset?view.step:1/doc.unit)
    if(k==='plane')o.userData.body=defaultBody('fixed')
   }
@@ -882,7 +945,7 @@ function duplicate(){
  if(!sel)return
  edit(()=>{
   const p=sel.parent,n=sel.clone(true),old=[sel,...arr(sel)],all=[n,...arr(n)],ids=new Map(old.map((o,i)=>[o.uuid,all[i].uuid]))
-  n.name=clean(sel.name+'_copia',p)
+  n.name=clean(sel.name+t('_copia','_copy'),p)
   all.forEach((o,i)=>{
    const u=o.userData;delete u.orig;delete u.usd;delete u.label;delete u.operator
    if(u.clamp&&ids.has(u.clamp.anchor))u.clamp.anchor=ids.get(u.clamp.anchor)
@@ -1010,6 +1073,7 @@ function contacts(){
  el.title=hold||'';if(!hold)el.title=s?.last.length?'Último contacto · '+s.last.join(' / '):'Contactos del vehículo con la carga'
 }
 async function playback(){
+ snapUI?.close()
  if(r03UI?.active)r03UI.close()
  if(preview?.trial&&preview.read().done){preview.reset();setFrame(doc.start)}
  if(frame>=doc.end){pause();setFrame(doc.start)}
@@ -1233,6 +1297,7 @@ function withMedia(world){
  return world
 }
 async function simulate(free=false,manual=false){
+ snapUI?.close()
  if(r03UI?.active)r03UI.close()
  if(sim)return stopSim()
  if(!cat.hidden)openCatalog()
@@ -1433,6 +1498,7 @@ async function conveyorDemo(playing=true){
  return conveyorList()
 }
 function route(a,b){
+ if(snapUI?.active&&a!=='objectSnap'&&!a.startsWith('fold-')&&!['camera','focus','top','front','side','ortho','perspective','grid','panelL','home','wire','solid','material','png'].includes(a))snapUI.close()
  if(a==='ok')return
  if(a==='close')return modal.close()
  if(a==='cancelAsset'){assetAbort?.abort();return}
@@ -1493,7 +1559,21 @@ function route(a,b){
  if(a==='hdri')return $('#hdrInput').click()
  if(a==='catalog')return openCatalog()
  if(a==='add'||a==='Añadir'||a==='addHere')return addMenu(b,null,null,a==='addHere'&&canContain(sel)?sel:null)
- if(a==='compact')return menu([['catalog','SimReady Central','Boxes'],['panelL','Escena','ListTree'],['panelR','Propiedades','SlidersHorizontal'],['add','Añadir','Plus'],...menus('Física'),...menus('Vista'),...menus('Ayuda')],b)
+ if(a==='compact')return menu([['catalog','SimReady Central','Boxes'],['panelL','Escena','ListTree'],['panelR','Propiedades','SlidersHorizontal'],['add','Añadir','Plus'],null,...menus('Código'),null,...menus('Física'),...menus('Vista'),...menus('Ayuda')],b)
+ if(a==='objectSnap'){
+  if(snapUI.active)return snapUI.close()
+  if(chosen.size>2)return notice(t('Selecciona una o dos piezas.','Select one or two parts.'))
+  return startSnap([...chosen])
+ }
+ if(a==='snapPractice')return snapPractice()
+ if(a==='codeST')return flowUI.openST()
+ if(a==='codeWorkflow')return flowUI.open(true)
+ if(a==='codeRobot'){
+  if(!robotFor())return notice(t('Selecciona un robot en el árbol de escena.','Select a robot in the scene tree.'))
+  return route('robotFlow')
+ }
+ if(a==='codeEquations')return modelsUI.action('model.open',{tab:'edit'})
+ if(a==='codeGuide'||a==='codeC')return openTour(a==='codeC'?'c-source':'programming')
  const list=menus(a);if(list)return menu(list,b)
  if(a.startsWith('panel'))return $(a==='panelL'?'#left':'#right').classList.toggle('mobile')
  if(a.startsWith('sel-'))return select(map.get(a.slice(4)))
@@ -1565,7 +1645,7 @@ function route(a,b){
   case 'folder':case 'open':confirmReplace(()=>$(a==='open'?'#files':'#folder').click());break
   case 'save':save();break
   case 'source':sourceEditor();break
-  case 'png':{const o=sel;view.select(null);view.draw();view.renderer.domElement.toBlob(blob=>download(blob,'Axis.png'));view.select(o);break}
+  case 'png':{view.draw({selection:false});view.renderer.domElement.toBlob(blob=>download(blob,'Axis.png'));break}
   case 'rays':toggleRays(!view.liveRays);break
   case 'trace':pause();renderChoice();break
   case 'quickguide':openTour();break
@@ -1619,13 +1699,19 @@ function renderChoice(){
 }
 function keyDown(e){
  if(visitMode||walkUI?.active)return
- if($('#models').open||$('#io').open||$('#gallery').open||$('#onboarding')?.open||$('#peoplePanel')?.open||$('#sharePanel')?.open||$('#clampPanel')?.open||$('#safetyPanel')?.open)return
+ if($('#toolIndex')?.open||$('#stLab')?.open||$('#models').open||$('#io').open||$('#gallery').open||$('#onboarding')?.open||$('#peoplePanel')?.open||$('#sharePanel')?.open||$('#clampPanel')?.open||$('#safetyPanel')?.open)return
+ if(snapUI?.active&&!modal.open&&!e.target.closest('#objectSnapPanel')&&['Escape','Enter'].includes(e.key)){
+  e.preventDefault();if(e.key==='Escape')snapUI.close();else snapUI.apply()
+  return
+ }
  if(e.key==='Escape'&&!cat.hidden&&!modal.open&&!sim&&!trace){openCatalog();return}
  if(e.key==='Escape'&&softUI?.active&&!modal.open&&!sim&&!trace){softUI.close();return}
  if(e.altKey&&e.key.toLowerCase()==='s'&&!e.repeat&&!modal.open){e.preventDefault();route('safety');return}
- if(e.target.closest('#pilot,#flow,#mixer,#io,#models,#wiringPanel,#r03Panel,#r03Dock,#softPanel,#softDock')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
+ if(e.target.closest('#pilot,#flow,#stLab,#mixer,#io,#models,#wiringPanel,#r03Panel,#r03Dock,#softPanel,#softDock')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
  if(r03UI?.active&&e.key==='Escape'){r03UI.close();return}
  let k=e.key.toLowerCase()
+ if(k==='s'&&e.shiftKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();route('objectSnap');return}
+ if(k==='k'&&(e.ctrlKey||e.metaKey)){e.preventDefault();openTools?.();return}
  if(k==='l'&&!e.ctrlKey&&!e.metaKey&&!e.repeat){
   e.preventDefault();document.body.classList.remove('full');route('lighting');return
  }
@@ -1962,6 +2048,7 @@ async function insertAsset(i,point,strict=false){
 
 
 function setSide(side){
+ if(side!=='props')snapUI?.close()
  if(side!=='pilot')photoUI?.cancel()
  const right=$('#right')
  $('#mixer').hidden=side!=='lights';$('#pilot').hidden=side!=='pilot'
@@ -2079,7 +2166,7 @@ function renderLights(){
 import {catalog,check,interpolate} from '../copilot/commands.js'
 import {mountFlow} from '../automation/flows/flow.js'
 import {mountPilot} from '../copilot/pilot.js'
-let openTour,showGallery,trackDriver=false,walkUI,pilotUI,processUI,machineUI,dispatchUI,signalsUI,modelsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
+let openTour,openTools,showGallery,trackDriver=false,walkUI,pilotUI,processUI,machineUI,dispatchUI,signalsUI,modelsUI,plantAO,flowUI,plantModule,visiting=false,visitTime=0,camIndex=0
 function cameraList(){return [...plantModule.views,...(doc.operators||[]).map(j=>[j.title]),...plantModule.detailViews]}
 function station(i,slide=0){
  walkUI?.stop()
@@ -2554,7 +2641,7 @@ try{
   document.body.replaceChildren()
   const msg=document.createElement('main')
   msg.style.cssText='display:grid;place-content:center;padding:24px'
-  msg.textContent='Easy Twin · Abre la invitación completa que te ha enviado el anfitrión.'
+  msg.textContent=t('Easy Twin · Abre la invitación completa que te ha enviado el anfitrión.','Easy Twin · Open the full invitation from your host.')
   document.body.append(msg)
  }else{
  setup()
@@ -2654,16 +2741,30 @@ try{
  }})
  const share=mountShare({icon,button:$('#shareVisit')})
  if(new URLSearchParams(location.search).get('share')==='1')share()
- openTour=onboarding({icon})
+ snapUI=snapPanel({view,icon,esc,label,read:()=>({world:sceneWorld(),doc}),accept:acceptSnap,practice:snapPractice,
+  restore:()=>{view.select(chosen.size>1?null:sel,chosen.size>1?[...chosen]:null);toolState()}})
+ openTour=onboarding({icon,flow:flowUI})
+ openTools=mountWorkspace({$,icon,esc,blocked:()=>busy||trace||visitMode||walkUI?.active,hasFactory:()=>!!doc?.factory,
+  run(key,anchor,plantOnly){
+   const launch=()=>{
+    if(key==='models')return modelsUI.action('model.open',{tab:'blocks'})
+    const button={pilot:'#openPilot',signals:'#openSignals',walk:'#walkButton',record:'#openRecord',share:'#shareVisit'}[key]
+    if(button)return $(button).click()
+    return route(key,anchor)
+   }
+   if(plantOnly&&!doc?.factory)return confirmReplace(()=>loadFactory(false).then(launch).catch(error))
+   return launch()
+  }
+ })
  showGallery=mountGallery({host:$('#gallery'),esc,icon,openSoft,openPanda})
  titleRight=$('#right .title').innerHTML
  document.addEventListener('easy-twin-language',()=>{
-  if(!sim&&doc&&!visitMode){renderTree();inspector()}
+  if(!sim&&doc&&!visitMode){robots=null;document.title=sampleFile(doc)+' · Easy Twin';header();renderTree();inspector()}
  })
- mountLanguage()
  const galleryMode=new URLSearchParams(location.search).get('gallery')
  if(galleryMode==='1'||galleryMode==='safety')showGallery(galleryMode==='safety'?'Seguridad':'Todo')
  }
+ mountLanguage()
  }
 }catch(e){error(e)}
 

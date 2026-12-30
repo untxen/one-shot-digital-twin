@@ -1,4 +1,5 @@
 import {visitorColors} from './avatar.js'
+import {inEnglish,visitorName,visitText} from './language.js'
 import {appearance,avatarEditor,avatarForm,eyeHeight,roomAvatar} from './visit-people.js'
 import {Raycaster,Vector3} from 'three'
 import {createVoice} from './voice.js'
@@ -112,7 +113,7 @@ export function startVisit({token,view,nav,player,hud,icon,change,finish,resetKe
  const mine=document.createElement('button')
  mine.id='visitIdentity';mine.disabled=true
  mine.setAttribute('aria-label','Cambiar mi nombre y avatar')
- mine.innerHTML='<span id="visitLookIcon"></span><bdi>Visitante</bdi>'+icon('Pencil',13)
+ mine.innerHTML='<span id="visitLookIcon"></span><bdi translate="no">'+visitText('Visitante')+'</bdi>'+icon('Pencil',13)
  hud.querySelector('#walkTop').prepend(mine)
  const editor=document.createElement('dialog')
  editor.id='visitEditor';editor.setAttribute('aria-label','Perfil de visitante')
@@ -126,7 +127,7 @@ export function startVisit({token,view,nav,player,hud,icon,change,finish,resetKe
  const input=editor.querySelector('#visitInput'),err=editor.querySelector('p')
  const label=document.createElement('div')
  label.id='visitLabel';label.hidden=true
- label.innerHTML='<bdi></bdi><span aria-hidden="true"><i></i><i></i><i></i></span>'
+ label.innerHTML='<bdi translate="no"></bdi><span aria-hidden="true"><i></i><i></i><i></i></span>'
  const projectLabel=nameTag(view,label)
  hud.append(bar,event,editor,label)
  const status=bar.querySelector('#visitState'),remaining=bar.querySelector('#visitRemaining')
@@ -172,17 +173,18 @@ export function startVisit({token,view,nav,player,hud,icon,change,finish,resetKe
   voice.mic(!mic&&!pending)
  }
  function updateName(){
-  const display=localName||'Visitante '+slot
+  const display=visitorName(localName,slot)
   mine.querySelector('bdi').textContent=display
   mine.style.color=visitorColors[slot-1]
-  const body=mineLook.avatar==='robot'?'Robot':(mineLook.avatar==='male'?'Hombre':'Mujer')+' · '+mineLook.height+' cm'
+  const sex=mineLook.avatar==='male'?(inEnglish()?'Male':'Hombre'):(inEnglish()?'Female':'Mujer')
+  const body=mineLook.avatar==='robot'?'Robot':sex+' · '+mineLook.height+' cm'
   mine.querySelector('#visitLookIcon').innerHTML=icon(mineLook.avatar==='robot'?'Bot':mineLook.avatar==='male'?'Mars':'Venus',16)
-  mine.title='Cambiar mi nombre y avatar · '+display+' · '+body
+  mine.title=visitText('Cambiar mi nombre y avatar')+' · '+display+' · '+body
  }
  mine.onclick=()=>{
   if(!joined||disposed)return
   resetKeys?.()
-  input.placeholder='Visitante '+slot;input.value=localName;err.hidden=true
+  input.placeholder=visitorName('',slot);input.value=localName;err.hidden=true
   looks.open(mineLook)
   editor.showModal();input.focus();input.select()
  }
@@ -207,7 +209,7 @@ export function startVisit({token,view,nav,player,hud,icon,change,finish,resetKe
  function wave(){
   if(!joined||!wasHere||disposed||performance.now()-lastWave<1850)return
   localWave=(localWave+1)>>>0;lastWave=performance.now()
-  tell('Has saludado a '+otherName+'.')
+  tell((inEnglish()?'You waved to ':'Has saludado a ')+otherName+'.')
  }
  greet.onclick=wave
  const reveal=bar.querySelector('#visitReveal')
@@ -266,19 +268,19 @@ export function startVisit({token,view,nav,player,hud,icon,change,finish,resetKe
   if(other){
    peerLook=appearance(other)
    avatar?.change(peerLook)
-   const display=visitName(other.name)||'Visitante '+other.slot
+   const display=visitorName(visitName(other.name),other.slot)
    if(display!==otherName||!wasHere){
     otherName=display;label.querySelector('bdi').textContent=display
     label.style.color=visitorColors[other.slot-1]
    }
    if(!wasHere){
-    tell(otherName+' ha entrado. Pulsa H para saludar.')
+    tell(otherName+(inEnglish()?' joined. Press H to wave.':' ha entrado. Pulsa H para saludar.'))
     peerWave=other.wave;waveAt=-Infinity
    }else if(other.wave!==peerWave){
-    peerWave=other.wave;waveAt=now;tell(otherName+' te saluda.')
+    peerWave=other.wave;waveAt=now;tell(otherName+(inEnglish()?' waves to you.':' te saluda.'))
    }
   }else if(wasHere){
-   tell(otherName+' ha salido de la sala.')
+   tell(otherName+(inEnglish()?' left the room.':' ha salido de la sala.'))
    otherName='';label.hidden=true;label.querySelector('bdi').textContent=''
   }
   const changed=wasHere!==!!other

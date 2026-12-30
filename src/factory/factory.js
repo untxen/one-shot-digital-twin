@@ -1,9 +1,11 @@
 import * as T from 'three'
 import {clerestory} from '../rendering/daylight.js'
 import {extendWarehouse} from './logistics/warehouse-zone.js'
+import {palletPlacement} from './logistics/pallet-placement.js'
 import {initialPlantLight} from '../visits/walk-lights.js'
 import {loadSurfaces,mapFactory} from '../rendering/surfaces.js'
 import {shippingLabel} from './logistics/shipping.js'
+import {cartonMatrix} from './logistics/carton-placement.js'
 import {operatorPanel,instruments} from './instruments.js'
 import {fitStructure,fitRacks} from './hall-details.js'
 import {installHallFittings,installSamplingTable,inspectionBench} from './realism.js'
@@ -86,7 +88,9 @@ export const detailViews=[
  ['RINSE · Enjuague',[-6.3,-2.95,4.63],[-7.38,0,2.41],41,'rinse'],
  ['FILL · Llenado',[-2.2,-2.87,4.56],[-3.444,0,2.36],42,'fill'],
  ['CAP · Taponado',[-.56,-2.6,4.4],[-1.476,0,2.28],42,'cap'],
- ['LABEL · Etiquetado',[1.58,-2.65,4.23],[.492,0,2.22],42,'label']
+ ['LABEL · Etiquetado',[1.58,-2.65,4.23],[.492,0,2.22],42,'label'],
+ ['Palés y cajas · Expedición',[7.24,3.32,3.73],[5.32,5.82,.77],46,'loads'],
+ ['Botellas · Salida de línea',[2.89,-1.07,1.88],[2.43,0,1.17],37,'bottles']
 ]
 // Follow a single case through both machines, then return to the inlet.
 // Interpolate the target and the camera direction separately so the lens
@@ -180,7 +184,7 @@ export function buildPlant(data,buildSubset){
  paint.cncGlass=new T.MeshStandardMaterial({name:'CNC_Resguardo',color:'#8dcee8',metalness:0,roughness:.1,transparent:true,opacity:.105,side:T.DoubleSide,depthWrite:false})
  const cell=(n,x=0,y=0,z=0,p=world,a=0)=>{const o=group(n,p,[x,y,z]);o.rotation.z=a;o.userData.part=true;return o}
  const cache=(key,f)=>{if(!templates.has(key))templates.set(key,f());return templates.get(key)}
- let owner
+ let owner,cartonPose,rackPose
  function shadow(x,y,z,w,d){
   owner.userData.contactShadows??=[]
   owner.userData.contactShadows.push([x,y,z,w,d])
@@ -200,6 +204,8 @@ export function buildPlant(data,buildSubset){
   }
   if(!batch.has(k))batch.set(k,{p:[],n:[],i:[],uv:[]})
   const a=batch.get(k),start=a.p.length/3,m=new M().compose(new V(x,y,z),rx instanceof Q?rx:new Q().setFromEuler(new T.Euler(rx,ry,rz,'ZYX')),new V(w,d,h))
+  if(cartonPose)m.premultiply(cartonPose)
+  if(rackPose)m.premultiply(rackPose)
   const N=new T.Matrix3().getNormalMatrix(m),{position:p,normal:n}=g.attributes,v=new V()
   for(let i=0;i<p.count;i++){
    v.fromBufferAttribute(p,i).applyMatrix4(m);a.p.push(v.x,v.y,v.z)
@@ -367,6 +373,13 @@ export function buildPlant(data,buildSubset){
  }
  const graphic=new T.PlaneGeometry(1,1)
  const sticker=(k,x,y,z,w,h,angle=0)=>put(graphic,k,x,y,z,w,h,1,pi/2,0,angle)
+ // Transform the full print, tape, straps and cardboard together in the
+ // existing material batches. Keep the nominal shipment address and paths.
+ function stackedCarton(load,i,j,level,layers,x,y,z,w,d,h,brand,hero){
+  // The R03 obstacle model uses three calibrated, axis-aligned columns.
+  if(load!=='Carga_R03')cartonPose=cartonMatrix(load,i,j,level,layers,x,y,w,d)
+  try{carton(x,y,z,w,d,h,brand,hero)}finally{cartonPose=null}
+ }
  let cartonNo=0
  function carton(x,y,z,w=.57,d=.39,h=.32,brand=false,hero=false){
   const serial=++cartonNo
@@ -700,13 +713,26 @@ export function buildPlant(data,buildSubset){
   const x=-2.18+i*2.18,z=[.005,1.822,3.921][j]
   for(const a of [-1,1]){
    const u=x+.49*a
-   source('pallet','A07_'+i+'_'+j+'_'+(a+1),u,0,z,0,1,owner)
+   const slot='A07_'+i+'_'+j+'_'+(a+1)
+   const {dx,dy,yaw}=palletPlacement(slot,'rack')
+   source('pallet',slot,u+dx,dy,z,yaw,1,owner)
+   // The rack's cartons and label graphics share material batches. Rotate
+   // every vertex about its own deck, preserving the original bay IDs.
+   rackPose=new M().makeRotationZ(yaw).setPosition(u+dx,dy,0).multiply(new M().makeTranslation(-u,0,0))
    const layers=j===1?4:(i+j)%3===1?2:3
-   for(let t=0;t<layers;t++)for(let b=0;b<2;b++)carton(u,(b-.5)*.597,z+.1404+.39*t,.819,.556,.388,(i+j*2)%3===0)
+   for(let t=0;t<layers;t++)for(let b=0;b<2;b++)stackedCarton('rack/'+i+'/'+j+'/'+a,0,2*b-1,t,layers,u,(b-.5)*.597,z+.1404+.39*t,.819,.556,.388,(i+j*2)%3===0)
+   rackPose=null
   }
  }
  function loadedPallet(name,x,y,z,n,p=store,brand=true,slot=0){
   const previous=owner,a=owner=cell(name,x,y,z,p)
+  // The R02/R03 transfer slots are calibrated to the FANUC and fork keys.
+  // On the floor move the entire rigid assembly, including its collider.
+  if(!slot){
+   const {dx,dy,yaw}=palletPlacement(name,'floor')
+   a.position.set(x+dx,y+dy,z)
+   a.rotation.z=yaw
+  }
   shadow(0,0,0,2.18,1.57)
   const pallet=source('pallet','SimReady_Pale',0,0,0,pi/2,1,a)
   if(slot)collider(pallet,'kinematic',12)
@@ -716,7 +742,7 @@ export function buildPlant(data,buildSubset){
     owner=cell('Columna_'+(i+1+j*.5+.5),i*.286,j*.188,.144,a)
     collider(owner,'kinematic',n*10)
    }
-   for(let k=0;k<n;k++)carton(slot?0:i*.286,slot?0:j*.188,(slot?0:.144)+k*.321,.548,.357,.319,brand)
+   for(let k=0;k<n;k++)stackedCarton(name,i,j,k,n,slot?0:i*.286,slot?0:j*.188,(slot?0:.144)+k*.321,.548,.357,.319,brand)
   }
   if(!slot)collider(a,'fixed',60)
   owner=previous;return a
@@ -761,7 +787,7 @@ export function buildPlant(data,buildSubset){
   if(i===0){
    const cargo=owner=cell('Carga_MiR',0,0,.355,bot)
    box('rubber',0,0,.011,.758,.523,.022)
-   for(let j=0;j<2;j++)carton(0,0,.023+j*.281,.63,.422,.273,i===0,true)
+   for(let j=0;j<2;j++)stackedCarton('Carga_MiR',0,0,j,2,0,0,.023+j*.281,.63,.422,.273,true,true)
    collider(cargo,'kinematic',14)
   }
   const y=-6.832,x=i===0?-12:-1,u=9.57

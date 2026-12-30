@@ -1,5 +1,5 @@
 import {catalog,check,identifier,isControl} from '../../copilot/commands.js'
-import {parseST,runST} from './structured-text.js'
+import {parseST,createST} from './structured-text.js'
 export function normalize(input){
  if(input?.version!==1||!Array.isArray(input.nodes)||input.nodes.length>150||typeof input.name!=='string')throw Error('Se requiere un flujo Axis v1 con nombre y hasta 150 nodos.')
  const ids=new Set()
@@ -39,10 +39,12 @@ export class Flow {
  constructor(graph,execute){
   this.graph=normalize(graph);this.execute=execute;this.id=this.graph.start
   this.vars=Object.create(null);this.repeat=new Map();this.steps=0
+  // A Flow owns each node's memory. Graph copies and new runs start fresh.
+  this.st=new Map()
   this.abort=new AbortController()
   if(!this.id)throw Error('Añade al menos un nodo.')
  }
- stop(){this.abort.abort()}
+ stop(){this.abort.abort();this.st.clear()}
  async step(){
   const signal=this.abort.signal
   if(signal.aborted)throw Error('Detenido.')
@@ -55,7 +57,8 @@ export class Flow {
   let next=n.next,result
   if(isControl(n.command)){
    if(n.command==='flow.st'){
-    result=runST(p.code,p.inputs)
+    if(!this.st.has(n.id))this.st.set(n.id,createST(p.code))
+    result=this.st.get(n.id).scan(p.inputs,p.dtMs)
    }else if(n.command==='flow.monitor'){
     const start=performance.now()
     do{

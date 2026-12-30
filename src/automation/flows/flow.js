@@ -6,6 +6,9 @@ import {cameraFlow,pandaFlow,impactFlow} from './physical-templates.js'
 import {axisSample,capabilities,robotCommands,robotExecutor,robotGraph,robotTemplate,tr} from './robot-flows.js'
 import {translate} from '../../editor/language.js'
 import {parseST} from './structured-text.js'
+import {stLab,stExample} from './st-lab.js'
+import {helpEN} from './help-en.js'
+import {stError} from './st-localize.js'
 import {cachedTools,discoverTools,lookupTool,publisher} from '../../catalog/effectors.js'
 import deposit from '../../../examples/deposito.axisflow.json' with {type:'json'}
 import line from '../../../examples/linea.axisflow.json' with {type:'json'}
@@ -17,8 +20,8 @@ const branch=n=>['flow.repeat','flow.if'].includes(n.command)
 const poses={idle:'Reposo',walk:'Caminar',run:'Correr',wave:'Saludar',inspect:'Inspeccionar',lift:'Levantar'}
 const gestures={idle:'PersonStanding',walk:'Footprints',run:'ChevronsRight',wave:'Hand',inspect:'ScanSearch',lift:'Package'}
 const bodyFields={action:'Animación',seconds:'Duración (s)',speed:'Velocidad (×)',distance:'Distancia (m)',height:'Altura (m)',sex:'Modelo'}
-const labelOf=n=>n.label||(n.command==='person.animate'?poses[n.params.action]:null)||(n.command==='simulation.stop'?'Detener':catalog[n.command].title)
-const decimal=n=>typeof n==='number'?String(n).replace('.',','):n
+const ui=s=>tr(s,translate(s))
+const decimal=n=>typeof n==='number'?tr(String(n).replace('.',','),String(n)):n
 const travels=a=>a==='walk'||a==='run'||typeof a==='string'&&a.startsWith('$')
 export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim,peopleList=()=>[],objectsFor=()=>[],
  robotFor=()=>null,objects=()=>new Map(),selected:selection=()=>null,select,saveRobotFlow}){
@@ -31,15 +34,75 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  const bt=(id,g,title,text='',cls='')=>`<button data-f="${id}" class="${cls}" title="${title}" aria-label="${title}">${icon(g,15)}${text?'<span>'+text+'</span>':''}</button>`
  host.innerHTML=`<div class="flowbar">${icon('Workflow',17,'#ff934c')}<input id="flowName" aria-label="Nombre del flujo" maxlength="100"><i></i>
  ${bt('line','Factory','Cargar ciclo de fábrica · Nova Cola','Línea 07','btn muted')+bt('operario','HardHat','Cargar ejemplo de animación de una operaria','Operaria','btn muted')+bt('add','Plus','Añadir nodo','Nodo','muted')+bt('run','Play','Ejecutar flujo','Ejecutar','btn accent')+bt('step','StepForward','Ejecutar un paso')+bt('stop','Square','Detener flujo')}<div class="grow"></div>
- ${bt('menu','Ellipsis','Archivo de flujo')+bt('size','Maximize2','Ampliar o reducir el editor')+bt('hide','X','Cerrar editor')}</div>
+ ${bt('st','Code','Editar y probar Structured Text','ST')+bt('menu','Ellipsis','Archivo de flujo')+bt('size','Maximize2','Ampliar o reducir el editor')+bt('hide','X','Cerrar editor')}</div>
  <div id="flowRobot" hidden translate="no"></div>
  <div class="flowWorkspace"><div id="board" tabindex="0" aria-label="Grafo de simulación"><div id="world"><svg id="edges"></svg><div id="boxes"></div></div><div id="flowEmpty" hidden translate="no"></div></div>
  <section id="flowResult" hidden translate="no"></section></div>
  <div class="flowfoot"><span id="flowStatus" role="status"></span><div class="grow"></div><button id="flowResults" hidden translate="no" aria-controls="flowResult">${icon('Eye',15)}<span></span></button>${bt('minus','Minus','Alejar')}<small id="pct"></small>${bt('plus','Plus','Acercar')+bt('fit','Scan','Encuadrar flujo')}</div>
  <div id="flowPop" hidden></div><input hidden type="file" id="flowFile" accept=".json,.axisflow"></input>`
  const board=$('#board'),world=$('#world'),pop=$('#flowPop'),by=id=>graph.nodes.find(n=>n.id===id)
+ // Localize only labels from shipped examples. Keep edited labels, node IDs
+ // and variable references intact when drawing or switching languages.
+ const example=()=>[template,deposit,line,operario].find(g=>g.name===graph.name&&g.nodes[0]?.id===graph.nodes[0]?.id)
+ function nodeLabel(n){
+  if(!n.label)return ''
+  const builtIn=example()?.nodes.find(s=>s.id===n.id&&s.command===n.command)
+  return builtIn?.label===n.label?ui(n.label):n.label
+ }
+ const labelOf=n=>nodeLabel(n)||ui((n.command==='person.animate'?poses[n.params.action]:null)||(n.command==='simulation.stop'?'Detener':catalog[n.command].title))
  const results=mountResults($('#flowResult'),$('#flowResults'),board,by,labelOf,icon,esc)
  const access=cameraAccess(host.querySelector('.flowfoot'),notice)
+ let lab,workspace,tourLab,wasHidden=false,wasMax=false
+ const stDrafts=new WeakMap()
+ function closeST(){
+  if(tourLab){
+   tourLab.hide();tourLab.panel.remove();tourLab=null
+   if(lab&&host.classList.contains('editingST'))host.append(lab.panel)
+   return
+  }
+  if(!host.classList.contains('editingST'))return
+  lab.hide();lab.panel.remove();lab=workspace;host.classList.remove('editingST')
+  host.classList.toggle('max',wasMax)
+  if(wasHidden)open(false)
+  else host.querySelector('[data-f="st"]').focus()
+ }
+ function openST({tour=false,example=tour?'simple':'block',node=null}={}){
+  if(tour){
+   if(tourLab&&tourLab.example!==example){tourLab.hide();tourLab.panel.remove();tourLab=null}
+   if(!tourLab){
+    lab?.hide();lab?.panel.remove()
+    tourLab=stLab({icon,tour:true,example})
+   }
+   return tourLab.panel
+  }
+  if(tourLab)return tourLab.panel
+  if(!host.classList.contains('editingST')){
+   wasHidden=host.hidden;wasMax=host.classList.contains('max')
+   if(wasHidden)open()
+   const original=by(selected)
+   const create=()=>stLab({icon,host,node,example,close:closeST,download,insert:params=>{
+    if(run||playing)return notice(tr('Detén antes el flujo.','Stop the workflow first.'))
+    if(node){
+     if(original!==by(selected)||pop.hidden||$('#changeKind')?.value!=='flow.st')
+      return notice(tr('El flujo ha cambiado.','The workflow changed.'))
+     $('#nodeArgs').value=JSON.stringify(params,null,2);$('#nodeArgs').dispatchEvent(new Event('change'))
+     stDrafts.delete(original)
+     closeST();handle('apply');return
+    }
+    if(graph.nodes.length>=150)return notice(tr('El límite es de 150 nodos.','Workflows support up to 150 nodes.'))
+    wasHidden=false;closeST();add('flow.st',params)
+   }})
+   if(node){
+    const key=JSON.stringify(node.params),draft=stDrafts.get(original)
+    if(draft?.key===key)lab=draft.lab
+    else {lab=create();stDrafts.set(original,{key,lab})}
+   }else lab=workspace??=create()
+   host.classList.add('editingST');host.append(lab.panel)
+   lab.language()
+  }
+  lab.panel.querySelector('#stCode').focus()
+  return lab.panel
+ }
  const quick=host.querySelector('[data-f="line"]')
  quick.style.color='#ffb277'
  quick.style.border='1px solid #ed995b55'
@@ -167,6 +230,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   const z=Math.max(.25,Math.min(2,zoom*n));tx=x-(x-tx)*z/zoom;ty=y-(y-ty)*z/zoom;zoom=z;layout()
  }
  function open(show=true){
+  if(!show&&host.classList.contains('editingST')){wasHidden=false;closeST()}
   if(show)closeCatalog()
   host.hidden=!show;toggle.classList.toggle('on',show);$('article').classList.toggle('programming',show)
   if(show){context();draw();fit()}else host.classList.remove('max')
@@ -202,14 +266,14 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  }
  function actorDetail(n,list){
   const p=n.params
-  if(n.command==='person.create')return [p.name||'Persona',p.height!=null?decimal(p.height)+' m':'',poses[p.action]].filter(Boolean).join(' · ')
-  const name=list.get(p.id)||p.id||'Selección'
-  const action=poses[p.action]||p.action
+  if(n.command==='person.create')return [p.name||ui('Persona'),p.height!=null?decimal(p.height)+' m':'',ui(poses[p.action])].filter(Boolean).join(' · ')
+  const name=list.get(p.id)||p.id||ui('Selección')
+  const action=ui(poses[p.action])||p.action
   return [n.label&&n.label!==action?action:'',decimal(p.seconds)+' s',travels(p.action)&&p.distance?decimal(p.distance)+' m':'',name].filter(Boolean).join(' · ')
  }
  function draw(){
   access(graph.nodes)
-  $('#flowName').value=graph.name
+  $('#flowName').value=example()?ui(graph.name):graph.name
   const list=graph.nodes.some(n=>n.command==='person.animate')?people():null
   $('#boxes').innerHTML=graph.nodes.map(n=>{
    const spec=catalog[n.command],p=n.params,active=run?.id===n.id
@@ -225,11 +289,11 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const sub=human?actorDetail(n,list):Object.hasOwn(samples,n.id)?samples[n.id]:station[n.command]||steps[n.command]||detail
    const full=labelOf(n)
    const title=owner&&!n.label?tr(full,translate(full)).replace(/^(Panda|R03) · /,''):full
-   const pen=human?`<button class="flowPen" data-edit="${n.id}" title="Editar ${esc(title)}" aria-label="Editar ${esc(title)}" ${playing?'disabled':''}>${icon('Pencil',14)}</button>`:''
+   const pen=human?`<button class="flowPen" data-edit="${n.id}" title="${ui('Editar')} ${esc(title)}" aria-label="${ui('Editar')} ${esc(title)}" ${playing?'disabled':''}>${icon('Pencil',14)}</button>`:''
    const output=(k,y,title)=>`<button class="port out ${port?.id===n.id&&port.k===k?'linking':''}" style="top:${y}px" data-port="${k}" title="${title}">${branch(n)?'<small>'+(k==='next'?'Sí':'No')+'</small>':''}</button>`
    return `<div class="node ${active?'executing':selected===n.id?'picked':''}" data-node="${n.id}" style="left:${n.x}px;top:${n.y}px;--tone:${n.command.startsWith('robot')?'#8aafff':n.command.startsWith('flow')?'#cf9bff':n.command.startsWith('simulation')?'#77d7aa':'#ffaf6c'}">
    <button class="port inlet" data-port="in" title="Entrada de ${esc(spec.title)}"></button>
-   <div title="${esc(spec.title)}">${icon(n.command==='person.animate'&&gestures[p.action]||spec.icon,17)}<strong>${esc(title)}</strong>${pen}</div><small title="${esc(sub)}" ${Object.hasOwn(samples,n.id)?'style="color:#89d6af"':''}>${esc(sub)}</small>
+   <div title="${esc(spec.title)}">${icon(n.command==='person.animate'&&gestures[p.action]||spec.icon,17)}<strong translate="no">${esc(title)}</strong>${pen}</div><small title="${esc(sub)}" ${Object.hasOwn(samples,n.id)?'style="color:#89d6af"':''}>${esc(sub)}</small>
    ${results.eye(n)}${graph.start===n.id?'<em>INICIO</em>':''}
    ${output('next',branch(n)?23:37,'Conectar salida')+(branch(n)?output('otherwise',53,'Conectar alternativa'):'')}</div>`
   }).join('')
@@ -247,7 +311,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   pop.hidden=false;pop.className='nodeEdit';pop.scrollTop=0
   pop.innerHTML=`<div class="flowbar">${icon(spec.icon)}<strong>${esc(spec.title)}</strong><div class="grow"></div>${bt('remove','Trash2','Eliminar nodo')+bt('close','X','Cerrar')}</div>
   <div class="formnode"><label>Comando<select id="changeKind">${commands().map(k=>`<option value="${k}" ${k===n.command?'selected':''}>${owner?esc(catalog[k].title):k}</option>`).join('')}</select></label>
-  <label>Etiqueta<input id="nodeLabel" maxlength="54" placeholder="${esc(spec.title)}" value="${esc(n.label)}"></label><div id="nodeForm"></div>
+  <label>Etiqueta<input id="nodeLabel" maxlength="54" placeholder="${esc(spec.title)}" value="${esc(nodeLabel(n))}"></label><div id="nodeForm"></div>
   <details id="rawParams"><summary>Editar parámetros JSON</summary><textarea spellcheck="false" id="nodeArgs">${esc(JSON.stringify(n.params,null,2))}</textarea></details>
   <label>Guardar resultado en<input id="nodeAs" placeholder="Variable opcional" value="${esc(n.as)}"></label>
   <label><input type="checkbox" id="entryNode" ${graph.start===n.id?'checked':''}> Iniciar aquí</label>
@@ -296,12 +360,12 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
      const placeholder={seconds:'Ej. 2,5',speed:'0,25 a 2',distance:'0 a 20'}[k]
      return `<label ${k==='distance'&&!travels(p.action)?'hidden':''}>${bodyFields[k]}${f.startsWith('!')?' *':''}<input data-param="${k}" inputmode="decimal" placeholder="${placeholder}" value="${esc(decimal(p[k]??''))}"></label>`
     }
-    if(key==='flow.st'&&k==='code')return `<label style="display:block">Structured Text<textarea data-param="code" aria-label="Código Structured Text" spellcheck="false" style="display:block;width:100%;height:174px;line-height:1.55;font-family:monospace;white-space:pre;tab-size:2;margin:5px 0">${esc(p.code)}</textarea></label>
+    if(key==='flow.st'&&k==='code')return `${bt('editST','CodeXml','Abrir editor ST','Abrir editor ST','btn accent')}<label style="display:block">Structured Text<textarea data-param="code" aria-label="Código Structured Text" spellcheck="false" style="display:block;width:100%;height:174px;line-height:1.55;font-family:monospace;white-space:pre;tab-size:2;margin:5px 0">${esc(p.code)}</textarea></label>
     <div style="display:flex;gap:6px"><input type="file" id="stFile" accept=".st,.txt" hidden>${bt('loadST','FolderOpen','Importar ST','Abrir .st','muted')+bt('saveST','Download','Guardar ST','Guardar .st','muted')}</div>`
     if(key==='flow.st'&&k==='inputs')return `<label style="display:block">Entradas JSON<textarea data-param="inputs" aria-label="Entradas de Structured Text" spellcheck="false" style="display:block;width:100%;height:86px;font-family:monospace;margin-top:5px">${esc(JSON.stringify(p.inputs||{},null,2))}</textarea></label>`
     const type=f.replace('!',''),v=p[k]??'',opts=type==='bool'?['true','false']:type.includes('|')?type.split('|'):null
     const aiFields={engine:tr('Motor de visión','Vision engine'),model:tr('Modelo','Model'),handle:tr('Foto','Photo'),retry:tr('Reintentar','Retry'),slot:tr('Hueco de destino','Destination slot')}
-    const title=key==='robot.axis'&&k==='index'?'Eje':key==='panda.tool'?'Herramienta del robot':human&&bodyFields[k]||owner&&aiFields[k]||names[k]||k
+    const title=key==='robot.axis'&&k==='index'?'Eje':key==='panda.tool'?'Herramienta del robot':k==='dtMs'?'Período (ms)':human&&bodyFields[k]||aiFields[k]||names[k]||k
     const value=typeof v==='object'?JSON.stringify(v):String(v)
     if(value.startsWith('$')||value==='null')opts?.push(value)
     const captions=k==='engine'||k==='model'?{cosmos:'Cosmos Reason2 · GPU',local:tr('Visión local · sin conexión','Local vision · offline'),codex:'Codex'}:human&&k==='action'?poses:human&&k==='sex'?{male:'Hombre',female:'Mujer'}:
@@ -323,7 +387,8 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     'r03.place':tr(spec.note,'Place the carton and retract the suction head.'),
     'r03.cycle':tr(spec.note,'Capture, analyze, plan and move in local simulation.')
    }
-   $('#nodeForm').innerHTML=`<div class="info">${esc(owner&&notes[key]||spec.note)}</div>${html}`
+   $('#nodeForm').innerHTML=`<div class="info" id="nodeHint"></div>${html}`
+   $('#nodeHint').textContent=owner&&notes[key]||tr(spec.note,helpEN[key]||translate(spec.note))
    if(key==='panda.tool'){
     const menu=$('#nodeForm [data-param="tool"]')
     discoverTools(AbortSignal.timeout(18000)).then(items=>{
@@ -344,7 +409,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    if($('#stFile'))$('#stFile').onchange=async e=>{
     const f=e.target.files[0];e.target.value='';if(!f)return
     try{
-     if(f.size>32768)throw Error('El archivo ST supera los 32 KB.')
+     if(f.size>262144)throw Error(tr('El archivo ST supera los 256 KB.','ST file exceeds 256 KB.'))
      const code=await f.text();parseST(code)
      const input=$('#nodeForm [data-param="code"]')
      input.value=code;input.dispatchEvent(new Event('input',{bubbles:true}))
@@ -377,6 +442,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   selected='';pop.hidden=true;invalidate();fit()
  }
  function sample(k){
+  if(k==='flow.st')return {...stExample(),dtMs:100}
   if(owner){
    if(k==='robot.axis')return axisSample(owner)
    if(k==='camera.analyze')return cameraFlow().nodes[1].params
@@ -385,12 +451,12 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }
   return structuredClone(catalog[k].sample)
  }
- function add(k){
+ function add(k,params=sample(k)){
   if(graph.nodes.length>=150)return notice(tr('El límite es de 150 nodos.','Workflows support up to 150 nodes.'))
   const id='n'+crypto.randomUUID().slice(0,8),last=by(selected)||graph.nodes.at(-1)
   let x=last?last.x+212:24,y=last?last.y:24
   while(graph.nodes.some(n=>Math.abs(n.x-x)<170&&Math.abs(n.y-y)<80))y+=110
-  const n={id,x,y,command:k,params:sample(k)}
+  const n={id,x,y,command:k,params}
   if(owner){
    const variable=({'camera.capture':'foto','camera.analyze':'vision','panda.analyze':'detection','r03.analyze':'detection'})[k]
    if(variable)n.as=variable
@@ -428,7 +494,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    samples[n.id]=Object.entries(result).map(([k,v])=>k+' = '+num(v)).join(' · ')
    if(n.as)report[n.as]=result
   }else if(n.command==='flow.monitor'){
-   samples[n.id]=result.hits+' impactos · '+num(result.elapsed)+' s'
+   samples[n.id]=result.hits+tr(' impactos · ',' impacts · ')+num(result.elapsed)+' s'
    if(n.as)report[n.as]=result
   }else if(['model.step','model.read','model.reset'].includes(n.command)){
    samples[n.id]=num(result.time)+' s';if(n.as)report[n.as]=result
@@ -465,7 +531,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     if(run!==engine)return
     if(run.steps===1)results.clear()
     record(n,result)
-    results.record(n,result,run.steps,performance.now()-started,step)
+    results.record(n,result,run.steps,performance.now()-started,step,run.st.get(n.id)?.read())
     if(!before&&simulating())owned=true
     if(!simulating())owned=false
     if(step)break
@@ -489,6 +555,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   ...(owner?{robot:{id:owner.object.uuid,label:owner.label,kind:owner.kind,linked:!!owner.object.userData.robotFlow}}:{})})
  function action(k,p={}){
   if(k==='get')return {graph,...state()}
+  if(k==='st'){openST();return state()}
   if(k==='stop'){halt();return state()}
   if(playing&&k!=='open')throw Error('Detén antes el flujo.')
   if(k==='line'||k==='deposit'||k==='operario'||k==='previous'||k==='r03'||k==='panda'||k==='camera'||k==='impact'){
@@ -517,6 +584,16 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   return state()
  }
  function handle(k){
+  if(k==='st')return openST()
+  if(k==='editST'){
+   if(playing||$('#changeKind')?.value!=='flow.st')return
+   try{
+    const params=JSON.parse($('#nodeArgs').value)
+    if(!params||typeof params!=='object')throw Error(tr('Revisa los parámetros.','Check the parameters.'))
+    return openST({node:{id:selected,params}})
+   }catch(error){$('#nodeErr').textContent=error.message}
+   return
+  }
   if(k==='hide')return open(false)
   if(k==='size'){host.classList.toggle('max');fit();return}
   if(k==='fit')return fit()
@@ -553,10 +630,11 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
      if(params.inputs!=null&&(Array.isArray(params.inputs)||typeof params.inputs!=='object'))throw Error('Revisa el objeto JSON de entradas.')
     }
     if(as&&!identifier(as))throw Error('Nombre de variable incorrecto.')
-    Object.assign(n,{params,as,command,label:$('#nodeLabel').value.trim()});if(!branch(n))delete n.otherwise
+    const label=$('#nodeLabel').value.trim()
+    Object.assign(n,{params,as,command,label:label===nodeLabel(n)?n.label||'':label});if(!branch(n))delete n.otherwise
     if($('#entryNode').checked)graph.start=selected
     pop.hidden=true;invalidate()
-   }catch(e){$('#nodeErr').textContent=e.message}
+   }catch(e){$('#nodeErr').textContent=stError(e.message,tr(false,true))}
    return
   }
   if(k==='add'||k==='menu'){
@@ -633,8 +711,11 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }catch(error){notice(error.message)}
  }
  document.addEventListener('easy-twin-language',()=>{
-  if(owner){context();draw()}
+  lab?.language();tourLab?.language()
+  const key=$('#changeKind')?.value
+  if(key&&$('#nodeHint'))$('#nodeHint').textContent=tr(catalog[key].note,helpEN[key]||translate(catalog[key].note))
+  if(!host.hidden){context();draw()}
  })
  new ResizeObserver(()=>{if(!host.hidden)fit()}).observe(board)
- return {open,action,status:state,robot,refresh,reset,get owner(){return owner?.object}}
+ return {open,openST,closeST,action,status:state,robot,refresh,reset,get owner(){return owner?.object}}
 }

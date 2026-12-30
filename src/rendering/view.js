@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {SoftwareViewer} from './software.js'
+import {Selection} from './selection.js'
 import {Lighting} from './lighting.js'
 import {disposeWaterBuffer} from '../physics/fluids/water-optics.js'
 import {LiveRays} from './live-rays.js'
@@ -67,11 +68,8 @@ export class Viewer{
   this.ao.renderOrder=2
   this.scene.add(this.grid,this.lights,this.floor,this.ao)
   this.ray=new T.Raycaster();this.mode='translate';this.shade='material';this.space='world'
-  this.selection=new T.Group();this.scene.add(this.selection)
-  this.outline=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,transparent:true,
-    uniforms:{res:{value:new T.Vector2()}},
-    vertexShader:`uniform vec2 res;void main(){ vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); vec3 n=normalMatrix*normal; p.xy+=normalize(n.xy+vec2(.00001))*p.w*2.7/res;p.z+=.00003*p.w;gl_Position=p;}`,
-    fragmentShader:'void main(){gl_FragColor=vec4(1.,.51,.14,.93);}'})
+  this.selectionProxy=new WeakMap()
+  this.selection=new Selection(this.selectionProxy)
   this.neutral=new T.MeshStandardMaterial({color:'#adb4be',roughness:.65,side:T.DoubleSide})
   this.wire=new T.MeshBasicMaterial({color:'#bdc7d7',wireframe:true,transparent:true,opacity:.44})
   this.camera=new T.PerspectiveCamera(33,1,.01,1000)
@@ -117,7 +115,7 @@ export class Viewer{
   const c=this.camera
   if(c.isPerspectiveCamera)c.aspect=w/h
   else {c.top=this.orthoH;c.bottom=-c.top;c.right=c.top*w/h;c.left=-c.right}
-  c.updateProjectionMatrix();this.outline.uniforms.res.value.set(w,h);this.invalidate()
+  c.updateProjectionMatrix();this.invalidate()
  }
  load(doc){
   disposeWaterBuffer(this.renderer)
@@ -197,17 +195,8 @@ export class Viewer{
   this.invalidate()
  }
  select(o,parts=null){
-  this.selected=o;this.selectedParts=parts;this.selection.clear()
-  if((parts||o&&!o.userData.joint)&&!this.locked){
-   const seen=new Set()
-   for(const part of parts||[o])part.traverseVisible(m=>{
-    if(!m.isMesh||m.isSkinnedMesh||!m.geometry.attributes.normal||this.selection.children.length>150)return
-    if(seen.has(m))return
-    seen.add(m)
-    const a=new T.Mesh(m.geometry,this.outline);a.source=m;a.matrixAutoUpdate=false;a.frustumCulled=false
-    a.renderOrder=3;this.selection.add(a)
-   })
-  }
+  this.selected=o;this.selectedParts=parts
+  this.selection.set(this.locked?[]:parts||(o&&!o.userData.joint?[o]:[]))
   this.setTool(this.mode)
  }
  setTool(mode){
@@ -230,17 +219,25 @@ export class Viewer{
   return enabled
  }
  invalidate(){this.dirty=true}
- draw(){
-  if(!this.dirty)return
-  this.dirty=false
+ draw({selection=true}={}){
+  if(selection&&!this.dirty)return
+  this.dirty=!selection
   this.root.updateMatrixWorld(true)
   this.lighting.sync()
-  for(const o of this.selection.children)o.matrix.copy(o.source.matrixWorld)
-  if(this.liveRays&&this.shade!=='wire'){
-   try{this.livePass.draw(this)}
-   catch(e){this.setLiveRays(false);console.warn('Se desactivaron los rayos del visor.',e);this.renderer.render(this.scene,this.camera)}
-  }else this.renderer.render(this.scene,this.camera)
+  const helper=this.tr.getHelper(),show=helper.visible,enabled=this.selection.visible
+  if(!selection)helper.visible=this.selection.visible=false
+  try{
+   this.selection.sync()
+   if(this.liveRays&&this.shade!=='wire'){
+    try{this.livePass.draw(this)}
+    catch(e){this.setLiveRays(false);console.warn('Se desactivaron los rayos del visor.',e);this.renderer.render(this.scene,this.camera)}
+   }else this.renderer.render(this.scene,this.camera)
+   if(!this.software)this.selection.draw(this)
+  }finally{
+   if(!selection){helper.visible=show;this.selection.visible=enabled}
+  }
   this.axes()
+  this.syncSnap?.()
  }
  axes(){
   const el=document.querySelector('#axes')

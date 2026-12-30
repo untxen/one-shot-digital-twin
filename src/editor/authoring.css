@@ -1,3 +1,6 @@
+html[data-starting] body{visibility:hidden}
+html[data-starting]::before{content:'Loading Easy Twin…';display:grid;place-items:center;position:fixed;inset:0;background:#191a1e;color:#d1d5de;font:500 14px Inter,Arial,sans-serif}
+html[lang=es][data-starting]::before{content:'Cargando Easy Twin…'}
 .tabs button[data-act=add]{color:#ffac80;padding:3px 5px;background:#ff823f15;font-weight:600;gap:3px;font-size:12px}
 #left .tabs{gap:9px;padding-inline:9px}
 #left .tabs button{white-space:nowrap;flex-shrink:0}

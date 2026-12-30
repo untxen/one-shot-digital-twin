@@ -1,9 +1,14 @@
+import {galleryEnglish} from './gallery-en.js'
+const inEnglish=()=>globalThis.document?.documentElement?.lang==='en'
 export const gallery=[
  ['Physical AI','pinza-flexible','Pinza flexible','Observa cómo los dedos se adaptan al anillo. Cambia de herramienta desde Propiedades.','?panel=panda&mode=formas&tool=flex&detail=1'],
  ['Física','apilado-cajas','Apilado de cajas','Apila hasta seis cajas y mide el pliegue permanente de la inferior.','?panel=soft&mode=stack'],
  ['Física','amortiguadores','Amortiguadores','Cambia la velocidad del motor y compara la fuerza transmitida por los apoyos.','?panel=soft&mode=isolation'],
  ['Physical AI','r03-local','R03 · Visión y movimiento local','Pulsa «Conectar GPU» en la web para ejecutar Cosmos y cuRobo en tu PC. Gira la caja y sigue a R03 hasta el palé en la Línea 07.','?demo=factory&panel=r03&play=0'],
  ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','?panel=panda&mode=mezcla'],
+ ['Fábrica','shipping-loads','Palés y cajas en expedición','Compara la colocación de las cargas y localiza la caja que sobresale en la última fila.','?demo=factory&detailView=loads&play=0'],
+ ['Fábrica','pet-outfeed','Botellas a la salida','Observa el giro de las etiquetas y la separación de las botellas. Pulsa Espacio para seguir su recorrido.','?demo=factory&detailView=bottles&play=0'],
+ ['Editor 3D','snap-objects','Ajustar una tapa a un tubo','Elige el centro o un punto del borde y comprueba la posición antes de aplicar el ajuste.','?demo=snap'],
  ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],
  ['Fábrica','paseo','Paseo en primera persona','Haz clic para mirar con el ratón, camina con WASD y visita siete zonas de la nave.','?walk=1'],
  ['Fábrica','guia-voz','Guía de voz con Copilot','Pulsa V durante el paseo individual para preguntar por la máquina que miras. En el editor local puedes usar Codex o Claude Code.','?walk=1&guide=1'],
@@ -70,7 +75,7 @@ export const gallery=[
 ]
 const plain=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const searchIndex=gallery.map(([group,id,title,note])=>plain([
- group,id,title,note,
+ group,id,title,note,...galleryEnglish[id],
  id==='pinza-flexible'?'end effector end-effector n-factor n factors efector final gripper robotiq hand-e dedos herramienta herramientas catálogo pinzas vacío ventosa':'',
  id==='apilado-cajas'?'stack cartons boxes folding load deformation cardboard carga cartón palé aplastamiento':'',
  id==='amortiguadores'?'vibration mounts machine isolation damper motor vibraciones muelles apoyos aislamiento':'',
@@ -82,10 +87,12 @@ const searchIndex=gallery.map(([group,id,title,note])=>plain([
  ({'flujo-persona':'workflow humanoide',workflow:'workflow ST',alcance:'radio fanuc reach',transporte:'conveyor cinta',catalogo:'nvidia catálogo hugging face',agua:'líquido',protocolos:'comunicaciones OPCUA',visita:'multijugador compartir webrtc'})[id]||''
 ].join(' ')))
 export function mountGallery({host,icon,esc,openSoft,openPanda}){
+ const content=([group,id,name,note,url])=>inEnglish()?[group,id,...galleryEnglish[id],url]:[group,id,name,note,url]
+ const href=to=>to.startsWith('?')&&globalThis.document?.documentElement?.lang?to+'&lang='+(inEnglish()?'en':'es'):to
  const categories=[...new Set(['Todo','Fábrica','Seguridad',...gallery.map(([c])=>c)])]
  let category='Todo',selected=-1,query='',scroll=0
  const photo=(id,name)=>`<img loading="lazy" decoding="async" src="./gallery-${id}.jpg" alt="${esc(name)}">`
- const link=(to,label='Abrir demo')=>`<a href="${esc(to)}" rel="noopener noreferrer" target="_blank">${esc(label)} ${icon('ArrowUpRight',14)}</a>`
+ const link=(to,label='Abrir demo')=>`<a href="${esc(href(to))}" rel="noopener noreferrer" target="_blank">${esc(label)} ${icon('ArrowUpRight',14)}</a>`
  const related=new Map([
   ['?share=1',['https://github.com/untxen/one-shot-digital-twin/blob/main/docs/VISITAS.md','Ver guía']],
   ['?g2=1',['?panel=clamp','Ver anclajes']],
@@ -103,16 +110,16 @@ export function mountGallery({host,icon,esc,openSoft,openPanda}){
  function cards(){
   const words=plain(query).trim().split(/\s+/)
   let count=0
-  const items=gallery.map(([c,id,name,note,url],i)=>{
+  const items=gallery.map(content).map(([c,id,name,note,url],i)=>{
    if((category!=='Todo'&&category!==c)||!words.every(w=>searchIndex[i].includes(w)))return ''
    count++
-   return `<section><button class="galleryShot" data-gallery="${i}" aria-label="Ampliar ${esc(name)}">${photo(id,name)}</button>
+   return `<section><button class="galleryShot" data-gallery="${i}" aria-label="${inEnglish()?'Enlarge':'Ampliar'} ${esc(name)}">${photo(id,name)}</button>
     <div><h3>${esc(name)}</h3><p>${esc(note)}</p>${launch(url)}</div></section>`
   }).join('')
   return {count,items:items||'<div class="galleryEmpty"><h3>No hay demos con estos filtros</h3><p>Prueba otra palabra o busca en todas las categorías.</p><button class="btn muted" data-filter="Todo" data-reset="1">Ver todas las demos</button></div>'}
  }
  function draw(){
-  const item=gallery[selected]
+  const item=gallery[selected]&&content(gallery[selected])
   const {count,items}=item?{}:cards()
   host.innerHTML=`<div class="title">${icon('Images',18,'#ff934c')} Galería de Easy Twin <div class="grow"></div>${item?'<button data-gallery="-1">'+icon('ArrowLeft')+' Volver</button>':''}<button data-close aria-label="Cerrar galería">${icon('X')}</button></div>`+
    (item?`<div class="galleryDetail">${photo(item[1],item[2])}<div><h3>${esc(item[2])}</h3><p>${esc(item[3])}</p>${launch(item[4])}</div></div>`:
@@ -147,6 +154,7 @@ export function mountGallery({host,icon,esc,openSoft,openPanda}){
   }
   draw()
  }
+ globalThis.document?.addEventListener?.('easy-twin-language',()=>{if(host.open)draw()})
  return (filter='Todo')=>{
   selected=-1;category=categories.includes(filter)?filter:'Todo';query='';scroll=0
   draw();if(!host.open)host.showModal()

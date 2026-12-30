@@ -2,6 +2,7 @@ import {Group,MathUtils,Vector3} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {createPerson,personSpeed,posePerson} from '../../people/person.js'
 import {shippingLabel} from './shipping.js'
+import {cartonMatrix} from './carton-placement.js'
 import {animateStackerWheels} from './driver-kinematics.js'
 import {applyAt} from '../../scene/animation.js'
 import {warehousePallet} from './pallets.js'
@@ -169,10 +170,11 @@ function cargo(store,source,lot,rows){
  group.userData.shipping=[]
  for(const i of [-1,1])for(const j of [-1,1])for(let n=0;n<rows;n++){
   shippingLabel({put},group,{x:i*.286,y:j*.188,z:.144+n*.321,w:.548,d:.357,h:.319,serial:++serial,brand:true})
+  prints.at(-1).applyMatrix4(cartonMatrix(source,i,j,n,rows,i*.286,j*.188,.548,.357))
  }
  group.getObjectByName('Geo_ink').geometry=mergeGeometries(prints)
  const height=rows*.321/2
- Object.assign(group.userData.body,{mode:'kinematic',mass:rows*40,half:[.56,.367,height],offset:[0,0,.144+height]})
+ Object.assign(group.userData.body,{mode:'kinematic',mass:rows*40,half:[.597,.397,height],offset:[0,0,.144+height]})
  // Keep the two fork pockets open in the collision representation as well.
  const base=group.getObjectByName('SimReady_Pale')
  const deck=store.getObjectByName('Carga_R03').getObjectByName('SimReady_Pale')

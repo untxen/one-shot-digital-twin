@@ -1,4 +1,5 @@
 import {studio,studios} from '../rendering/lighting.js'
+import {visitLocale} from './language.js'
 const key='easy-twin.lighting.1'
 export const adjustments=[
  ['ev','Exposición',-3,2,.05,' EV'],['key','Luz de ventanas',0,6,.05,''],
@@ -44,7 +45,7 @@ export function walkLights({hud,icon,view,free,closeOther}){
  <small role="status"></small><div><button data-original>Restablecer</button><button data-save>Guardar como inicio</button></div>`
  hud.append(panel)
  const get=s=>panel.querySelector(s),status=get('small'),shadow=get('input[type="checkbox"]')
- const text=(k,v)=>Number(v.toFixed(3)).toLocaleString('es-ES')+adjustments.find(a=>a[0]===k)[5]
+ const text=(k,v)=>Number(v.toFixed(3)).toLocaleString(visitLocale())+adjustments.find(a=>a[0]===k)[5]
  const note=()=>{status.textContent=view.software||view.low?'Sombras simplificadas en el modo actual.':'Solo cambia tu vista durante este paseo.'}
  function render(){
   const g=view.previewLighting

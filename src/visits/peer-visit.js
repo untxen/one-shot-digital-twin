@@ -11,7 +11,13 @@ const local=u=>u.hostname==='127.0.0.1'||u.hostname==='localhost'
 const test=u=>local(u)&&u.searchParams.get('testpeer')==='1'
 const root=u=>u.origin+u.pathname
 const role=(host,loop,ticket)=>'p2p:'+(host?'host':'guest')+':'+(loop?'local':'web')+':'+ticket
-const address=(base,loop,ticket)=>base+'?walk=1'+(loop?'&testpeer=1':'')+'#room='+ticket
+// Keep an explicit language choice when opening a local tab. Invitations
+// remain language-neutral so each browser can use its own preference.
+function language(u){
+ const lang=u.searchParams.get('lang')
+ return lang==='en'||lang==='es'?'&lang='+lang:''
+}
+const address=(base,loop,ticket,lang='')=>base+'?walk=1'+(loop?'&testpeer=1':'')+lang+'#room='+ticket
 
 // A link alone cannot authorize running a host. Only this user gesture sets a
 // single-use grant in the new same-origin tab. The editor keeps its own state.
@@ -19,7 +25,7 @@ export function openHostRoom(win=window){
  if(win.navigator.userActivation?.isActive===false||win.top!==win.self)throw Error('Abre Easy Twin directamente y pulsa Compartir visita.')
  if(!win.isSecureContext||!win.RTCPeerConnection)throw Error('Este navegador no permite WebRTC. Abre el enlace HTTPS en Chrome, Edge o Firefox.')
  const source=new URL(win.location.href)
- const target=root(source)+'?walk=1&room=host'+(test(source)?'&testpeer=1':'')
+ const target=root(source)+'?walk=1&room=host'+(test(source)?'&testpeer=1':'')+language(source)
  const popup=win.open('about:blank','_blank')
  if(!popup)throw Error('Permite que Easy Twin abra una pestaña para la visita y vuelve a pulsar Compartir.')
  try{
@@ -42,7 +48,7 @@ export function guestRoomURL(text,here=location.href){
  const ticket=u?.hash.slice(6)
  if(!u||(!loop&&u.protocol!=='https:')||u.username||u.password||!u.hash.startsWith('#room=')||!format.test(ticket)||u.searchParams.get('walk')!=='1')
   throw Error('Pega la invitación completa de una sala creada desde Compartir visita.')
- return address(root(own),loop,ticket)
+ return address(root(own),loop,ticket,language(own))
 }
 
 // null = normal editor, '' = a malformed/expired invitation (never open the
@@ -53,7 +59,7 @@ export function readPeerVisit(win=window){
  const mode=u.searchParams.get('room'),loop=test(u)
  if(!mode&&!fragment.has('room'))return null
  const host=mode==='host'&&!fragment.has('room')
- const clean=u.pathname+'?walk=1&room='+(host?'host':'guest')+(loop?'&testpeer=1':'')
+ const clean=u.pathname+'?walk=1&room='+(host?'host':'guest')+(loop?'&testpeer=1':'')+language(u)
  if(u.hash||u.pathname+u.search!==clean)win.history.replaceState(null,'',clean)
  if(u.searchParams.get('walk')!=='1')return ''
  if(host){

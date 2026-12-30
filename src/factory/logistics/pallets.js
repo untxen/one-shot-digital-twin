@@ -3,6 +3,7 @@ import {applyAt} from '../../scene/animation.js'
 import {buildDriver,stackerWheels} from './driver.js'
 import {hitchPose,truckHitch} from './driver-kinematics.js'
 import {createClamp} from '../../physics/clamp.js'
+import {palletPlacement} from './pallet-placement.js'
 
 // The two cells share one schedule, with R02 delayed by 60 frames. There is
 // one physical stacker per cell and no hand-off between inbound/outbound rigs.
@@ -259,7 +260,12 @@ export function buildPallets(api){
    lettering(i>0?dock+'  OUT':'STOCK  '+id,u,v+sign*.995,paint+.00025,1.22,.195,'white','floor')
   }
   const buffer=cell('Reserva_'+id,x-bay,sign*pivot,ground,warehouse)
-  for(let i=0;i<4;i++)source('pallet',id+'_0'+(6-i),0,0,i*spacing,pi/2-sign*pi/2,1,buffer)
+  // Only the four stationary decks have placement tolerance. The fifth
+  // follows the measured fork centreline and retains its exact lift keys.
+  for(let i=0;i<4;i++){
+   const name=id+'_0'+(6-i),{dx,dy,yaw}=palletPlacement(name,'reserve')
+   source('pallet',name,dx,dy,i*spacing,pi/2-sign*pi/2+yaw,1,buffer)
+  }
   collider(buffer,'fixed',48)
   own(buffer);shadow(0,0,0,1.48,1.91)
   const full=loadedPallet('Carga_'+id,x,y,.005,3,store,true,-sign)

@@ -1,13 +1,12 @@
 import {english} from './english.js'
+import {languageKey as key,initialLanguage,setLanguage,validLanguage as valid} from '../physical/language.js'
 
 // The editor builds a number of panels lazily. Keep their source strings in
 // weak references so that switching languages does not rebuild the scene,
 // lose focus, restart a simulation, or retain discarded DOM subtrees.
-const key='easy-twin.language'
 const originals=new WeakMap()
 const attrs=['title','aria-label','placeholder','alt','data-prompt']
 const skip='script,style,pre,code,canvas,[contenteditable=true],[translate=no],#filename,#tree .row,#crumb,#cpContext,#cpChat .cpMsg,#cpChat details,#results .asset strong,.jointfield,#tcp,[data-lamp],:is(#ja,#jb,#newa,#newb) option:not([value=""]),#preset option[value="-1"],[data-act^="sel-"],[data-act^="cam-"],#flowActor option[value]:not([value=""]):not([value=":manual"]),#cpModel,#cpCode,#cpKey code,#photoPending span'
-const valid=lang=>lang==='en'||lang==='es'
 export function originalText(el){
  const node=el.firstChild,entry=originals.get(node)?.text
  return entry?.output===el.textContent?entry.source:el.textContent
@@ -18,8 +17,21 @@ export function translate(text){
  const value=text.trim()
  let out=direct(value)
  if(out===value){
-  out=value.replace(/^Eje ([XYZ]) · (Metros|Centímetros|Milímetros)$/,(_,axis,unit)=>axis+' axis · '+({Metros:'Meters',Centímetros:'Centimeters',Milímetros:'Millimeters'})[unit])
-   .replace(/^(\d+) mallas\s+·\s+([\d.]+) triángulos$/,(_,a,b)=>a+' meshes · '+b.replaceAll('.',',')+' triangles')
+  out=value
+   .replace(/^([\d.,]+) L · (.+)$/,(_,n,state)=>n.replace(',','.')+' L · '+direct(state))
+   .replace(/^(-?\d+),(\d+)(°| m| cm| mm| m\/s²?| L| %)$/,'$1.$2$3')
+   .replace(/^(\d+ fps · \d+),(\d+×)$/,'$1.$2')
+   .replace(/^Página (\d+)$/,'Page $1')
+   .replace(/^(Objeto|Ancla) ([XYZ])$/,(_,k,axis)=>direct(k)+' '+axis)
+   .replace(/^(\d+) anclajes?$/,(_,n)=>n+(n==='1'?' attachment':' attachments'))
+   .replace(/^Fresado · canal (\d+)$/,'Milling · slot $1')
+   .replace(/^Pasada (\d+\/\d+)$/,'Pass $1')
+   .replace(/^Señales · (\d+)$/,'Signals · $1')
+   .replace(/^(\d+) de (\d+) conexiones vinculadas$/,'$1 of $2 connections linked')
+   .replace(/^(\d+) conductores$/,'$1 wires')
+   .replace(/^Mostrar más · (\d+) restantes$/,'Show more · $1 remaining')
+   .replace(/^Eje ([XYZ]) · (Metros|Centímetros|Milímetros)$/,(_,axis,unit)=>axis+' axis · '+({Metros:'Meters',Centímetros:'Centimeters',Milímetros:'Millimeters'})[unit])
+   .replace(/^(\d+) mallas\s+·\s+([\d.]+) triángulos$/,(_,a,b)=>a+(a==='1'?' mesh':' meshes')+' · '+Number(b.replaceAll('.','')).toLocaleString('en-US')+' triangles')
    .replace(/^Reproducir a ([\d,]+×)$/,(_,speed)=>'Play at '+speed.replace(',','.'))
    .replace(/^Luz · (.+)$/,(_,type)=>'Light · '+direct(type))
    .replace(/^Impactos · /,'Impacts · ')
@@ -81,8 +93,6 @@ export function mountLanguage(){
  if(!selector)return
  const page=new URL(location.href)
  const requested=page.searchParams.get('lang')
- let stored
- try{stored=localStorage.getItem(key)}catch{}
  const observer=new MutationObserver(records=>{
   for(const record of records){
    if(!record.target.isConnected)continue
@@ -109,7 +119,7 @@ export function mountLanguage(){
   observer.disconnect()
   selector.value=lang
   document.documentElement.lang=lang
-  if(persist)try{localStorage.setItem(key,lang)}catch{}
+  if(persist)setLanguage(lang)
   if(page.searchParams.has('lang')&&page.searchParams.get('lang')!==lang){
    page.searchParams.set('lang',lang)
    try{history.replaceState(history.state,'',page)}catch{}
@@ -119,6 +129,6 @@ export function mountLanguage(){
   document.dispatchEvent(new Event('easy-twin-language'))
  }
  selector.onchange=()=>set(selector.value,true)
- window.addEventListener('storage',e=>{if(e.key===key&&valid(e.newValue))set(e.newValue,false)})
- set(valid(requested)?requested:valid(stored)?stored:'es',valid(requested))
+ window.addEventListener('storage',e=>{if(!valid(requested)&&e.key===key&&valid(e.newValue))set(e.newValue,false)})
+ set(initialLanguage(page.search),false)
 }

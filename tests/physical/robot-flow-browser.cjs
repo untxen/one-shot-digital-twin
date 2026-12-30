@@ -25,7 +25,7 @@ const base='https://untxen.github.io/one-shot-digital-twin/'
   const act=key=>page.locator('[data-act="'+key+'"]').first().click()
   async function find(name){
    await page.fill('#filter',name)
-   await page.locator('#tree .row span').filter({hasText:name}).first().click()
+   await page.locator('#tree .row span').filter({hasText:name==='Brazo_robotico'?/Robot arm|Brazo_robotico/:name}).first().click()
    await act('robotFlow')
   }
   async function step(n){

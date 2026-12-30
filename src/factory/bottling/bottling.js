@@ -50,15 +50,41 @@ export function lineStatus(frame){
  const phase=t<3?'Posicionamiento':t<43?'Dosificación':t<45?'Cierre de válvulas':t<74?'Avance de cinta':'Transferencia'
  return {phase,fill:dose,jet,heads:3,cycle:step+1,bottles:(step+Number(t>=43))*3,speed:6*u*(1-u)*stroke*fps/travel}
 }
-export function bottlePose(group,lane,frame){
+// Each physical bottle keeps its own seating error and angular registration.
+// The second cohort repeats the first at the loop seam, irrespective of how
+// often playback seeks backwards or the drive changes speed or direction.
+function makeSeats(){
+ let state=1783
+ const signed=()=>{
+  state=(Math.imul(state,1664525)+1013904223)>>>0
+  return state/2147483648-1
+ }
+ return Array.from({length:3*n},()=>({
+  yaw:Math.PI*signed(),dx:.0036*signed(),dy:.018*signed(),turn:.18*signed()
+ }))
+}
+const seats=makeSeats()
+// Guides register the necks for rinse, dosing, capping and pickup. Keep
+// both adjacent indices aligned through the narrow label rollers as well.
+const free=station=>+(station>0&&station<n&&station!==5&&station!==9&&(station<11||station>14))
+function rowPose(group,frame){
  const pickup=(n-group)*period
  if(frame>=pickup){
   const {x,y,z,pitch}=carriage(Math.min(34,Math.max(6,frame-pickup)),(n-group)%2)
-  return {x:x+(lane-1)*pitch,y,z,yaw:0,fill:1,jet:0}
+  return {x,y,z,pitch,freedom:0,fill:1,jet:0}
  }
  const {step,t,jet,dose}=timing(frame),at=group+step
- const progress=Math.max(0,Math.min(n,at+indexer.offset(t)/stroke))
- return {x:coord(progress)+ports[lane],y:0,z:deck,yaw:0,fill:at===9?dose:+(at>9),jet:at===9?jet:0}
+ const u=indexer.offset(t)/stroke,progress=Math.max(0,Math.min(n,at+u))
+ const freedom=free(at)*(1-u)+free(at+1)*u
+ return {x:coord(progress),y:0,z:deck,pitch,freedom,fill:at===9?dose:+(at>9),jet:at===9?jet:0}
+}
+function pocket(group,lane,row){
+ const seat=seats[3*((group+n)%n)+lane]
+ return {x:(lane-1)*row.pitch+seat.dx*row.freedom,y:seat.dy*row.freedom,yaw:seat.yaw+seat.turn*row.freedom}
+}
+export function bottlePose(group,lane,frame){
+ const row=rowPose(group,frame),offset=pocket(group,lane,row)
+ return {x:row.x+offset.x,y:row.y+offset.y,z:row.z,yaw:offset.yaw,fill:row.fill,jet:row.jet}
 }
 
 // One cohort already on the line and one entering the enclosed blower. Their
@@ -77,22 +103,33 @@ function batches({cell,bottling,bottles,animate}){
   const enter=-i*period,pickup=(n-i)*period
   const leave=Math.floor(pickup/150)*150+136
   const samples=[enter-1,enter,pickup,...interval(pickup+6,pickup+34),leave-1,leave]
+  const drift=[]
   for(let f=Math.max(0,enter);f<Math.min(end,pickup);f+=period){
-   for(let t=hold;t<hold+travel;t+=2)samples.push(f+t)
+   // Sample densely under peak acceleration so tray interpolation and
+   // individual longitudinal offsets together stay below 6 mm.
+   for(let t=0;t<travel;t++)if(t<6||t>travel-7||t%2===0)samples.push(f+hold+t)
    samples.push(f+hold+travel)
+   // A parent tray stays on the solved encoder path. Only changes in
+   // registration need child keys. The same tracks travel to external USD.
+   const station=i+f/period
+   if(free(station)!==free(station+1)){
+    for(let t=hold;t<hold+travel;t+=3)drift.push(f+t)
+    drift.push(f+hold+travel)
+   }
   }
   keys(tray,samples,f=>{
    const size=f<enter||f>=leave?small:1
-   const {x,y,z}=bottlePose(i,1,f)
+   const {x,y,z}=rowPose(i,f)
    return [x,z,[size,size,size],y]
   })
   const capTime=(11-i)*period,labelTime=(13-i)*period
   for(let j=0;j<3;j++){
    const bottle=cell('PET_'+(j+1),ports[j],0,0,tray)
    bottle.scale.setScalar(scale)
-   if(j!==1&&pickup<end)keys(bottle,interval(pickup+14,pickup+25),f=>{
-    const spread=bottlePose(i,j,f).x-bottlePose(i,1,f).x
-    return [spread,0,[scale,scale,scale]]
+   const spacing=j!==1&&pickup<end?interval(pickup+14,pickup+25):[]
+   keys(bottle,[...drift,...spacing],f=>{
+    const {x,y,yaw}=pocket(i,j,rowPose(i,f))
+    return [x,0,[scale,scale,scale],y,yaw]
    })
    bottles.fill(bottle,f=>bottlePose(i,j,f),{end,fps,nozzle:.485})
    if(capTime<end){

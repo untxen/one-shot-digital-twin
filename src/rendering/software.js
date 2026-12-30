@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shadeSelection} from './selection.js'
 // Lightweight z-buffer for machines without WebGL2. Geometry stays in the same scene.
 export class SoftwareViewer{
  constructor(view){
@@ -26,6 +27,7 @@ export class SoftwareViewer{
   }
   const pixels=ctx.getImageData(0,0,w,h),buf=pixels.data
   const depth=new Float64Array(w*h).fill(Infinity)
+  const mask=v.selection?.visible&&v.selection.labels?.size?new Uint8Array(w*h):null
   const lighting=[v.key,v.fill,v.rim,...v.lighting.units.values()].filter(l=>l.visible&&l.intensity>0).slice(0,18)
   const am=scene.environmentIntensity*.43
   const pos=new T.Vector3(),normal=new T.Vector3(),sun=new T.Vector3(),p1=new T.Vector3(),p2=new T.Vector3()
@@ -38,6 +40,7 @@ export class SoftwareViewer{
   // original z-buffer and discard collapsed or offscreen moulds up front.
   const draw=(o,pet=false)=>{
    if(!o.isMesh||!o.geometry.attributes.position)return
+   const label=mask?v.selection.labels.get(o)||0:0
    if(frustum&&o.frustumCulled&&!frustum.intersectsObject(o))return
    if(!pet&&o.material?.transparent&&o.material.opacity<.21&&!o.userData.flexible){
     if(o.material.userData?.bottleOptics==='pet'&&o.matrixWorld.getMaxScaleOnAxis()>.0001&&
@@ -87,6 +90,7 @@ export class SoftwareViewer{
      const n=py*w+px,zp=z+i*(z1-z)+k*(z2-z)
      if(zp>=depth[n])continue
      depth[n]=zp
+     if(mask)mask[n]=label
      if(pet){
       const b=4*n,opacity=alpha+(1-alpha)*buf[b+3]/255,a=alpha/opacity
       buf[b]+=a*(cr-buf[b]);buf[b+1]+=a*(cg-buf[b+1]);buf[b+2]+=a*(cb-buf[b+2]);buf[b+3]=opacity*255
@@ -96,9 +100,10 @@ export class SoftwareViewer{
   }
   for(const subtree of subtrees.filter(Boolean))subtree.traverseVisible(draw)
   for(const o of bottles)draw(o,true)
+  if(mask)shadeSelection(buf,mask,depth,w,h,w/(v.host?.clientWidth||w))
   ctx.putImageData(pixels,0,0)
   const obj=v.tr?.object
-  if(obj&&obj.visible&&!v.wiringOnly){
+  if(obj&&obj.visible&&v.selection?.visible!==false&&!v.wiringOnly){
    const origin=obj.getWorldPosition(new T.Vector3()),s=camera.isOrthographicCamera?(camera.top-camera.bottom)/camera.zoom*.14:camera.position.distanceTo(origin)*.083
    for(let i=0;i<3;i++){
     const dir=new T.Vector3().setComponent(i,s)

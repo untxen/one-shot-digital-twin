@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Box3,Matrix4,Triangle,Vector3} from 'three'
+import {Box3,Group,Matrix4,Triangle,Vector3} from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
 import {buildPlant} from '../../../src/factory/factory.js'
 import {bottlePose,lineStatus} from '../../../src/factory/bottling/bottling.js'
 import {applyAt} from '../../../src/scene/animation.js'
+import {generate} from '../../../src/openusd/write.js'
 
 const doc=buildPlant(readFileSync('assets/plant/plant.bin')),root=doc.root
 const get=n=>root.getObjectByName(n)
@@ -22,6 +23,8 @@ root.updateMatrixWorld(true)
 // The return path and the carton former are tested in the assembled factory.
 const clearances=[
  ['PET',[-12.72,-.0601,1.0201],[3.86,.0601,1.3202]],
+ ['PET before label',[-12.72,-.0781,1.0201],[-.095,.0781,1.3202]],
+ ['PET beyond label',[1.079,-.0781,1.0201],[3.86,.0781,1.3202]],
  ['Carton blank',[4.067,1.041,1.26001],[4.633,2.14,1.278]],
  ['Packed case',[3.976,-.1785,1.029],[5.53,.1785,1.348]],
  ['Gripped row',[3.05,-.143,1.60],[4.582,.143,1.906]],
@@ -48,6 +51,38 @@ const gantry=get('Portico_encajonado')
 gantry.traverse(o=>{if(o.userData.keys?.length)moving.push(o)})
 const heads=tools.map((d,i)=>gantry.getObjectByName('Cabezal_'+(i+1)))
 const bottles=groups.map(g=>tools.map((d,j)=>g.getObjectByName('PET_'+(j+1))))
+// There is real variation within rows. Registering a neck at a station
+// must never make that bottle lose its orientation at the loop boundary.
+const orientations=new Set(),offsets=[],pitch=[]
+for(let i=1;i<=16;i++)for(let j=0;j<3;j++){
+ const a=bottlePose(i,j,0),b=bottlePose(i-16,j,1200)
+ for(const key of ['x','y','z','yaw']){
+  check(a[key],b[key],1e-10)
+  if(i<16)check(a[key],bottlePose(i,j,42)[key],1e-10)
+ }
+ orientations.add(a.yaw.toFixed(5))
+ offsets.push(a.y)
+ if(j)pitch.push(a.x-bottlePose(i,j-1,0).x)
+}
+assert.equal(orientations.size,48)
+assert.ok(Math.min(...offsets)<-.01&&Math.max(...offsets)>.01)
+assert.ok(Math.min(...pitch)<.326&&Math.max(...pitch)>.33)
+
+// Standard USD time samples must carry all three components of the
+// registration change. Round-trip a bottle heading into the rinse stop.
+const sample=bottles[19][0].clone(false),scene=new Group()
+scene.add(sample)
+const usda=generate({...doc,root:scene,factory:false},false,true)
+assert.match(usda,/xformOp:transform:axis.timeSamples/)
+for(const f of [74,54,45]){
+ const row=usda.split('\n').find(line=>line.trimStart().startsWith(f+': ('))
+ assert.ok(row)
+ const matrix=row.slice(row.indexOf(':')+1).match(/[-+\d.eE]+/g).map(Number)
+ assert.equal(matrix.length,16)
+ applyAt(sample,f)
+ sample.updateMatrix()
+ sample.matrix.elements.forEach((v,k)=>check(matrix[k],v,1e-7))
+}
 for(let f=0;f<=doc.end;f+=.5){
  for(const o of moving)applyAt(o,f)
  const round=Math.min(15,Math.floor(f/75)),t=f-round*75
@@ -69,13 +104,25 @@ for(let f=0;f<=doc.end;f+=.5){
    continue
   }
   for(const [j,m] of bottles[index].entries()){
-   const p=m.position.x+x,location=new Vector3(p,g.position.y,g.position.z)
+   const location=m.getWorldPosition(new Vector3()),p=location.x
    const age=f-(16-i)*75,expected=bottlePose(i,j,f)
    check(p,expected.x,.007)
    check(location.y,expected.y,.001)
    check(location.z,expected.z,.007)
+   const yaw=2*Math.atan2(m.quaternion.z,m.quaternion.w)-expected.yaw
+   check(Math.atan2(Math.sin(yaw),Math.cos(yaw)),0,.002)
    positions.push(location)
-   if(age<=6)centres.push(p)
+   if(age<=6){
+    centres.push(p)
+    if(previous.has(m))assert.ok(p>=previous.get(m)-1e-5,'Bottle moved backwards')
+    previous.set(m,p)
+    assert.ok(Math.abs(location.y)<=.018)
+    if(p>=-.1551&&p<=1.1391)check(location.y,0)
+    if(t<=45&&[0,5,9,11,12,13,14,16].includes(station)){
+     check(p,-12.3+.984*station+tools[j])
+     check(location.y,0)
+    }
+   }
    if(age>=6&&age<=34){
     const head=heads[j],tip=head.getWorldPosition(new Vector3())
     check(tip.distanceTo(location),0)
@@ -86,6 +133,7 @@ for(let f=0;f<=doc.end;f+=.5){
     if(age>=14&&age<=25)assert.ok(location.z>=1.60)
    }
    if(age>=34){
+    check(expected.yaw,bottlePose(i,j,(16-i)*75).yaw)
     check(p,4.18+j*.17)
     check(location.y,(16-i)%2===0?-.082:.082)
     check(location.z,1.034)
@@ -132,7 +180,7 @@ for(let f=0;f<=doc.end;f+=.5){
  }
  if(f%150===120){assert.equal(placed,6);cases++}
  if(f%150===136)assert.equal(placed,0)
- const footprint=new Box3(new Vector3(centres[0]-.058,-.06,1.02),new Vector3(centres.at(-1)+.058,.06,1.3203))
+ const footprint=new Box3(new Vector3(centres[0]-.058,-.0781,1.02),new Vector3(centres.at(-1)+.058,.0781,1.3203))
  const packed=[]
  for(const o of loads){
   applyAt(o,f)
@@ -146,11 +194,17 @@ for(let f=0;f<=doc.end;f+=.5){
  for(let i=0;i<packed.length;i++)for(let j=i+1;j<packed.length;j++){
   assert.ok(!packed[i].intersectsBox(packed[j]),'Outfeed cases overlap at '+f)
  }
+ // Check the actual foot positions after posing the individual bottles.
+ // The live encoder corrects tray interpolation, so run this last.
+ doc.line.step(f)
+ const drive=doc.line.status()
+ assert.equal(drive.contacts,48)
+ assert.equal(drive.blocked,false)
 }
 assert.equal(shots,48)
 assert.equal(lastCount,shots)
 assert.equal(cases,8)
-console.log('PET indexing · 48 fills, 3 nozzles, 16 gripped rows, 8 cases of six, cap registration and 5 swept corridors OK')
+console.log('PET indexing · 48 distinct poses and fills, 3 nozzles, 16 gripped rows, 8 cases of six, USD, cap registration and 7 swept corridors OK')
 
 // A broad swept box cannot distinguish the two right-angle linkages. Check
 // the moving triangles on a full close / return stroke, including both rests.

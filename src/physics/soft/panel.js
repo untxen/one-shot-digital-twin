@@ -63,6 +63,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   let changed=false
   for(const [object,e] of bank)if(!live.has(object)||e.key!==JSON.stringify(configuration(object.userData.softBody))){
    if(run?.entry===e)stop(true)
+   view.selectionProxy?.delete(object)
    e.rig.dispose();bank.delete(object)
    if(e===current){current=undefined;changed=true}
   }
@@ -71,6 +72,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
    const make=config.mode==='stack'?stackRig:config.mode==='isolation'?isolationRig:createSoftRig
    const motion=makeMotion(config),rig=make(motion.display,config)
    rig.root.matrixAutoUpdate=false;root.add(rig.root)
+   view.selectionProxy?.set(object,rig.root)
    const entry={object,motion,rig,config,seconds:0,key:JSON.stringify(config)}
    bank.set(object,entry);tracking(entry)
    view.invalidate()

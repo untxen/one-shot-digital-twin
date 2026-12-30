@@ -1,0 +1,51 @@
+body.snapping #right>:not(#objectSnapPanel,.resize){display:none!important}
+body.snapping #view canvas#stage{cursor:crosshair}
+body.snapping #view :is(.catalogBtn,#tour,#crumb){display:none}
+body.snapping #objectSnap{background:#ff935a26;color:#ffb98a;border-color:#c5804f70}
+#objectSnapPanel{min-height:0;overflow:auto;flex:1;padding:14px 13px 20px;font-size:13px;scrollbar-gutter:stable;background:#202126}
+#objectSnapPanel .snapHeading{display:flex;align-items:center;gap:8px;font-size:15px}
+.snapHeading>svg{color:#ff985e}
+.snapHeading button{margin-left:auto}
+#objectSnapPanel p{color:#adb0be;line-height:1.48;margin:9px 0 12px;font-size:12px}
+#objectSnapPanel .snapCard{--snap:#66dfea;background:#17191e;border-radius:8px;border:1px solid #3c4148;padding:9px;margin:9px 0}
+#objectSnapPanel .snapCard:nth-child(2){--snap:#ffa165}
+#objectSnapPanel .snapCard.picking{border-color:var(--snap)}
+#objectSnapPanel [data-pick]{height:auto;padding:2px;display:flex;width:100%;text-align:left;gap:10px;justify-content:flex-start}
+#objectSnapPanel [data-pick]>b{display:grid;place-items:center;flex:none;width:24px;height:24px;color:#0f1b1f;border-radius:50%;background:var(--snap);font-size:13px}
+#objectSnapPanel [data-pick="1"]>b{border-radius:5px}
+#objectSnapPanel [data-pick] span{display:grid;flex:1;min-width:0;gap:2px}
+#objectSnapPanel [data-pick] strong{overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:550}
+#objectSnapPanel [data-pick] small,#objectSnapPanel [data-pick] svg{color:var(--snap)}
+#objectSnapPanel select{width:100%;margin-top:7px;height:30px;font-size:12px;background:#282c32;border:1px solid #454952;appearance:auto}
+.snapCoords{color:#a7afc1;font:11px/1.5 Consolas,monospace;padding-top:5px}
+#objectSnapPanel .snapActions{display:flex;gap:8px;margin:4px 0 12px}
+#objectSnapPanel .snapActions button,#objectSnapPanel #snapPractice{background:#32353d;flex:1;justify-content:center}
+#objectSnapPanel [data-opposite]{font-size:12px;padding:3px;height:auto;color:#cbd8f3;margin-top:3px}
+#objectSnapPanel label{display:flex;align-items:center;gap:8px;padding:6px 0}
+#objectSnapPanel input{accent-color:#ff9756;width:15px;height:15px}
+#objectSnapPanel .snapError{font-size:12px;color:#ffada2}
+#objectSnapPanel #snapApply{margin:8px 0 15px;display:flex;justify-content:center;width:100%;min-height:34px}
+#objectSnapPanel #snapApply small{opacity:.79}
+#objectSnapPanel details{border-top:1px solid #393c43;padding:12px 0}
+#objectSnapPanel summary{color:#b4c6df;cursor:pointer}
+#tree .row.snapA,#tree .row.snapB{box-shadow:inset 4px 0 #62dce8;background:#3c95a42b}
+#tree .row.snapB{box-shadow:inset 4px 0 #ff9959;background:#d07d332b}
+.snapTool{color:#aadcdf}
+@media(max-width:1360px){#workspaceBar [data-access=camera]{display:none}}
+@media(max-width:1160px){#workspaceBar [data-access=Física]{display:none}}
+@media(max-width:950px){#workspaceBar [data-access=robots]{display:none}}
+@media(max-width:750px){
+ body.snapping main{flex-wrap:wrap}
+ body.snapping #left,body.snapping #view .sim,body.snapping #view .tools,body.snapping #timeline{display:none!important}
+ body.snapping article{height:52%;min-width:100%}
+ body.snapping #right{position:relative;display:flex;height:48%;min-width:100%;inset:auto}
+ body.snapping #right .resize{display:none}
+ #objectSnapPanel{padding:6px 9px}
+ #objectSnapPanel .snapCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ #objectSnapPanel .snapCard{padding:5px;margin:3px 0}
+ #objectSnapPanel p{margin:4px 0}
+ #objectSnapPanel label{display:inline-flex;font-size:12px;margin-right:8px}
+ #objectSnapPanel .snapActions{margin:3px 0}
+ #objectSnapPanel .snapCoords{display:none}
+ #objectSnapPanel #snapApply{position:sticky;bottom:0}
+}

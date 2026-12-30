@@ -1,5 +1,23 @@
 // Spanish is the authored UI. Translate complete labels, never substrings of user data.
+import {programming} from './english-programming.js'
+import {visitEnglish} from './english-visit.js'
+import {panels} from './english-panels.js'
+import {safetyEnglish} from './english-safety.js'
 export const english={
+ ...safetyEnglish,
+ ...panels,
+ 'Palés y cajas · Expedición':'Pallets and cartons · Shipping','Botellas · Salida de línea':'Bottles · Outfeed',
+ 'Ajustar objetos':'Snap objects','Ajustar objetos (Mayús+S)':'Snap objects (Shift+S)','Ajustar':'Snap',
+ 'Simulación activa. Al detener se recupera la pose inicial.':'Simulation running. Stop to restore the initial pose.',
+ ...visitEnglish,
+ ...programming,
+ "Código":"Code",
+ "Herramientas de trabajo":"Workspace tools",
+ "Todas las herramientas":"All tools",
+ "Todas las herramientas (Ctrl+K)":"All tools (Ctrl+K)",
+ "Editar y ejecutar Structured Text":"Edit and run Structured Text",
+ "Guía":"Guide",
+ "Robots":"Robots",
  "Partículas":"Particles",
  "Humo":"Smoke",
  "Repetir impacto":"Replay impact",

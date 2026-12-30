@@ -50,8 +50,8 @@ export function voiceLoop({env=globalThis,ask,speaker,muted=()=>false,onChange=(
      return fail(result.error)
     }
     const normalized=simplify(result.text)
-    if(!normalized||/^(musica|ruido|silencio|subtitulos|gracias por ver el video|aplausos)$/.test(normalized))continue
-    if(/^(?:copilot )?(deja de escuchar|apaga el microfono|terminar conversacion|termina la conversacion|para la conversacion)$/.test(normalized)){halt();return}
+    if(!normalized||/^(musica|ruido|silencio|subtitulos|gracias por ver el video|aplausos|music|noise|silence|subtitles|thanks for watching|applause)$/.test(normalized))continue
+    if(/^(?:copilot )?(deja de escuchar|apaga el microfono|terminar conversacion|termina la conversacion|para la conversacion|stop listening|turn off (?:the )?mic(?:rophone)?|(?:end|stop) (?:the )?conversation)$/.test(normalized)){halt();return}
     if(normalized.length>11&&Date.now()-spokenAt<30000&&last.includes(normalized))continue
     words.push({text:result.text,snapshot})
    }

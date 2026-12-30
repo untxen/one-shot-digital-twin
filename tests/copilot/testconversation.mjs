@@ -152,6 +152,18 @@ for(const worklet of [false,true]){
  }finally{f.loop.stop()}
 }
 
+// English voice commands stop capture locally without asking the assistant.
+for(const command of ['Copilot, stop listening.', 'Turn off the microphone.', 'End conversation.']){
+ const f=fixture({texts:[command]})
+ try{
+  await f.loop.start()
+  f.phrase();await settle()
+  f.checkStopped()
+  assert.equal(f.questions.length,0)
+  assert.deepEqual(f.errors,[])
+ }finally{f.loop.stop()}
+}
+
 // Ignore quiet playback leakage. A louder interruption stops reading before
 // the second transcription. A late speech callback cannot stop the new reply.
 {

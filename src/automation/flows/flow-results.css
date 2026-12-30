@@ -46,6 +46,9 @@
 #flowResult dl{margin:8px 0 0;display:grid;grid-template-columns:fit-content(48%) minmax(0,1fr);gap:4px 10px}
 #flowResult dt{color:#adb3c0}
 #flowResult dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#flowResult .stTrace{margin:12px 0;color:#d4deed}
+#flowResult .stTrace summary{cursor:pointer;color:#beabed}
+#flowResult .stTrace div{font:12px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 @container(max-width:540px){
  #flowResult{position:absolute;inset:0 0 0 auto;z-index:1;width:min(310px,100%);box-shadow:-10px 0 20px #0005}
  #flowResults span{display:none}

@@ -1,3 +1,5 @@
+import {inEnglish,visitorName,visitLocale} from './language.js'
+
 // Room messages are short-lived. The server binds an outgoing message to
 // the peer session visible when Enter was pressed, even across a retry.
 const maxLength=280,maxRecords=40,maxAge=300000
@@ -8,14 +10,14 @@ export function chatText(raw){
  const text=clean(raw)
  return !text||[...text].length>maxLength||/^[\p{Cf}\s]*$/u.test(text)?'':text
 }
-const stamp=new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit'})
 export function createVisitChat({bar,hud,icon,resetKeys}){
+ const stamp=new Intl.DateTimeFormat(visitLocale(),{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
  const button=bar.querySelector('#visitChatButton'),badge=bar.querySelector('#visitUnread')
  const panel=document.createElement('form')
  panel.id='visitChat';panel.hidden=true;panel.autocomplete='off'
  panel.setAttribute('aria-label','Chat de la visita')
  panel.innerHTML=`<div class="visitChatHead">
-  ${icon('MessageSquare',16)}<strong>Chat</strong><bdi id="visitChatWith"></bdi>
+  ${icon('MessageSquare',16)}<strong>Chat</strong><bdi id="visitChatWith" translate="no"></bdi>
   <button type="button" id="visitChatClose" title="Cerrar chat (Esc)" aria-label="Cerrar chat">${icon('X')}</button>
  </div>
  <div id="visitChatLog" role="log" aria-live="polite" aria-label="Mensajes de la visita" tabindex="0"></div>
@@ -42,7 +44,8 @@ export function createVisitChat({bar,hud,icon,resetKeys}){
  function readCount(n){
   unread=n
   badge.hidden=n===0;badge.textContent=n?String(n):''
-  button.title=n?'Chat · '+n+(n===1?' mensaje sin leer':' mensajes sin leer'):'Chat (T o Enter)'
+  const message=inEnglish()?(n===1?' unread message':' unread messages'):(n===1?' mensaje sin leer':' mensajes sin leer')
+  button.title=n?'Chat · '+n+message:'Chat (T o Enter)'
   button.setAttribute('aria-label',n?button.title:'Chat')
  }
  function editor(){
@@ -103,8 +106,9 @@ export function createVisitChat({bar,hud,icon,resetKeys}){
   const row=document.createElement('div')
   row.className=own?'visitChatRow mine':'visitChatRow'
   const who=document.createElement('bdi'),time=document.createElement('time'),body=document.createElement('div')
-  const alias=chatText(item.name)||'Visitante '+item.slot
-  who.textContent=own?alias+' · tú':alias
+  row.setAttribute('translate','no')
+  const alias=visitorName(chatText(item.name),item.slot)
+  who.textContent=own?alias+(inEnglish()?' · you':' · tú'):alias
   time.textContent=stamp.format(new Date(Date.now()-age))
   body.dir='auto';body.textContent=text
   row.append(who,time,body)
@@ -125,7 +129,7 @@ export function createVisitChat({bar,hud,icon,resetKeys}){
    placeholder();editor()
   }
   if(session===null)return
-  const display=chatText(data.peer.name)||'Visitante '+data.peer.slot
+  const display=visitorName(chatText(data.peer.name),data.peer.slot)
   if(name.textContent!==display)name.textContent=display
   const ack=data.chatAck
   if(ack&&queue.length&&ack.id===queue[0].id){

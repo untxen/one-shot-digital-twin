@@ -3,6 +3,11 @@ import {Group,PerspectiveCamera,Scene} from 'three'
 import {createWalkBridge} from '../../src/copilot/pilot.js'
 import {mountWalkPilot,walkSpeech} from '../../src/copilot/walk-pilot.js'
 import {mountWalk} from '../../src/visits/walk.js'
+import {PassThrough} from 'node:stream'
+import {dictate} from '../../server/copilot/dictation.mjs'
+import {transcribe} from '../../src/copilot/dictate.js'
+import {visitorName} from '../../src/visits/language.js'
+import {guestRoomURL,readPeerVisit} from '../../src/visits/peer-visit.js'
 
 // Feed PCM into the exact same controller as the two microphone buttons.
 let mic,utterance,cancelled=0,stopped=0,transcripts=[],errors=[],posts=0
@@ -66,6 +71,33 @@ const unsupported=walkSpeech({env:{},...callbacks})
 assert.ok(!unsupported.canSpeak&&!unsupported.canDictate)
 assert.equal(walkSpeech({env:{...env,location:{hostname:'example.org',protocol:'https:'}},...callbacks}).canDictate,false)
 
+// Exercise the real speech request and route in memory. No server, local
+// microphone, speech engine, language pack or AI connection is needed.
+for(const lang of ['en','es']){
+ const us={localService:true,lang:'en-US'}
+ const dynamic={...env,document:{documentElement:{lang}},speechSynthesis:{...env.speechSynthesis,
+  getVoices:()=>[spanish,{localService:false,lang:'en-US'},{localService:true,lang:'en-GB'},us]},
+  fetch:async(path,{headers,body})=>{
+   assert.equal(path,'/api/dictate')
+   const req=new PassThrough(),res=new PassThrough()
+   req.method='POST'
+   req.headers={...Object.fromEntries(new Headers(headers)),host:'127.0.0.1:4173',origin:'http://127.0.0.1:4173'}
+   req.end(body)
+   res.writeHead=status=>assert.equal(status,200)
+   await dictate(req,res,4173,async(data,signal,language)=>{
+    assert.deepEqual(data,body)
+    return {text:'test',engine:language}
+   })
+   return new Response(res.read())
+  }}
+ const result=await transcribe(Buffer.alloc(8000),undefined,dynamic)
+ assert.deepEqual(result,{text:'test',engine:lang})
+ const spoken=walkSpeech({env:dynamic,...callbacks})
+ spoken.speak('Test.')
+ assert.equal(utterance.voice,lang==='en'?us:spanish)
+ spoken.stop()
+}
+
 const question='¿Qué tengo delante?'
 const info={visible:'Balanza QA',pesoKg:1.63}
 const models=[{id:'one',name:'Modelo A',default:true,efforts:['high'],effort:'high'},
@@ -91,6 +123,7 @@ const first=guide.ask(question,link.selected,t=>delta=t)
 info.visible='Cinta'
 assert.equal(asks[0].effort,'low')
 assert.ok(asks[0].text.includes(question))
+assert.match(asks[0].text,/Responde en español/)
 assert.equal(reads,1)
 await assert.rejects(guide.ask('Duplicada','two'))
 const events=['scene.info','help','factory.walk','object.create','robot.axis','signal.set','workflow.run','model.set','mesh.move'].map((command,id)=>({type:'call',command,id,params:{enabled:false}}))
@@ -103,7 +136,19 @@ assert.equal(responses[0].value.visible,'Balanza QA')
 assert.deepEqual(Object.keys(responses[1].value),['scene.info'])
 assert.equal(responses.length,events.length)
 for(const result of responses.slice(2))assert.match(result.error,/solo lectura/)
+const oldDocument=globalThis.document
+globalThis.document={documentElement:{lang:'en'}}
 const last=guide.ask(question,'one')
+assert.match(asks.at(-1).text,/Answer in English/)
+assert.ok(asks.at(-1).text.endsWith(question))
+assert.equal(visitorName('Visitante 2',2),'Visitor 2')
+assert.equal(visitorName('Escuchar',2),'Escuchar')
+const invite='https://example.test/?walk=1#room='+'a'.repeat(32)+'.'+'b'.repeat(64)
+const href=guestRoomURL(invite,'https://example.test/?lang=en')
+let cleaned
+assert.match(readPeerVisit({location:{href},history:{replaceState(a,b,path){cleaned=path}}}),/^p2p:guest:web:/)
+assert.equal(cleaned,'/?walk=1&room=guest&lang=en')
+globalThis.document=oldDocument
 assert.equal(asks.at(-1).effort,'high')
 stream.enqueue(encode(events))
 guide.close();guide.close()

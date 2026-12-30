@@ -79,6 +79,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   e.cell=cell
   e.anchor=new T.Group();e.anchor.matrixAutoUpdate=false
   e.anchor.add(cell.root);root.add(e.anchor)
+  view.selectionProxy?.set(e.marker,e.anchor)
   track(e)
   e.anchor.updateMatrixWorld(true)
   view.invalidate()
@@ -87,6 +88,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   if(tracking===e)tracking=null
   e.controller?.abort()
   e.anchor?.removeFromParent()
+  view.selectionProxy?.delete(e.marker)
   e.cell?.dispose();bank.delete(e.marker)
  }
  function reset(){

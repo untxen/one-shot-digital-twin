@@ -22,7 +22,7 @@ export function creationMenu(act,shapes,lights,parent){
  section(t('Objetos con física','Physics objects'),[quick[0],...quick.slice(2,5)])+
  section(t('Geometría','Geometry'),shapes.map(([k,l,i])=>['add-'+k,l,i]))+
  section(t('Escena y robótica','Scene & robotics'),[
-  ['add-xform','Grupo','FolderPlus'],quick[5],['joint','Articulación','Waypoints'],['person','Persona…','PersonStanding'],
+  ['snapPractice',t('Tapa y tubo','Lid and tube'),'Cylinder'],['add-xform','Grupo','FolderPlus'],quick[5],['joint','Articulación','Waypoints'],['person','Persona…','PersonStanding'],
   ['addArm',t('Brazo articulado','Articulated arm'),'Bot'],['addPanda','Panda','Bot'],['addStation','FANUC · AI','Bot'],['catalog','SimReady','Boxes']
  ])+
  '<details><summary>'+t('Luces','Lights')+'</summary><div class="addGrid">'+Object.entries(lights).map(([k,[n,,i]])=>act('light-'+k,n,i)).join('')+act('lighting','Iluminación…','Sun')+'</div></details>'+
@@ -42,6 +42,7 @@ export function multiplePanel(items,joinable,{act,esc,label}){
  return '<div class="authorIntro"><h3>'+items.length+t(' seleccionados',' selected')+'</h3>'+
  items.slice(0,8).map((o,i)=>'<div class="pieceName"><strong>'+(items.length===2?'AB'[i]:i+1)+'</strong><span translate="no">'+esc(label(o))+'</span></div>').join('')+
  (items.length>8?'…':'')+
+ (items.length===2?act('objectSnap',t('Ajustar objetos','Snap objects'),'Magnet','wide snapTool'):'')+
  (joinable?act('joint',t('Crear articulación','Create joint'),'Waypoints','wide authorPrimary'):'')+
  '<p>'+t(joinable?'La primera pieza será A y la segunda B. Elige el tipo de unión y dónde anclarla.':'Para unir, marca dos piezas independientes. Los emisores, cámaras y grupos que ya contienen cuerpos no admiten uniones.',
  joinable?'The first part is A and the second B. Choose the joint type and anchor.':'Select two independent parts to join. Emitters, cameras and groups already containing bodies cannot be joined.')+'</p>'+
