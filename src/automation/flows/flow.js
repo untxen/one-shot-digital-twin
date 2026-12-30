@@ -170,10 +170,12 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     <div style="display:flex;gap:6px"><input type="file" id="stFile" accept=".st,.txt" hidden>${bt('loadST','FolderOpen','Importar ST','Abrir .st','muted')+bt('saveST','Download','Guardar ST','Guardar .st','muted')}</div>`
     if(key==='flow.st'&&k==='inputs')return `<label style="display:block">Entradas JSON<textarea data-param="inputs" aria-label="Entradas de Structured Text" spellcheck="false" style="display:block;width:100%;height:86px;font-family:monospace;margin-top:5px">${esc(JSON.stringify(p.inputs||{},null,2))}</textarea></label>`
     const type=f.replace('!',''),v=p[k]??'',opts=type==='bool'?['true','false']:type.includes('|')?type.split('|'):null
-    const title=key==='robot.axis'&&k==='index'?'Eje':human&&bodyFields[k]||names[k]||k
+    const title=key==='robot.axis'&&k==='index'?'Eje':key==='panda.tool'?'Herramienta del robot':human&&bodyFields[k]||names[k]||k
     const value=typeof v==='object'?JSON.stringify(v):String(v)
     if(value.startsWith('$')||value==='null')opts?.push(value)
-    const captions=human&&k==='action'?poses:human&&k==='sex'?{male:'Hombre',female:'Mujer'}:{true:'Sí',false:'No'}
+    const captions=human&&k==='action'?poses:human&&k==='sex'?{male:'Hombre',female:'Mujer'}:
+     key==='panda.tool'?{parallel:'Pinza paralela',flex:'Pinza flexible',vacuum:'Ventosa doble','hand-e':'Robotiq Hand-E'}:
+     key==='soft.add'&&k==='mode'?{stack:'Apilado de cajas',isolation:'Amortiguadores',ball:'Pelota',bumper:'Tope de goma'}:{true:'Sí',false:'No'}
     const field=opts?`<select data-param="${k}"><option value="">—</option>${opts.map(s=>`<option value="${esc(s)}" ${s===value?'selected':''}>${esc(captions[s]||s)}</option>`).join('')}</select>`:
      `<input data-param="${k}" placeholder="${type==='vec'?'[x, y, z]':type==='color'?'#ff9900':esc(type)}" value="${esc(value)}">`
     return `<label>${esc(title)}${f.startsWith('!')?' *':''}${field}</label>`
@@ -376,7 +378,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    pop.hidden=false;pop.className=k==='add'?'palette':'fileMenu'
    pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${available.map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
     bt('operario','HardHat','Cargar animaciones de operaria','Operaria · Animaciones')+bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+bt('deposit','ChartSpline','Cargar modelo y control de nivel','Depósito · FMI y ST')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
-   if(k==='menu')pop.insertAdjacentHTML('afterbegin',bt('camera','Camera','Cámara y visión','Cámara y visión')+bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI')+bt('impact','Activity','Ensayo de impacto','Ensayo de impacto'))
+   if(k==='menu')pop.insertAdjacentHTML('afterbegin',bt('camera','Camera','Cámara y visión','Cámara y visión')+bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI')+bt('impact','Activity','Ensayo de cuerpos blandos','Ensayo de cuerpos blandos'))
    pop.scrollTop=0
    if(k==='add'){$('#filterNode').focus();$('#filterNode').oninput=e=>pop.querySelectorAll('button').forEach(b=>b.hidden=!(b.textContent+' '+b.dataset.new).toLowerCase().includes(e.target.value.toLowerCase()))}
    return

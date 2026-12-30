@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {applyVacuum} from './vacuum-head.js'
 
 const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
 const load=async()=>(await import('./station.js')).createStation()
@@ -61,7 +62,14 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
  const changed=()=>tr('La escena ha cambiado. Vuelve a añadir el robot.','The scene changed. Add the robot again.')
 
  function sync(marker,entry){
-  if(!entry.anchor||active===marker)return
+  if(!entry.anchor)return
+  const tool=marker.userData.endTool||'pad4'
+  if(entry.tool!==tool){
+   applyVacuum(entry.model.root.getObjectByName('R03_Descarga_FANUC_M710iC_50E'),tool)
+   entry.tool=tool
+   view.invalidate()
+  }
+  if(active===marker)return
   marker.updateWorldMatrix(true,false)
   const {anchor}=entry,shown=visible(marker)
   if(anchor.visible===shown&&anchor.matrix.equals(marker.matrixWorld))return

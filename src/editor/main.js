@@ -3,6 +3,7 @@ import {processIndex,processName,processPanel,processData,materialEditor} from '
 import {compareWalls,modes} from '../physics/experiments.js'
 import {curtainPresets} from '../physics/curtain.js'
 import {mountSoftBodies} from '../physics/soft/panel.js'
+import {isSoftMode} from '../physics/soft/config.js'
 import {applyAt} from '../scene/animation.js'
 import {machiningPanel} from '../factory/cnc/cnc-panel.js'
 import {dispatchPanel} from '../factory/logistics/dispatch.js'
@@ -14,6 +15,8 @@ import {mountLanguage,originalText} from './language.js'
 import {mountR03} from '../physical/r03-ui.js'
 import {mountStations} from '../physical/station-panel.js'
 import {mountPandas,pandaModes} from '../physical/panda-panel.js'
+import {mountTools} from '../physical/end-tools.js'
+let endTools
 import {mountRecorder} from '../rendering/record-panel.js'
 import {compatibility,compatibilityPanel} from '../openusd/compatibility.js'
 import {inspectView} from '../copilot/view-target.js'
@@ -103,8 +106,8 @@ function menus(a){
  const list={
  Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['wiring','Cableado eléctrico · EPLAN…','Cable'],['compatibility','OpenUSD e Isaac Sim…','Layers'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],['physical','Physical AI · Cámara y robot','Bot'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
- Añadir:[['catalog','SimReady Central','Boxes'],['person','Persona…','PersonStanding'],['addPanda','Panda','Bot'],['addStation','Robot con IA (FANUC)','Bot'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['softBall','Pelota deformable','Circle'],['softBumper','Tope de goma','Cylinder'],null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
- Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint||!!sel?.userData.softBody||!!sel?.userData.aiStation||!!sel?.userData.pandaCell],['soft','Cuerpos blandos','Shapes'],['physicalAI','Physical AI','ScanEye'],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
+ Añadir:[['catalog','SimReady Central','Boxes'],['person','Persona…','PersonStanding'],['addPanda','Panda','Bot'],['addStation','Robot con IA (FANUC)','Bot'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['softBall','Pelota deformable','Circle'],['softBumper','Tope de goma','Cylinder'],['softStack','Apilado de cajas','Boxes'],['softIsolation','Amortiguadores','Activity'],null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
+ Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint||!!sel?.userData.softBody||!!sel?.userData.aiStation||!!sel?.userData.pandaCell],['soft','Cuerpos blandos','Shapes'],['effectors','Herramientas del robot','Grab'],['physicalAI','Physical AI','ScanEye'],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
  Vista:[['reach','Alcance de robots…','Radar'],['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['quickguide','Guía rápida','Compass'],['gallery','Galería de demos','Images'],['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['takePhoto','Tomar foto','Camera'],['lastPhoto','Ver última foto','Image','',!photoUI?.available()],null,['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
@@ -253,7 +256,12 @@ function setup(){
   }
   if(panel==='soft')return openSoft(options.get('mode'))
   if(panel==='station')return addStation()
-  if(panel==='panda')return openPanda(options.get('mode')||'mezcla')
+  if(panel==='panda'){
+   const tool=options.get('tool')
+   await openPanda(options.get('mode')||'mezcla',tool,options.get('detail')==='1')
+   if(tool==='catalog')endTools.open()
+   return
+  }
   if(panel==='signals')return signalsUI.action('signal.open',{})
   if(panel==='wiring'){
    await wiringUI.action(options.get('sample')==='1'?'wiring.demo':'wiring.open',{})
@@ -373,6 +381,7 @@ function refresh(){
  softUI?.refresh()
  stationUI?.refresh()
  pandaUI?.refresh()
+ endTools?.refresh()
  moving=[...map.values()].filter(o=>{
   if(!o.userData.keys?.length)return false
   for(let a=o;a;a=a.parent)if(a.userData.clampDetached)return false
@@ -383,11 +392,15 @@ function refresh(){
  wiringUI?.refresh();domes?.refresh()
  clamps=bindClamps(map,clampOptions())
  updatePeople()
- let n=0,f=0
- doc.root.traverseVisible(o=>{if(o.isMesh){n++;f+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
- $('#stats').textContent=n+' mallas  ·  '+Math.round(f).toLocaleString('es-ES')+' triángulos'
+ sceneStats()
  view.setShading(view.shade)
  select(sel);timeline();toolState();if(!$('#mixer').hidden)renderLights()
+}
+function sceneStats(){
+ let n=0,f=0
+ for(const root of [doc.root,view.softRoot,view.pandaRoot,view.aiRoot,view.effectorRoot])
+  root?.traverseVisible(o=>{if(o.isMesh){n++;f+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
+ $('#stats').textContent=n+' mallas  ·  '+Math.round(f).toLocaleString('es-ES')+' triángulos'
 }
 function select(o){
  if(r03UI?.active&&(stationUI.active||o?.userData.aiStation)&&o!==stationUI.active)r03UI.close()
@@ -480,11 +493,13 @@ function inspector(){
  if(!sel){container.innerHTML='<div class="empty">Selecciona un objeto para editar sus propiedades.</div>';return}
  const o=sel,u=o.userData,j=u.joint,b=u.body,m=groupMat(o),reach=domes?.forObject(o)
  let html=`<div class="name">${objIcon(o)}<input id="objname" aria-label="Nombre del objeto" value="${esc(label(o))}"><span class="badge" title="${esc(kind(o))}">${esc(j?'Joint':kind(o))}</span></div>`
+ html+=endTools?.info(o)||''
  if(u.pandaCell)html+=block('panda','Panda · Physical AI',
   '<div class="info">D405 · 640 × 480</div>'+
   '<canvas id="pandaFeed" aria-label="Cámara de muñeca del Panda" width="320" height="240" style="width:100%"></canvas>'+
   '<img id="pandaPhoto" alt="Cámara de muñeca del Panda" style="width:100%" hidden>'+
   act('openPanda','Abrir flujo Panda','Workflow','wide')+
+  act('followTool','Seguir la pinza','Scan','wide')+
   act('shufflePanda','Mezclar piezas','Boxes','wide')+act('resetPanda','Reiniciar Panda','RotateCcw','wide'))
  if(doc.factory)for(let parent=o;parent;parent=parent.parent)if(parent.name.startsWith('R03_Descarga_FANUC_')){
   html+=act('r03','R03 · Physical AI','ScanEye','btn accent r03-launch');break
@@ -580,7 +595,7 @@ function prepareComponent(){
 async function openSoft(mode){
  try{
   flowUI?.open(false)
-  if(mode==='ball'||mode==='bumper')await softUI.open(mode,true)
+  if(isSoftMode(mode))await softUI.open(mode,true)
   else await softUI.open()
   toolState()
  }catch(e){error(e)}
@@ -596,7 +611,14 @@ async function addStation(signal){
 function choosePanda(){
  dialog('Panda · Physical AI','<p>Elige la bandeja de piezas. El flujo se abrirá en el editor de esta escena.</p>'+field('Modo',selectHtml('pandaMode',pandaModes,'mezcla')),'Añadir Panda',()=>openPanda($('#pandaMode').value))
 }
-function openPanda(mode){return pandaUI.open(mode).then(toolState).catch(error)}
+async function openPanda(mode,tool,detail=tool==='flex'){
+ try{
+  await pandaUI.open(mode)
+  toolState()
+  if(sel?.userData.pandaCell&&['flex','vacuum','hand-e'].includes(tool))await pandaUI.change(sel,tool)
+  if(sel?.userData.pandaCell&&detail)pandaUI.followTool()
+ }catch(e){error(e)}
+}
 function addMarker(object){
  if(componentBlocked())throw Error('Detén antes la simulación o el render.')
  edit(()=>{
@@ -944,6 +966,7 @@ function animate(now){
  if(!trace)softUI?.tick(dt,{frame,play,sim:!!sim})
  if(!trace)stationUI?.tick(dt)
  if(!trace)pandaUI?.tick(now)
+ if(!trace)endTools?.tick()
  if(view.dirty){wiringUI?.update();safetyUI?.paint();domes?.update()}
  const draw=!trace&&view.dirty
  if(draw){if(plantAO)plantAO.update(frame);view.draw();recordUI?.frame?.()}
@@ -1223,10 +1246,13 @@ function route(a,b){
  if(a==='lastPhoto')return photoUI.show()
  if(sim&&!['quickguide','simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
  if(a==='soft')return openSoft()
+ if(a==='effectors')return endTools.open()
  if(a==='softBall'||a==='softBumper')return openSoft(a==='softBall'?'ball':'bumper')
+ if(a==='softStack'||a==='softIsolation')return openSoft(a==='softStack'?'stack':'isolation')
  if(a==='addStation')return addStation().catch(error)
  if(a==='physical'||a==='addPanda')return choosePanda()
  if(a==='openPanda')return openPanda()
+ if(a==='followTool')return pandaUI.followTool()
  if(a==='resetPanda'||a==='shufflePanda')return pandaUI.restart(a==='shufflePanda').catch(error)
  if(a==='tankTest')return processReplay('tank').catch(error)
  if(a==='packTest')return processReplay('pack').catch(error)
@@ -2301,8 +2327,11 @@ try{
  const components={view,notice,doc:()=>doc,selected:()=>sel,add:addMarker,blocked:componentBlocked}
  softUI=mountSoftBodies({...components,$,icon,esc,select,edit,prepare:prepareComponent})
  stationUI=mountStations({...components,objects:()=>map})
- pandaUI=mountPandas({...components,$,objects:()=>map,select,flow:flowUI,prepare(){prepareComponent();softUI.close()}})
- r03UI=mountR03({$,icon,esc,flow:flowUI,view,notice,
+ pandaUI=mountPandas({...components,$,objects:()=>map,select,edit,flow:flowUI,prepare(){prepareComponent();softUI.close()}})
+ endTools=mountTools({...components,objects:()=>map,select,dialog,modal,icon,esc,edit,panda:pandaUI,flow:flowUI,addPanda:choosePanda,activeR03:()=>r03UI?.active,reopen:()=>stationUI.ready().then(()=>r03UI.open())})
+ endTools.refresh()
+ if(sel)inspector()
+ r03UI=mountR03({$,icon,esc,flow:flowUI,view,notice,tools:()=>endTools.open(),
   acquire(){
    const current=doc,prior=frame,selection=sel
    const eye=view.camera.position.clone(),aim=view.orbit.target.clone(),{fov,near,far,zoom}=view.camera

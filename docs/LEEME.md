@@ -38,7 +38,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 65 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 68 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. En las fichas de **Cuerpos blandos** y **Mezcla 50**, pulsa **Pelota**, **Tope de goma** o **Añadir Panda** para trabajar en la escena actual. Las demás fichas tienen sus propios enlaces de apertura.
 
@@ -437,11 +437,28 @@ La clasificación y los recursos adicionales proceden de [NVIDIA SimReady Centra
 3. Pulsa **Soltar**. Cambia la velocidad de 0,1× a 2×, pausa o arrastra el cursor de la gráfica. Activa **Deformación** para ver en qué zonas cambia más la forma. **Ir al máximo** salta al pico de la magnitud seleccionada.
 4. Escoge **Compresión**, **Fuerza de contacto** o **Energía disipada**. Pulsa **Fijar curva**, cambia la amortiguación y compara el nuevo ensayo con la curva anterior. El panel también indica la altura de rebote. **Exportar CSV** descarga tres segundos de datos a 120 Hz, con la compresión como fracción y el rebote en metros.
 
-Para repetir el ensayo, selecciona el cuerpo y abre **Flujos → … → Ensayo de impacto**. Si no has seleccionado un cuerpo blando al cargar la plantilla, el primer nodo crea un tope de goma en cada ejecución. Avanza paso a paso para consultar la compresión, la fuerza y la energía.
+Para repetir el ensayo, selecciona el cuerpo y abre **Flujos → … → Ensayo de cuerpos blandos**. Si no has seleccionado un cuerpo blando al cargar la plantilla, el primer nodo crea un tope de goma en cada ejecución. Avanza paso a paso para consultar la compresión, la fuerza y la energía.
 
 Para configurarlo a mano, añade **Crear cuerpo blando** (`soft.add`) y guarda la salida en `pieza`. En **Material deformable** (`soft.configure`) y **Ensayar impacto** (`soft.run`), usa `$pieza.id` como objeto. La rigidez y la amortiguación del flujo van de 0 a 1. Guarda el ensayo como `impacto` y conecta una condición que compare `$impacto.peakCompression` con `0.30` para detectar más de un 30 % de compresión. **Medir deformación** (`soft.read`) consulta el estado y los máximos.
 
 El modelo calcula la compresión axial y la expansión lateral de un sólido de revolución. La pelota cae sobre su plano local y el tope recibe un impacto vertical. Los ajustes de material son orientativos. Los objetos que coloques alrededor no participan en el contacto de este ensayo.
+
+### Apilado de cajas y amortiguadores
+
+Abre [Apilado de cajas](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) o [Amortiguadores](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation). Para volver a un ensayo de tu escena, selecciona el objeto y entra en **Física → Cuerpos blandos**.
+
+**Añadir → Apilado de cajas**. Pulsa **Apilar**. La primera caja descansa en el palé y las siguientes caen una a una. En **Compresión inferior** se ve cuánto recupera la caja de abajo tras cada impacto. **Pliegue permanente** indica el acortamiento irreversible de esa caja y **Acortamiento total** suma los milímetros perdidos en toda la pila. La fuerza en la base se mide en N. El modelo supone una carga vertical centrada y permite que las cajas pierdan el contacto. No calcula vuelcos ni deslizamientos.
+
+Prueba dos cajas, pulsa **Fijar curva** y aumenta la cantidad a cuatro. Con los demás ajustes iniciales, la compresión máxima inferior pasa aproximadamente del 11,7 % al 22,4 %. Arrastra el cursor de la gráfica para comparar el mismo instante en las dos curvas. Usa **Quitar** para establecer otra referencia.
+
+**Añadir → Amortiguadores**. Pulsa **Arrancar**. Una masa suspendida sobre cuatro apoyos iguales recibe la excitación de un rotor desequilibrado. En **Fuerza transmitida**, fija la curva a 630 r/min y repite a 1 200 r/min. Con los ajustes iniciales, la frecuencia natural es de unos 10,1 Hz, cerca de las 10,5 vueltas por segundo del primer ensayo. La transmisibilidad compara amplitudes de fuerza en régimen. Por encima del 100 % el apoyo transmite una fuerza mayor que la excitación. El modelo considera solo movimiento vertical desde el equilibrio estático y velocidad constante. El visor amplía el desplazamiento 20 veces y la gráfica indica los milímetros reales del cálculo.
+
+**Programar el ensayo**. Selecciona la pila o el conjunto de apoyos antes de abrir **Flujos → … → Ensayo de cuerpos blandos**. La plantilla ejecuta `soft.run` y consulta `soft.read`. Para crear el objeto en el propio flujo, configura `soft.add` según esta tabla.
+
+| `mode` | Campos de `soft.add` | Resultados para una condición |
+| --- | --- | --- |
+| `stack` | `count` de 2 a 6 cajas, `mass` de 2 a 24 kg por caja, `height` de 0,02 a 0,28 m de caída, `stiffness` y `damping` de 0 a 1 | `compression`, `peakCompression` y `permanent` son fracciones de 0 a 1 en el flujo. Para comprobar un 20 % de compresión máxima, compara `$impacto.peakCompression` con `0.20`. |
+| `isolation` | `mass` de 40 a 160 kg, `rpm` de 180 a 1 500 r/min, `stiffness` de 20 a 180 kN/m por apoyo, `damping` de 5 a 50 %, `unbalance` de 0 a 10 000 g·mm | `$impacto.peakTravel` en mm, `$impacto.peakTransmitted` en N y `$impacto.transmissibility` en %. Para un amortiguamiento del 8 % escribe `8`. |
 
 ### Physical AI en una escena
 
@@ -738,6 +755,22 @@ Descarga [Filtros.model.json](../examples/Filtros.model.json) o [Filtros.fmu](..
 El lenguaje **Structured Text** de un nodo admite asignaciones `:=`, bloques `IF / THEN / ELSE / END_IF`, números, booleanos, comparaciones, operadores aritméticos y lógicos, `MOD`, `ABS`, `MIN`, `MAX` y `LIMIT`. Cada instrucción termina en punto y coma. Las repeticiones y temporizaciones se configuran con nodos del grafo. Cada bloque admite hasta 8 192 caracteres y 1 024 símbolos.
 
 Un flujo admite hasta 150 nodos y 1000 pasos por ejecución. Las esperas y los movimientos individuales duran hasta 120 segundos. Los nodos ST se interpretan en el navegador y sirven para cálculos locales. El editor no ejecuta programas IEC completos, JavaScript arbitrario ni flujos anidados. Python se utiliza para los conectores industriales locales.
+
+### Herramientas del robot
+
+![Pinza flexible siguiendo un anillo en el editor de la fábrica](../examples/agarre-en-fabrica.jpg)
+
+1. Selecciona un robot y pulsa **Cambiar** en **Propiedades → Herramienta del robot**. En el panel R03, pulsa **Cambiar herramienta**. También puedes elegir el robot desde **Física → Herramientas del robot**.
+2. Selecciona una tarjeta del [catálogo](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog) y pulsa **Montar herramienta**. La etiqueta **Montada** señala la herramienta actual. Puedes deshacer y rehacer el cambio. El proyecto de Easy Twin guarda la elección.
+3. En el [Panda con pinza flexible](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1), pulsa **Ejecutar**. **Seguir la pinza** acerca el visor al agarre y vuelve al encuadre general al pulsarlo de nuevo. La cámara de visión del robot permanece en su sitio.
+
+Para automatizarlo en un flujo del Panda, añade **Panda · Cambiar herramienta** (`panda.tool`) antes de **Observar**. Elige `parallel`, `flex`, `vacuum` o `hand-e`. La pinza debe estar vacía y detenida. Al cambiar de herramienta se descartan el plan y la detección anteriores. Si realizas el cambio manualmente con el flujo en pausa, reinicia el flujo y toma una foto nueva.
+
+| Robot | Alcance del cambio |
+| --- | --- |
+| Panda | La pinza paralela, la flexible, la [Hand-E](../assets/nvidia/NOTICE.md#robotiq-hand-e) y la ventosa doble participan en el ciclo de recogida. La flexible muestrea el contorno de contacto y deforma los dedos. La ventosa comprueba el apoyo de las dos copas. El agarre es cinemático, sin cálculo de presión, fugas ni fuerza admisible. La Hand-E se ajusta al espacio y los tamaños de las piezas simuladas. |
+| FANUC de la línea y estación añadida | Dos cabezales de vacío con cuatro o seis ventosas. Comparten el punto de contacto y una envolvente de colisión conservadora. El cambio en R03 reinicia el ciclo y desconecta la sesión de GPU. |
+| Brazo de ejemplo y bridas libres importadas | Montaje visual. Para un USD propio, usa una transformación hoja llamada `flange`, `tool0`, `ee_link` o `tool_frame` con el eje +Z apuntando hacia fuera. La aplicación no deduce la cinemática ni el ciclo de un robot arbitrario. |
 
 ### Cámara y visión
 

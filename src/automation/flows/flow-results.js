@@ -58,6 +58,11 @@ export function stepHistory(){
 }
 
 const units={
+ permanent:['Pliegue permanente','Permanent set','%'],settlement:['Acortamiento total','Total shortening','mm'],
+ travel:['Desplazamiento','Travel','mm'],peakTravel:['Desplazamiento máximo','Peak travel','mm'],
+ transmitted:['Fuerza transmitida','Transmitted force','N'],peakTransmitted:['Fuerza máx. transmitida','Peak transmitted force','N'],
+ excitation:['Excitación','Excitation','N'],acceleration:['Aceleración','Acceleration','m/s²'],
+ naturalHz:['Frecuencia natural','Natural frequency','Hz'],transmissibility:['Transmisibilidad','Transmissibility','%'],
  peakCompression:['Compresión máxima','Peak compression','%'],compression:['Compresión','Compression','%'],
  peakForce:['Fuerza máxima','Peak force','N'],force:['Fuerza','Force','N'],energy:['Energía inicial','Initial energy','J'],
  dissipated:['Energía disipada','Dissipated energy','J'],rebound:['Rebote','Rebound','m'],time:['Tiempo','Time','s'],
@@ -153,7 +158,7 @@ export function mountResults(panel,toggle,board,by,labelOf,icon,esc){
     /^(r03|camera|panda)\./.test(n.command)&&Object.hasOwn(labels,key)?labels[key]:null
    const unit=spec?.[2]
    add(fields,'dt',spec?tr(...spec):key||tr('Resultado','Result'))
-   add(fields,'dd',format(unit==='%'?value*100:value)+(unit?' '+unit:''))
+   add(fields,'dd',format(unit==='%'&&key!=='transmissibility'?value*100:value)+(unit?' '+unit:''))
   }
   if(!fields.childElementCount&&!item.response&&!item.hasImage)add(body,'div',tr('Paso completado','Step completed'))
  }

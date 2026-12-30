@@ -37,7 +37,7 @@ export async function localGPU(op,data,signal){
  return reply
 }
 
-export function mountR03({$,icon,esc,flow,view,notice,acquire}){
+export function mountR03({$,icon,esc,flow,view,notice,acquire,tools}){
  const button=document.createElement('button')
  button.id='r03Button';button.textContent='R03 · AI';button.title='Physical AI · FANUC'
  $('#station').after(button)
@@ -98,6 +98,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
   panel.innerHTML=`<div class="r03Head">${icon('ScanEye',17)} R03 · Physical AI ${act('close','X',tr('Cerrar','Close'),false,'r03Icon')}</div>
    <div class="r03Scroll">
     <div class="r03Sub">FANUC M-710iC/50E · CV-03</div>
+    ${tools?`<div class="r03Tool"><span>${tr('Ventosas','Suction cups')} ×${owner.doc.root.getObjectByName('R03_Descarga_FANUC_M710iC_50E')?.getObjectByName('Pad6')?.visible?6:4}</span>${act('tools','Grab',tr('Cambiar herramienta','Change tool'),working||next>3&&next<6)}</div>`:''}
     <div class="r03PhotoBar">${tr('Cámara de muñeca','Wrist camera')} <small>${captured?captured.width+' × '+captured.height:'RGB-D'}</small></div>
     ${photo()}${state}
     ${analysis&&inspect!==1?`<details class="r03Answer" ${inspect===2||next===3?'open':''}><summary>${tr('Resultado de la IA','AI result')} · ${analysis.elapsedMs} ms</summary><b>${esc(analysis.model)}</b><small>Prompt</small><p>${esc(analysis.prompt)}</p><small>${tr('Respuesta','Response')}</small><div class="r03Reply"></div></details>`:''}
@@ -298,6 +299,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
   if(!k)return
   try{
    if(k==='close')close()
+   else if(k==='tools')tools?.()
    else if(k==='resume')await resume()
    else if(k==='stop'){controller?.abort();if(flow.status().running)flow.action('stop')}
    else if(k==='reset'){if(mode==='line')flow.action('stop');reset()}

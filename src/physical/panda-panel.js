@@ -3,6 +3,7 @@ import {interpolate} from '../copilot/commands.js'
 import {assertCodexAccess} from './camera-analysis.js'
 import {rememberStep} from './step-details.js'
 import {placeCell} from './station-panel.js'
+import {handFactory,loadHand} from './hand-e.js'
 
 export const pandaModes=[['mezcla','Mezcla de 50 piezas'],['formas','Piezas por forma'],['color','Piezas por color']]
 const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
@@ -12,17 +13,40 @@ const running=()=>Error(tr('Detén antes el flujo.','Stop the workflow first.'))
 const modeOf=o=>o?.userData.pandaCell?.mode
 
 // Each stage marker owns its own workcell, camera, measurements and plan.
-// Only the mode and transform persist. Reopening a project rebuilds the rig.
-export function mountPandas({$,view,doc,objects,selected,select,add,blocked,notice,prepare,flow,create=load}){
+// The mode, tool and transform persist. Reopening a project rebuilds the rig.
+export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked,notice,prepare,flow,create=load}){
  const bank=new Map(),root=view.pandaRoot=new T.Group()
  // Flow keeps one AbortSignal across all its steps, including manual pauses.
  // Bind that run to the live cell, not a UUID that undo can recreate.
  const runs=new WeakMap()
  root.name='Panda';view.scene.add(root)
- let adding=false,active,lastMode
+ let adding=false,active,lastMode,tracking
+ const lastTarget=new T.Vector3(),delta=new T.Vector3()
  function clear(e){
   e.photo=e.vision=e.plan=null
   e.cell?.clearPlan()
+ }
+ function equip(e,id){
+  if((e.cell.effector||'parallel')===id)return
+  e.cell.setEffector(id,handFactory)
+  clear(e);e.feed=e.image=null;view.invalidate()
+ }
+ async function change(marker,id,signal){
+  const e=bank.get(marker)
+  if(!e)throw unavailable()
+  await e.pending
+  if(id==='hand-e')await loadHand()
+  signal?.throwIfAborted()
+  if(!e.cell||bank.get(marker)!==e)throw unavailable()
+  if(blocked()||active||(!signal&&flow.status().running))throw running()
+  if((e.cell.effector||'parallel')===id)return
+  if(e.cell.held)throw Error(tr('Deposita la pieza antes de cambiar de herramienta.','Place the part before changing tools.'))
+  if(!signal&&flow.status().next)flow.action('stop')
+  edit(()=>{
+   equip(e,id)
+   if(id==='parallel')delete marker.userData.endTool
+   else marker.userData.endTool=id
+  })
  }
  function track(e){
   if(!e.cell)return
@@ -46,6 +70,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
   view.invalidate()
  }
  function remove(e){
+  if(tracking===e)tracking=null
   e.controller?.abort()
   e.anchor?.removeFromParent()
   e.cell?.dispose();bank.delete(e.marker)
@@ -57,9 +82,12 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
  function restore(marker){
   const e={marker,mode:modeOf(marker)}
   bank.set(marker,e)
-  e.pending=create(view,e.mode).then(cell=>{
+  e.pending=create(view,e.mode).then(async cell=>{
+   const id=marker.userData.endTool
+   if(id==='hand-e')try{await loadHand()}catch(error){cell.dispose();throw error}
    if(bank.get(marker)!==e)return cell.dispose()
    attach(e,cell)
+   if(['hand-e','flex','vacuum'].includes(id))equip(e,id)
   }).catch(error=>{
    if(bank.get(marker)!==e)return
    e.error=error;notice(error.message)
@@ -68,7 +96,12 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
  function refresh(){
   const map=objects()
   for(const e of bank.values()){
+   const desired=e.marker.userData.endTool||'parallel'
    if(map.get(e.marker.uuid)!==e.marker||modeOf(e.marker)!==e.mode)remove(e)
+   else if(e.cell&&(e.cell.effector||'parallel')!==desired){
+    if(e.controller||e.cell.held)remove(e)
+    else equip(e,desired)
+   }
    else track(e)
   }
   for(const o of map.values())if(modeOf(o)&&!bank.has(o))restore(o)
@@ -91,6 +124,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
  }
  function focus(marker=selected()){
   if(!bank.has(marker))return
+  tracking=null
   if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
   const c=view.camera,span=Math.max(1,1.42/c.aspect)/doc().unit
   const target=marker.localToWorld(new T.Vector3(.22,0,.24))
@@ -99,13 +133,26 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
   c.position.copy(target).addScaledVector(dir,.58*span/Math.tan(T.MathUtils.degToRad(c.fov/2)))
   view.orbit.target.copy(target);c.updateProjectionMatrix();view.orbit.update();view.invalidate()
  }
+ function followTool(){
+  const marker=selected(),e=bank.get(marker)
+  if(!e?.cell?.tcp)throw unavailable()
+  if(tracking===e)return focus(marker)
+  if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
+  tracking=e
+  const c=view.camera,span=Math.max(1,1.05/c.aspect)/doc().unit
+  lastTarget.set(0,0,.046).applyMatrix4(e.cell.tcp.matrixWorld)
+  const dir=new T.Vector3(-1,-.38,.42).transformDirection(e.cell.tcp.matrixWorld)
+  c.zoom=1;c.near=.001*span;c.far=Math.max(c.far,span*100)
+  c.position.copy(lastTarget).addScaledVector(dir,.098*span/Math.tan(T.MathUtils.degToRad(c.fov/2)))
+  view.orbit.target.copy(lastTarget);c.updateProjectionMatrix();view.orbit.update();view.invalidate()
+ }
  function show(e,fresh){
   select(e.marker);view.setTool('select')
   const graph=flow.action('get').graph
   if(fresh||(lastMode&&lastMode!==e.mode)||!graph.nodes.some(n=>n.command.startsWith('panda.')))flow.action('panda',{mode:e.mode})
   else flow.open()
   lastMode=e.mode
-  requestAnimationFrame(()=>{if(selected()===e.marker)focus(e.marker)})
+  requestAnimationFrame(()=>{if(selected()===e.marker&&tracking!==e)focus(e.marker)})
  }
  async function open(mode){
   if(active||adding||flow.status().running)throw running()
@@ -148,7 +195,21 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
  function tick(now){
   for(const e of bank.values())track(e)
   const e=bank.get(selected())
+  if(tracking!==e||view.camera?.isOrthographicCamera)tracking=null
   if(!e?.cell||!e.anchor.visible)return
+  if(tracking){
+   e.cell.tcp.updateWorldMatrix(true,false)
+   delta.set(0,0,.046).applyMatrix4(e.cell.tcp.matrixWorld).sub(lastTarget)
+   if(delta.lengthSq()>1e-16){
+    lastTarget.add(delta);view.camera.position.add(delta);view.orbit.target.add(delta)
+    view.orbit.update();view.invalidate()
+   }
+  }
+  const follow=$('[data-act="followTool"]')
+  if(follow&&follow.getAttribute('aria-pressed')!==String(!!tracking)){
+   follow.setAttribute('aria-pressed',String(!!tracking))
+   follow.classList.toggle('on',!!tracking)
+  }
   const feed=$('#pandaFeed'),photo=$('#pandaPhoto')
   if(!feed||!photo)return
   const image=e.vision?.marked||e.photo?.image
@@ -171,6 +232,11 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
   if(name==='observe')prepare()
   const e=await ready(runs.get(external)),{cell}=e
   if(active||blocked())throw running()
+  if(name==='tool'){
+   await change(e.marker,p.tool,external)
+   if(external)runs.set(external,e)
+   return {robot:e.marker.name,tool:cell.effector}
+  }
   const scale=e.marker.getWorldScale(new T.Vector3()).multiplyScalar(doc().unit)
   if(scale.distanceTo(new T.Vector3(1,1,1))>.0001)throw Error(tr('Restaura la escala original del Panda.','Restore the original Panda scale.'))
   const controller=e.controller=new AbortController()
@@ -233,5 +299,5 @@ export function mountPandas({$,view,doc,objects,selected,select,add,blocked,noti
    throw error
   }finally{e.controller=null;active=null}
  }
- return {open,focus,restart,pick,refresh,reset,tick,command,get available(){return bank.size>0}}
+ return {open,focus,restart,pick,refresh,reset,tick,command,change,followTool,get available(){return bank.size>0}}
 }

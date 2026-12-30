@@ -35,7 +35,9 @@ def spheres():
         "J6_link": [
             ball(.18, 0, 0, .071), ball(.24, -.23, 0, .058), ball(.25, -.18, 0, .038),
             *[ball(.282, y, z, .057) for y in (-.11, 0, .11) for z in (-.075, 0, .075)],
-            *[ball(.339, y, z, .037) for y in (-.12, .12) for z in (-.087, .087)],
+            # Use the six-cup envelope for either head, retaining the same
+            # contact clearance and TCP frame for the four-cup variant.
+            *[ball(.339, y, z, .037) for y in (-.12, 0, .12) for z in (-.087, .087)],
         ],
         # Local X points down. Leave contact clearance in the sphere model.
         # The independent box test below uses the full extent of the carton.

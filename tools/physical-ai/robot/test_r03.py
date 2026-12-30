@@ -48,6 +48,16 @@ class R03(unittest.TestCase):
             np.testing.assert_allclose([model.LOW[i], model.HIGH[i]],
                                        np.radians([j["min"], j["max"]]), atol=1e-6)
 
+    def test_shared_vacuum_envelope(self):
+        wrist = model.robot_cfg()["kinematics"]["collision_spheres"]["J6_link"]
+        pads = [s for s in wrist if s["center"][0] == .339]
+        self.assertEqual(len(pads), 6)
+        self.assertEqual({tuple(s["center"][1:]) for s in pads},
+                         {(y, z) for y in (-.12, 0, .12) for z in (-.087, .087)})
+        for pad in pads:
+            self.assertAlmostEqual(pad["center"][0] + pad["radius"], .376)
+        np.testing.assert_allclose(model.ORIGINS[-1], [.383, 0, 0])
+
     def test_tool_and_payload(self):
         q, pick, place, yaw, place_yaw, obstacles = model.validate(fixture())
         p, r = model.forward(np.array([

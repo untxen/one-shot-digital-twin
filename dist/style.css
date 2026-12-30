@@ -2118,6 +2118,8 @@ body.walking #wiringPanel,#wiringPanel.ewMin>:is(.ewHead,#ewBody){display:none}
 #softPanel h3{margin:15px 0 10px;padding-top:14px;font-size:12px;font-weight:600;border-top:1px solid var(--soft-line)}
 .softScroll .softRow:not(.softObject) button{flex:1;padding-inline:3px}
 .softKinds{margin-top:9px}
+.softTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#softPanel .softTiles button{font-size:11px;white-space:normal;line-height:1.26;height:auto;padding:7px 4px;gap:3px}
 .softMats{gap:4px}
 #softPanel .softMats button{font-size:11px}
 .softField{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:12px;gap:6px;color:#c5ccd5}
@@ -2162,6 +2164,37 @@ body.walking #wiringPanel,#wiringPanel.ewMin>:is(.ewHead,#ewBody){display:none}
  #softDock .primary{min-width:auto}
  #softDock .primary span{display:none}
 }
+
+.endToolButton{height:auto;min-height:54px;width:100%;margin:12px 0 2px;padding:8px 10px;text-align:left;background:#272b31;border:1px solid #40434a;gap:8px;font-size:12px}
+.endToolButton:hover{background:#32353b;border-color:#6b7079}
+.r03Tool{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:6px;padding:6px 0}
+.r03Tool span{color:#ffb57d}
+.body button[data-act=followTool].on{color:#ffb47e;background:#ff923522;border-color:#aa7148}
+.endToolButton>svg:first-child,.endToolButton b{color:#ffac72}
+.endToolButton span{flex:1;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.endToolButton small{display:block;color:#a6acb9;font-size:11px;font-weight:400;margin-bottom:3px}
+.endToolButton b{font-weight:550;font-size:11px}
+#modal:has(#effectorPicker) .content{background:#1b1d22;gap:0}
+#modal:has(#effectorPicker) .accent:disabled{background:#3a3b42;color:#b1b2b9;opacity:1}
+#effectorPicker .effRobot{display:flex;align-items:center;gap:18px;color:#c7cbd4;font-weight:500}
+#effectorPicker select{width:auto;min-width:0;flex:1;max-width:380px;color:#eee;font-size:13px;letter-spacing:0}
+.effOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0}
+.effOptions button{position:relative;display:grid;grid-template-columns:40% 1fr;width:100%;height:auto;min-height:138px;text-align:left;white-space:normal;line-height:1.35;gap:0;padding:0 12px 0 0;background:#25282e;overflow:hidden;border:1px solid #3b3e46;border-radius:9px}
+.effOptions button:hover{border-color:#747b88;background:#2c3037}
+.effOptions button[aria-pressed=true]{border-color:#ffa065;box-shadow:inset 0 0 0 1px #ff9a55;background:#302a28}
+.effImage{position:relative;display:grid;place-items:center;align-self:stretch;background:radial-gradient(ellipse at center,#434b58aa,transparent 71%);color:#9099a8}
+.effImage img{position:absolute;height:87%;max-width:153%;object-fit:contain;pointer-events:none}
+.effImage small{position:absolute;top:7px;left:8px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:#1a3b36;color:#8ee4c8}
+.effDesc{display:flex;flex-direction:column;align-items:flex-start;padding:18px 4px 16px 3px;font-size:12px;color:#c3c6ce;font-weight:400}
+.effDesc strong{font-size:14px;color:#f5f6fa;font-weight:610;padding-right:16px}
+.effDesc small{font-size:11px;letter-spacing:.015em;color:#a4aab7;margin:4px 0 11px}
+.effOptions [data-tool=hand-e] .effDesc small{color:#adce78}
+.effCheck{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #565962;border-radius:50%;color:transparent}
+[aria-pressed=true] .effCheck{background:#ff9854;border-color:#ff9854;color:#221b16}
+.effNote{display:flex;gap:8px;color:#abb1bd;line-height:1.55;font-size:12px;align-items:baseline}
+.effNote svg{align-self:flex-start;margin-top:2px}
+.effNote a{color:#c3cbd6;white-space:nowrap;margin-left:6px}
+@media(max-width:740px){.effOptions{grid-template-columns:minmax(0,1fr)}.effOptions button{min-height:125px;grid-template-columns:min(38%,164px) 1fr}.effImage img{height:80%}}
 
 #flow .flowWorkspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
 #board{min-width:0}

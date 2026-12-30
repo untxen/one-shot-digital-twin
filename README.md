@@ -41,7 +41,27 @@ Pulsa **Ejecutar un paso** hasta llegar a **Panda · Calcular movimiento**. Revi
 
 [Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de Physical AI en inglés](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en)
 
+### [Catálogo de herramientas del robot](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
+
+Selecciona el robot y pulsa **Cambiar** en **Propiedades → Herramienta del robot**. Elige la herramienta compatible y pulsa **Montar herramienta**. También puedes abrir **Física → Herramientas del robot** y elegir el robot en la lista.
+
+[![Catálogo del Panda con cuatro herramientas y la pinza flexible seleccionada](examples/herramientas-robot.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
+
+| [**Pinza flexible**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1) | [**Robotiq Hand-E**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1) |
+| --- | --- |
+| [![Dedos flexibles cerrados sobre un anillo](examples/pinza-flexible.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1) | [![Hand-E de NVIDIA SimReady levantando un marco](examples/robotiq-hand-e.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1) |
+| Los dedos se ajustan a la superficie de la pieza al cerrar. | Malla adaptada del [paquete de NVIDIA](assets/nvidia/NOTICE.md#robotiq-hand-e), con dos correderas móviles. |
+
+Pulsa **Ejecutar** y usa **Seguir la pinza** para alternar entre el conjunto y un primer plano. El Panda también admite la pinza paralela y la ventosa doble. En R03 puedes alternar entre cuatro y seis ventosas. Para automatizar un cambio del Panda, inserta **Panda · Cambiar herramienta** antes de la foto. Consulta los [límites de la simulación](docs/LEEME.md#herramientas-del-robot).
+
 ### [Cuerpos blandos](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball)
+
+| [**Apilado de cajas**](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) | [**Amortiguadores**](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation) |
+| --- | --- |
+| [![Deformación de la caja inferior con dos curvas de carga](examples/apilado-cajas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) | [![Motor con cuatro apoyos y dos curvas de vibración](examples/amortiguadores.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation) |
+| Pulsa **Apilar**. Compara tres y cuatro cajas de 10 kg y mide la deformación permanente de la inferior. | Pulsa **Arrancar**. A 630 r/min, fija la curva y pasa de 80 a 20 kN/m por apoyo. La animación amplía el desplazamiento ×20. |
+
+En una instalación abierta, usa **Añadir → Apilado de cajas** o **Añadir → Amortiguadores**. Pulsa **Fijar curva** antes de modificar parámetros. Los resultados se pueden exportar como CSV o consultar desde **Flujos → … → Ensayo de cuerpos blandos**.
 
 Prueba la [pelota deformable](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o el [tope de goma](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Para incorporarlos a una escena abierta, usa **Añadir**. En **Física → Cuerpos blandos**, ajusta la altura y la masa en caída, la rigidez y la amortiguación. Pulsa **Soltar** y activa **Deformación**.
 
@@ -114,7 +134,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 65 demos. Esta página incluye 89 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 68 demos. Esta página incluye 94 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 

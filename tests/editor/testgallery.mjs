@@ -44,6 +44,9 @@ assert.ok(readme.includes(pictures.length+' capturas'),'README picture count')
 const names=new Set()
 const details=new Map([
  ['physical-ai','?panel=panda&mode=mezcla'],
+ ['pinza-flexible','?panel=panda&mode=formas&tool=flex&detail=1'],
+ ['apilado-cajas','?panel=soft&mode=stack'],
+ ['amortiguadores','?panel=soft&mode=isolation'],
  ['cuerpos-blandos','?panel=soft&mode=ball'],
  ['guia-voz','?walk=1&guide=1'],
  ['visita','?share=1'],

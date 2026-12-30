@@ -1,4 +1,7 @@
 export const gallery=[
+ ['Physical AI','pinza-flexible','Pinza flexible','Observa cómo los dedos se adaptan al anillo. Cambia de herramienta desde Propiedades.','?panel=panda&mode=formas&tool=flex&detail=1'],
+ ['Física','apilado-cajas','Apilado de cajas','Apila hasta seis cajas y mide el pliegue permanente de la inferior.','?panel=soft&mode=stack'],
+ ['Física','amortiguadores','Amortiguadores','Cambia la velocidad del motor y compara la fuerza transmitida por los apoyos.','?panel=soft&mode=isolation'],
  ['Physical AI','r03-local','R03 · Visión y movimiento local','Pulsa «Conectar GPU» en la web para ejecutar Cosmos y cuRobo en tu PC. Gira la caja y sigue a R03 hasta el palé en la Línea 07.','?demo=factory&panel=r03&play=0'],
  ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','?panel=panda&mode=mezcla'],
  ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],
@@ -68,9 +71,12 @@ export const gallery=[
 const plain=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const searchIndex=gallery.map(([group,id,title,note])=>plain([
  group,id,title,note,
+ id==='pinza-flexible'?'end effector end-effector n-factor n factors efector final gripper robotiq hand-e dedos herramienta herramientas catálogo pinzas vacío ventosa':'',
+ id==='apilado-cajas'?'stack cartons boxes folding load deformation cardboard carga cartón palé aplastamiento':'',
+ id==='amortiguadores'?'vibration mounts machine isolation damper motor vibraciones muelles apoyos aislamiento':'',
  id==='physical-ai'?'mixed 50 camera pick and place robot cosmos copilot vision nvidia':'',
  id==='r03-local'?'connect gpu local vision motion nvidia carton pallet line 07':'',
- id==='cuerpos-blandos'?'physics soft body bodies deformable ball rubber bumper bounce impact rebote deformación':'',
+ id==='cuerpos-blandos'?'physics soft body bodies deformable ball rubber bumper bounce impact rebote deformación stack carton cajas palet amortiguador vibración vibration damper mounts':'',
  group==='Seguridad'?'safety riesgo normativa':'',
  group==='Programación'?'automation':'',
  ({'flujo-persona':'workflow humanoide',workflow:'workflow ST',alcance:'radio fanuc reach',transporte:'conveyor cinta',catalogo:'nvidia catálogo hugging face',agua:'líquido',protocolos:'comunicaciones OPCUA',visita:'multijugador compartir webrtc'})[id]||''
@@ -88,7 +94,10 @@ export function mountGallery({host,icon,esc,openSoft,openPanda}){
  const softLink=(mode,label)=>`<a href="${esc('?panel=soft&mode='+mode)}" data-soft="${mode}">${icon('Plus',14)} ${esc(label)}</a>`
  function launch(to){
   if(to==='?panel=panda&mode=mezcla')return `<a href="${esc(to)}" data-panda="mezcla">${icon('Plus',14)} Añadir Panda</a>`
-  if(to==='?panel=soft&mode=ball')return softLink('ball','Pelota')+' · '+softLink('bumper','Tope de goma')
+  if(to==='?panel=panda&mode=formas&tool=flex&detail=1')return `<a href="${esc(to)}" data-panda="formas" data-effector="flex">${icon('Plus',14)} Añadir Panda</a>`
+  if(to==='?panel=soft&mode=ball')return [softLink('ball','Pelota'),softLink('bumper','Tope de goma')].join(' · ')
+  if(to==='?panel=soft&mode=stack')return softLink('stack','Apilado de cajas')
+  if(to==='?panel=soft&mode=isolation')return softLink('isolation','Amortiguadores')
   return related.has(to)?link(to)+' · '+link(...related.get(to)):link(to)
  }
  function cards(){
@@ -127,7 +136,7 @@ export function mountGallery({host,icon,esc,openSoft,openPanda}){
    const open=b.dataset.soft?openSoft:openPanda
    if(!open||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
    e.preventDefault();host.close()
-   return open(b.dataset.soft||b.dataset.panda)
+   return open(b.dataset.soft||b.dataset.panda,b.dataset.effector)
   }
   if(b.hasAttribute('data-close'))return host.close()
   if(b.dataset.reset)query=''

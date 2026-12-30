@@ -61,13 +61,17 @@ function unpack(source){
  return {files,path}
 }
 function body(mode='fixed',mass=1){return {mode,shape:'box',mass:mass>0?mass:1,friction:.5,bounce:.05}}
-function restoreMarkers(o,softBody,station,cell){
+function restoreMarkers(o,softBody,station,cell,tool){
  const u=o.userData
  if(u.kind!=='Xform')return
  const soft=readSoft(softBody)
  if(soft){u.softBody=soft;u.softOriginal=JSON.stringify(soft)}
  if(station===true){u.aiStation={version:1};u.stationOriginal=true}
  if(['mezcla','formas','color'].includes(cell)){u.pandaCell={mode:cell};u.pandaOriginal=cell}
+ if(['parallel','flex','vacuum','hand-e','pad4','pad6'].includes(tool)){
+  if(u.aiStation&&!['pad4','pad6'].includes(tool)||u.pandaCell&&tool.startsWith('pad'))return
+  u.endTool=u.originalEndTool=tool
+ }
 }
 function joint(j,lookup){
  const rotation=a=>a&&[a[1],a[2],a[3],a[0]]
@@ -158,7 +162,7 @@ export function nativeScene(data,source,variants){
  for(const p of data.view.prims){
   const o=obj(p.path)
   o.userData={orig:p.path,kind:p.typeName||'Xform',label:p.label,apis:p.apis}
-  restoreMarkers(o,p.softBody,p.aiStation,p.pandaCell)
+  restoreMarkers(o,p.softBody,p.aiStation,p.pandaCell,p.endTool)
   const light=index.lightsByPath.get(p.path)
   if(light){
    o.userData.light=readLight(light)
@@ -239,7 +243,7 @@ async function basicScene(source){
     // THREE treats "custom" as the type and prefixes the property name with
     // "int"/"string". Keep these paths identical to USDC for layer overrides.
     const compatible=txt.replace(/^(\s*)over\s+"/gm,'$1def "')
-     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
+     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell|endTool)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
      // Preserve deactivation metadata that THREE otherwise drops from overs.
      .replace(/^([ \t]*)active([ \t]*=[ \t]*(?:true|false)\b)/gm,'$1bool _axisMetadata:active$2')
     assets[name]=new USDAParser().parseData(compatible)
@@ -278,7 +282,7 @@ async function basicScene(source){
  for(const [p,o] of index){
   const meta=specsByPath[p]?.fields
   const get=n=>specsByPath[p+'.'+n]?.fields?.default
-  restoreMarkers(o,get('easyTwin:softBody'),get('easyTwin:fanucStation')===1,get('easyTwin:pandaCell'))
+  restoreMarkers(o,get('easyTwin:softBody'),get('easyTwin:fanucStation')===1,get('easyTwin:pandaCell'),get('easyTwin:endTool'))
   // USDComposer ignores application-suffixed static matrix ops. Without
   // this, a saved load, its belt and every stop all reopen at the origin.
   const order=meta?.xformOpOrder??get('xformOpOrder')

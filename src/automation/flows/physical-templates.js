@@ -24,7 +24,7 @@ export function cameraFlow(){
 }
 export function impactFlow(target){
  const id=target||'$pieza.id'
- return sequence(tr('Ensayo de impacto','Impact test'),[
+ return sequence(tr('Ensayo de cuerpos blandos','Soft body test'),[
   ...target?[]:[['soft.add',{mode:'bumper',focus:true},'pieza']],
   ['soft.run',{id,speed:.5},'impacto'],
   ['soft.read',{id},'medicion']

@@ -129,14 +129,14 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  const root=new T.Group()
  root.name='Panda · '+mode
  root.add(panda);table(root,mode==='color')
- const arm=makeArm(panda,mixed),camera=installCamera(arm,d405,mixed)
+ const arm=makeArm(panda,mixed,{open,grip,height:top}),camera=installCamera(arm,d405,mixed)
  const bin=mixed?makeMix(root):shapes?makeBin(root):null
  const blocks=bin?.blocks??[part(root,'#095cfa','azul'),part(root,'#f3292e','roja'),part(root,'#ffaa05','amarilla'),part(root,'#02b363','verde'),part(root,'#095cfa','azul')]
  root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
  const guides=new T.Group(),overlay=new T.Group(),route=new T.Group()
  guides.add(overlay,route);root.add(guides)
  let frustum=false,pending=true,rev=0,pose=start.slice(),layout=bin?.layout??homeLayout,hold,seq=0
- let render,disposed=false
+ let render,disposed=false,moving=false
  function drawFrustum(){
   for(const o of overlay.children){o.geometry.dispose();o.material.dispose()}
   overlay.clear()
@@ -187,6 +187,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  function reset(mix=false){
   clearPlan()
   hold?.clamp.release();hold=null
+  arm.release()
   if(mix&&bin)layout=bin.shuffle()
   else if(mix){
    layout=homeLayout.map(([x,y])=>[x+(Math.random()-.5)*.021,y+(Math.random()-.5)*.035])
@@ -202,10 +203,21 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   rev++;set(start.slice())
  }
  let speed=1
+ function setEffector(id,factory){
+  if(disposed)throw Error(t('La celda se ha eliminado.','The workcell was removed.'))
+  if(id===arm.effector)return id
+  if(hold||moving)throw Error(t('Detén el movimiento y libera la pieza antes de cambiar la herramienta.',
+   'Stop motion and release the part before changing tools.'))
+  arm.setEffector(id,factory)
+  rev++;pending=true;clearPlan()
+  return id
+ }
  async function go(to,seconds,signal){
   const from=pose.slice()
   if(to.length===4)to=[...to,0]
-  await interpolate(seconds/speed,t=>set(to.map((v,i)=>from[i]+(v-from[i])*t)),signal)
+  moving=true
+  try{await interpolate(seconds/speed,t=>set(to.map((v,i)=>from[i]+(v-from[i])*t)),signal)}
+  finally{moving=false}
  }
  async function move(position=[.345,0,.32],seconds=1,signal){
   if(hold)throw Error(t('Deposita primero la pieza que está en la pinza.','Place the part in the gripper first.'))
@@ -244,6 +256,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  async function pick({target,revision,path,yaw},height=.18,signal){
   if(revision!==rev||hold)throw Error(t('Vuelve a calcular el movimiento.','Recalculate the motion plan.'))
   const {x,y,z,color}=target
+  arm.prepare(target.form)
   await go(path[0],1.05,signal)
   if(Math.abs(yaw)>.001)await go(path[1],.38+Math.abs(yaw)*.42,signal)
   clearPlan()
@@ -254,8 +267,10 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(touch.length!==1||touch[0].userData.color!==color||touch[0].userData.form!==target.form||
    (mixed&&(Math.abs(Math.sin(touch[0].rotation.z-yaw))>.16||touch[0].position.distanceTo(new V(x,y,z))>.003)))
    throw Error(t('No hay contacto válido en el punto medido. Reinicia y repite la foto.','No valid contact at the measured position. Reset and take a new photo.'))
-  await go(path[3],.38,signal)
   const block=touch[0]
+  if(!arm.contact(block))throw Error(t('La herramienta no hace contacto con la superficie. Repite la medición.',
+   'The tool does not contact the surface. Measure again.'))
+  await go(path[3],arm.effector==='flex'?.66:.38,signal)
   hold={block,clamp:createClamp({target:block,anchor:arm.tcp})};rev++
   await go([x,y,height,grip,yaw],1.05,signal)
  }
@@ -270,6 +285,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   await go([x,slotY,z,grip],.9,signal)
   hold.clamp.release();hold.block.userData.slot=slot;hold=null;rev++
   await go([x,slotY,z,open],.4,signal)
+  arm.release()
   await go([x,slotY,.19,open],.8,signal)
   await go([.345,0,.32,open],1.15,signal)
   return slot+1
@@ -292,6 +308,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(disposed)return
   disposed=true
   hold?.clamp.release();hold=null
+  arm.setEffector('parallel')
   render?.dispose()
   root.removeFromParent()
   const resources=new Set()
@@ -307,6 +324,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  }
  reset()
  return {view,root,camera,mode,reset,move,plan,pick,place,checkSlots,clearPlan,preview,photo,analyze,dispose,
+  setEffector,get effector(){return arm.effector},tcp:arm.tcp,
   optics(fov){camera.fov=fov;camera.updateProjectionMatrix();drawFrustum();pending=true;view.invalidate()},
   cone(show){frustum=show;drawFrustum();view.invalidate()},
   get pending(){return pending},get pose(){return pose.slice()},
