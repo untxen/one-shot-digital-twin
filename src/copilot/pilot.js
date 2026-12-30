@@ -4,6 +4,7 @@ import {mountConversation} from './conversation.js'
 import {walkSpeech} from './walk-pilot.js'
 import {localDictation} from './dictate.js'
 import {catalog} from './commands.js'
+import {webCodex,connectorBase,connectorGuide,connectWebCodex} from './web-codex.js'
 
 // Independent stream and ephemeral thread. Neither flow receives the editor's
 // execute callback or MCP token. Safety has no tools and accepts only text.
@@ -118,25 +119,34 @@ function readBridge({request,context,preferred,onClose,provider='codex',reasonin
 }
 
 export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot,openSafety}){
- const host=$('#pilot'),base=location.hostname==='127.0.0.1'?location.origin:'http://127.0.0.1:4173',local=location.origin===base
+ const host=$('#pilot'),local=location.hostname==='127.0.0.1'
+ const base=webCodex?connectorBase:local?location.origin:'http://127.0.0.1:4173'
+ const connectLabel=webCodex?'Conectar mi Codex':'Conectar'
+ const webHelp=`<a style="color:#ffad7b" href="${connectorGuide}" target="_blank" rel="noopener noreferrer">Instalar el conector o resolver problemas ↗</a>`
  const button=(id,g,title)=>`<button id="${id}" title="${title}" aria-label="${title}">${icon(g)}</button>`
- host.innerHTML=`<div class="title">${icon('Sparkles',17,'#ff994f')}Copilot<div class="grow"></div>${button('cpReset','MessageSquarePlus','Nueva conversación')+button('cpSetup','Settings2','Conexión y MCP')+button('cpClose','X','Volver a propiedades')}</div>
- <div class="cpLine"><b id="cpDot"></b><span id="cpState">Comandos locales</span><div class="grow"></div><button id="cpConnect">Conectar</button></div>
- <div class="cpProvider"><label for="cpProvider">Asistente</label><select id="cpProvider" aria-label="Asistente de IA"><option value="codex">Codex</option><option value="claude">Claude Code</option></select></div>
+ host.innerHTML=`<div class="title">${icon('Sparkles',17,'#ff994f')}Copilot<div class="grow"></div>${button('cpReset','MessageSquarePlus','Nueva conversación')+button('cpSetup','Settings2',webCodex?'Conexión con Codex':'Conexión y MCP')+button('cpClose','X','Volver a propiedades')}</div>
+ <div class="cpLine"><b id="cpDot"></b><span id="cpState"></span><div class="grow"></div><button id="cpConnect">${connectLabel}</button></div>
+ <div class="cpProvider"${webCodex?' hidden':''}><label for="cpProvider">Asistente</label><select id="cpProvider" aria-label="Asistente de IA"><option value="codex">Codex</option>${webCodex?'':'<option value="claude">Claude Code</option>'}</select></div>
  <section id="cpSettings" hidden>
  <h4 id="cpBackend">Asistente de tu PC</h4>
+ ${webCodex?`<p>Instala el conector una sola vez. Permite el acceso a la red local si el navegador lo solicita y autoriza esta pestaña en la ventana del conector.</p>
+ <p>Codex recibe tus mensajes y los datos que consulte. Puede modificar la escena. Desmarca «Enviar vista 3D» para omitir la captura.</p>${webHelp}`:`
  <p>Ejecuta <strong>Iniciar Axis.cmd</strong> en tu PC. Usa la sesión que hayas iniciado en tu equipo. El proveedor elegido recibe las preguntas y los datos consultados.</p>
  ${local?'':'<p>Escribe el código de ocho cifras de la ventana local y permite el acceso a la red local si lo solicita el navegador.</p><input id="cpPin" type="text" inputmode="numeric" placeholder="Código de vinculación" maxlength="8" autocomplete="off"><a href="'+base+'/" target="_blank" rel="noopener">Abrir Axis local ↗</a>'}
+ `}
  <div id="cpProblem" role="status" hidden></div><button class="btn muted" id="cpLink">Conectar con Codex</button>
  <div id="cpLinked" hidden>${local?'<button id="cpPair" class="btn muted">Código para la web privada</button><output id="cpCode"></output>':''}
+ ${webCodex?'':`
  <h4>Servidor MCP local</h4><p>El Copilot ya usa MCP. Para conectar otro cliente puedes emitir una clave temporal con control de esta pestaña. Trátala como una contraseña.</p>
  <button class="btn muted" id="cpAccess">Activar acceso externo</button><div id="cpKey" hidden><code></code><button id="cpCopy">Copiar clave</button></div>
+ `}
  <button class="btn muted" id="cpDisconnect">Desconectar</button></div>
  </section>
  <div id="cpModels" hidden><select aria-label="Modelo de IA" id="cpModel"></select><select id="cpEffort" aria-label="Razonamiento"></select></div>
  <div id="cpChat" role="log" aria-label="Conversación con Copilot">
  <div id="cpWelcome"><div class="cpStar">${icon('Sparkles',23)}</div><h3>Trabaja con tu escena</h3>
  <p id="cpHint"></p>
+ ${webCodex?'<p id="cpGuide">'+webHelp+'</p>':''}
  <button data-prompt="¿Qué estoy viendo? Identifica el equipo que tengo delante y explícame qué hace.">${icon('ScanEye',15)}¿Qué estoy viendo?</button>
  <button data-prompt="Describe la escena y dime qué articulaciones tiene.">${icon('Scan',15)}Inspeccionar la escena</button>
  <button data-prompt="Crea un flujo para mover el eje 1 a 30 grados, esperar un segundo y volver al inicio.">${icon('Workflow',15)}Programar el brazo</button>
@@ -156,7 +166,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
  let previous='',live=null,spoken=null,review=null
  const shot=captureControl($('#cpView'),capturePilot),service=$('#cpProvider')
  const providerName=()=>service.value==='claude'?'Claude Code':'Codex'
- try{if(localStorage.getItem('axis.provider')==='claude')service.value='claude'}catch{}
+ try{if(!webCodex&&localStorage.getItem('axis.provider')==='claude')service.value='claude'}catch{}
  const availability=local?request('providers',{},'').then(r=>r.providers).catch(()=>[]):Promise.resolve([])
  function showOptions(select){
   availability.then(list=>{
@@ -167,7 +177,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
   })
  }
  showOptions(service)
- service.onchange=()=>{
+ if(!webCodex)service.onchange=()=>{
   disconnect()
   try{localStorage.setItem('axis.provider',service.value)}catch{}
   $('#cpProblem').hidden=true
@@ -244,18 +254,22 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
    if(live?.active)note.textContent='Habla al ver el indicador de micrófono. Puedes interrumpir la voz.'
    else if(!voice.active)note.textContent=hint
   }
-  $('#cpHint').textContent=models.length?'Pide cambios en español o usa / para ejecutar un comando. Cada consulta se envía al asistente elegido.':'Conecta '+providerName()+' para pedir cambios en español o usa / para ejecutar un comando directamente.'
+  $('#cpHint').textContent=models.length?'Pide cambios en español o usa / para ejecutar un comando. Cada consulta se envía al asistente elegido.':
+   webCodex?'Autoriza esta pestaña en el conector para que Codex pueda consultar y editar tu escena.':
+    'Conecta '+providerName()+' para pedir cambios en español o usa / para ejecutar un comando directamente.'
+  if(webCodex)$('#cpGuide').hidden=!!models.length
   $('#cpDot').classList.toggle('connected',!!models.length)
-  $('#cpState').textContent=review?'Seguridad · '+providerName():linking?'Conectando…':models.length?providerName()+' · MCP activo':token?'MCP activo':'Comandos locales'
-  $('#cpConnect').textContent=models.length?'Ajustes':'Conectar'
+  $('#cpState').textContent=review?'Seguridad · '+providerName():linking?'Conectando…':webCodex?(models.length?'Codex conectado':'Sin conectar'):
+   models.length?providerName()+' · MCP activo':token?'MCP activo':'Comandos locales'
+  $('#cpConnect').textContent=models.length?'Ajustes':connectLabel
   $('#cpConnect').disabled=$('#cpLink').disabled=linking||!!review
   $('#cpSafety').disabled=!!review||typeof openSafety!=='function'
   $('#cpLink').hidden=!!models.length;$('#cpLinked').hidden=!token
   $('#cpModels').hidden=!models.length
   $('#cpContext').textContent=scene()
-  service.disabled=working||linking||!!live?.active||voice.active||!!review
+  service.disabled=webCodex||working||linking||!!live?.active||voice.active||!!review
   $('#cpBackend').textContent=providerName()+' en tu PC'
-  $('#cpLink').textContent='Conectar con '+providerName()
+  $('#cpLink').textContent=webCodex?connectLabel:'Conectar con '+providerName()
   submit.innerHTML=icon(working||review?'Square':'ArrowUp',16)
   submit.title=review?'Cancelar revisión':working?'Detener':'Enviar';submit.setAttribute('aria-label',submit.title)
   model.disabled=effort.disabled=$('#cpReset').disabled=working||!!review
@@ -273,6 +287,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
   function refuse(message){notice(message,6000);throw Error(message)}
   if(document.body.classList.contains('visitMode'))refuse('Abre Seguridad en el editor local individual.')
   setSide('pilot')
+  if(webCodex)refuse('La revisión de seguridad con IA solo está disponible en el editor local. Conservas el informe.')
   if(!local||location.protocol!=='http:'||location.hostname!=='127.0.0.1')
    refuse('Para revisar con IA, ejecuta Iniciar Axis.cmd y abre Seguridad en el editor local de tu PC. Conservas el informe local.')
   if(!['codex','claude'].includes(provider))refuse('Selecciona Codex o Claude Code en Copilot.')
@@ -326,9 +341,20 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
    timeout=setTimeout(()=>{expired=true;watch.abort()},12000)
    signal=signal?AbortSignal.any([signal,watch.signal]):watch.signal
   }
-  try{r=await fetch(base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify(data),signal,credentials:'omit',cache:'no-store',redirect:'error'})}
-  catch(e){throw Error(expired?'No se recibió respuesta del PC. Abre Axis local para usar el asistente o revisa el permiso de red local.':signal?.aborted?'Desconectado.':'No se puede acceder a Axis local. Ejecuta Iniciar Axis.cmd y comprueba el permiso de red local.')}
+  const headers={'Content-Type':'application/json'}
+  if(webCodex)headers['X-Easy-Twin']='codex-web'
+  if(key)headers.Authorization='Bearer '+key
+  try{r=await fetch(base+'/api/'+path,{method:'POST',headers,body:JSON.stringify(data),signal,credentials:'omit',cache:'no-store',redirect:'error',
+   ...(webCodex?{targetAddressSpace:'loopback',referrerPolicy:'no-referrer'}:{})})}
+  catch(e){
+   if(webCodex)throw Error(document.documentElement.lang==='en'?'Check the Codex connector and local network access. Then reconnect.':'Comprueba el conector de Codex y el permiso de red local. Vuelve a conectar.')
+   throw Error(expired?'No se recibió respuesta del PC. Abre Axis local para usar el asistente o revisa el permiso de red local.':signal?.aborted?'Desconectado.':'No se puede acceder a Axis local. Ejecuta Iniciar Axis.cmd y comprueba el permiso de red local.')
+  }
   finally{clearTimeout(timeout)}
+  if(webCodex&&(r.status===401||r.status===403)){
+   if(key===token){disconnect();settings.hidden=false}
+   throw Error(document.documentElement.lang==='en'?'Connection expired. Click “Connect my Codex”.':'La conexión ha caducado. Pulsa «Conectar mi Codex».')
+  }
   if(path==='stream'&&r.ok)return r
   const out=await r.json()
   if(!r.ok)throw Error(out.error||'Error local '+r.status)
@@ -368,7 +394,11 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
     text+=chunk.value;const lines=text.split('\n');text=lines.pop()
     for(const l of lines)if(l)event(JSON.parse(l),key,signal)
    }
-  }finally{if(key===token){disconnect();bubble('err','Se ha cerrado la conexión local. Vuelve a conectar.')}}
+  }finally{if(key===token){
+   disconnect()
+   if(webCodex)settings.hidden=false
+   bubble('err',webCodex&&document.documentElement.lang==='en'?'The local connection closed. Please reconnect.':'Se ha cerrado la conexión local. Vuelve a conectar.')
+  }}
  }
  const levels={default:'Automático',minimal:'Mínimo',low:'Bajo',medium:'Medio',high:'Alto',xhigh:'Muy alto',max:'Máximo',ultra:'Ultra',none:'Ninguno'}
  function choose(){
@@ -380,21 +410,27 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
  model.onchange=choose
  async function connect(){
   if(linking)return
-  if(!local&&!token&&!/^\d{8}$/.test($('#cpPin').value)){settings.hidden=false;$('#cpPin').focus();return}
+  if(!webCodex&&!local&&!token&&!/^\d{8}$/.test($('#cpPin').value)){settings.hidden=false;$('#cpPin').focus();return}
   linking=true;$('#cpProblem').hidden=true;update()
   try{
    if(!token){
     controller=new AbortController()
-    const {key}=await request('connect',{code:$('#cpPin')?.value,provider:service.value},'',controller.signal)
+    const {signal}=controller
+    const {key}=webCodex?await connectWebCodex('editor',signal):await request('connect',{code:$('#cpPin')?.value,provider:service.value},'',signal)
+    if(signal.aborted){if(key)request('disconnect',{},key).catch(()=>{});return}
     token=key
     try{const res=await request('stream',{},key,controller.signal);stream(res,key,controller.signal).catch(()=>{})}catch(e){disconnect();throw e}
     if($('#cpPin'))$('#cpPin').value=''
    }
    const data=await request('models',{},token,controller.signal)
+   if(webCodex&&!data.models?.length)throw Error('Codex no ofrece modelos en esta sesión. Comprueba el conector y vuelve a conectar.')
    models=data.models
    model.innerHTML=models.map(m=>`<option value="${esc(m.id)}" ${m.default?'selected':''}>${esc(m.name)}</option>`).join('')
    choose();settings.hidden=true;input.focus()
-  }catch(e){settings.hidden=false;$('#cpProblem').hidden=false;$('#cpProblem').textContent=e.message;notice(e.message,5500)}
+  }catch(e){
+   if(webCodex&&token)disconnect()
+   settings.hidden=false;$('#cpProblem').hidden=false;$('#cpProblem').textContent=e.message;notice(e.message,5500)
+  }
   finally{linking=false;update()}
  }
  function disconnect(){
@@ -402,11 +438,12 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
   live?.stop();finishSpoken('Conexión cerrada.');voice.cancel()
   const key=token;token='';controller?.abort()
   if(key)request('disconnect',{},key).catch(()=>{})
-  access='';models=[];$('#cpKey').hidden=true;$('#cpAccess').textContent='Activar acceso externo'
+  access='';models=[]
+  if(!webCodex){$('#cpKey').hidden=true;$('#cpAccess').textContent='Activar acceso externo'}
   if($('#cpCode'))$('#cpCode').textContent=''
   working=false;answer=null;update()
  }
- window.addEventListener('pagehide',()=>{cancelReview();if(token)disconnect()})
+ window.addEventListener('pagehide',()=>{cancelReview();if(token||linking)disconnect()})
  async function send(){
   if(review){cancelReview();return}
   if(voice.active||live?.active)return
@@ -448,7 +485,7 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
  $('#cpClose').onclick=()=>{cancelReview();live?.stop();setSide('props')}
  $('#cpSafety').onclick=()=>{live?.stop();voice.cancel();openSafety?.()}
  $('#cpSetup').onclick=()=>{settings.hidden=!settings.hidden;list.hidden=true}
- $('#cpConnect').onclick=()=>{if(models.length)settings.hidden=!settings.hidden;else if(!local&&!token)settings.hidden=false;else connect()}
+ $('#cpConnect').onclick=()=>{if(models.length)settings.hidden=!settings.hidden;else if(!webCodex&&!local&&!token)settings.hidden=false;else return connect()}
  $('#cpLink').onclick=connect
  $('#cpDisconnect').onclick=disconnect
  $('#cpReset').onclick=async()=>{
@@ -460,19 +497,19 @@ export function mountPilot({$,esc,icon,execute,setSide,notice,scene,capturePilot
   }catch(e){notice(e.message)}
  }
  $('#cpCommands').onclick=()=>list.hidden?browse():list.hidden=true
- $('#cpAccess').onclick=async()=>{
+ if(!webCodex)$('#cpAccess').onclick=async()=>{
   try{
    const r=await request('access',{enable:!access});access=r.token||''
    $('#cpAccess').textContent=access?'Revocar acceso externo':'Activar acceso externo'
    $('#cpKey').hidden=!access;$('#cpKey code').textContent=r.url
   }catch(e){notice(e.message)}
  }
- $('#cpCopy').onclick=async()=>{try{await navigator.clipboard.writeText(access);notice('Clave MCP copiada. Caduca al desconectar.')}catch{notice('No hay permiso para copiar al portapapeles.')}}
+ if(!webCodex)$('#cpCopy').onclick=async()=>{try{await navigator.clipboard.writeText(access);notice('Clave MCP copiada. Caduca al desconectar.')}catch{notice('No hay permiso para copiar al portapapeles.')}}
  if(local)$('#cpPair').onclick=async()=>{try{$('#cpCode').textContent=(await request('pair')).code}catch(e){notice(e.message)}}
  submit.onclick=send
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!working&&!review)send()}}
  update()
- if(document.modelContext?.registerTool){
+ if(!webCodex&&document.modelContext?.registerTool){
   const lifetime=new AbortController()
   for(const tool of mcpTools){
    try{Promise.resolve(document.modelContext.registerTool({...tool,async execute(p){

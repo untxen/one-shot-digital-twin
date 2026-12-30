@@ -1,6 +1,6 @@
 # Easy Twin · Guía del editor Axis
 
-En **Demos → Physical AI** abre [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla). Pulsa **Paso a paso** para ver la captura, la selección y la trayectoria de la pinza antes de recoger una pieza. La web analiza los píxeles en el navegador. Para conectar un modelo de IA utiliza el [servidor local de Physical AI](PHYSICAL-AI.md).
+En **Demos → Physical AI** abre [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla). Pulsa **Paso a paso** para ver la captura, la selección y la trayectoria de la pinza antes de recoger una pieza. Puedes usar visión local o [conectar tu Codex desde la web](CODEX-WEB.md). Para NVIDIA y otros modelos usa el [servidor local de Physical AI](PHYSICAL-AI.md).
 
 [Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Modelos FMI](FMI.md) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descargar el ZIP actual](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip)
 

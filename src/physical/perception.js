@@ -1,4 +1,5 @@
 import {Vector3,Matrix4} from 'three'
+import {webCodex,webVision} from '../copilot/web-codex.js'
 import {frameJPEG} from '../copilot/capture.js'
 import {detectMix,localMix,checkMix} from './mix-vision.js'
 import {shapes,mixed,promptLimit} from './mode.js'
@@ -176,9 +177,11 @@ export async function ask(photo,prompt,engine,signal,model){
  const prefix=mixed?t('Arriba a la izquierda está la foto numerada. A la derecha y debajo, ampliaciones de cada pieza con su número al pie. Identifica formas y colores en las ampliaciones, y la posición en la foto. Marco = rectángulo hueco, barra = rectángulo macizo. ',
   'Top left is the numbered photo. Right and below are close-ups of those same parts, with each ID underneath. Read colors and shapes in the close-ups and locations in the photo. A frame is hollow, a bar is solid. '):shapes?t('Caja de piezas del mismo color. La etiqueta de cada pieza está justo encima de su silueta. Distingue los círculos sólidos de los anillos perforados. ',
   'All parts in the bin are the same color. Each label is directly above its part. Distinguish solid circles from rings with holes. '):''
+ const data={engine,model:model||undefined,prompt:prefix+prompt,image:photo.sheet||photo.labeled,language:en?'en':'es'}
+ if(webCodex&&engine==='codex')return webVision('physical',data,signal)
  const response=await fetch('./api/physical',{method:'POST',signal,
   headers:{'Content-Type':'application/json','X-Easy-Twin':'physical'},
-  body:JSON.stringify({engine,model:model||undefined,prompt:prefix+prompt,image:photo.sheet||photo.labeled,language:en?'en':'es'})})
+  body:JSON.stringify(data)})
  const result=await response.json()
  if(!response.ok)throw Error(result.error||t('Copilot no está disponible.','Copilot is unavailable.'))
  return result

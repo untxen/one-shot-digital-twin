@@ -58,14 +58,23 @@ async function json(req){
  for await(const buf of req){size+=buf.length;if(size>2000000)throw Error('Superado el límite de 2 MB.');chunks.push(buf)}
  return JSON.parse(Buffer.concat(chunks).toString()||'{}')
 }
-export async function bridge(req,res,port){
+// Only called from the separate loopback connector after native consent.
+// The web client never gets an external MCP token or a private CLI token.
+export function openEditorSession(origin,port){
+ if(sessions.size>=8)throw Error('Too many sessions')
+ const s=session(origin,port,'codex',false,false)
+ return {key:s.key,close:s.close,alive:()=>sessions.has(s.key)}
+}
+export async function bridge(req,res,port,desktopSession=false){
  const {origin,authorization}=req.headers,local='http://127.0.0.1:'+port,endpoint=req.url
  const mcp=endpoint==='/mcp',remote=!!site&&origin===site
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Content-Type','application/json; charset=utf-8')
  const reply=(status,data)=>{res.statusCode=status;res.end(data==null?undefined:JSON.stringify(data))}
  const fail=(status,error)=>reply(status,{error})
- if(mcp?origin&&origin!==local:origin!==local&&!remote)return fail(403,'Origen no autorizado.')
+ if(desktopSession){
+  if(!['/api/stream','/api/ask','/api/stop','/api/result','/api/reset','/api/disconnect','/api/models'].includes(endpoint))return fail(403,'Ruta no autorizada.')
+ }else if(mcp?origin&&origin!==local:origin!==local&&!remote)return fail(403,'Origen no autorizado.')
  if(endpoint==='/api/providers'&&origin!==local)return fail(403,'Solo desde el equipo local.')
  if(remote){
   res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin')
