@@ -1,5 +1,14 @@
 // Spanish is the authored UI. Translate complete labels, never substrings of user data.
 export const english={
+ "R03 · Visión y movimiento local":"R03 · Local vision and motion",
+ "En la Línea 07, gira la caja y sigue el recorrido hasta el palé. Para ejecutar Cosmos y cuRobo, abre el editor local con GPU NVIDIA.":"Rotate the carton on Line 07 and follow its path to the pallet. Run Cosmos and cuRobo in the local editor with an NVIDIA GPU.",
+ "R03 · Esperar caja":"R03 · Wait for box",
+ "R03 · Tomar foto":"R03 · Take photo",
+ "R03 · Analizar con IA":"R03 · AI analysis",
+ "R03 · Calcular movimiento":"R03 · Plan motion",
+ "R03 · Recoger":"R03 · Pick up",
+ "R03 · Depositar":"R03 · Place",
+ "R03 · Paletizar con IA":"R03 · AI palletizing",
  "Mezcla 50 · Recogida con visión": "Mixed 50 · Vision-guided picking",
  "Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.": "Locate the blue frames using the Panda wrist camera. Watch the gripper rotate and follow the planned path to the part. Try the shape and color demos too.",
  "Temperatura": "Temperature",

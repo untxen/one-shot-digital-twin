@@ -1,5 +1,7 @@
 # Easy Twin · Guía del editor Axis
 
+En **Fábrica → R03 · AI** puedes programar el paletizador en la propia escena Nova Cola. Para probarlo con Cosmos y cuRobo, sigue la [instalación local en Windows](../tools/physical-ai/README.md). Abre **Iniciar R03 local.cmd**, selecciona el giro de la caja y pulsa **Paso a paso**. En **Línea 07** puedes editar las conexiones y la condición de detección. **Reanudar línea** devuelve el control a la animación de fábrica después del depósito.
+
 En **Demos → Physical AI** abre [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla). Pulsa **Paso a paso** para ver la captura, la selección y la trayectoria de la pinza antes de recoger una pieza. Puedes usar visión local o [conectar tu Codex desde la web](CODEX-WEB.md). Para NVIDIA y otros modelos usa el [servidor local de Physical AI](PHYSICAL-AI.md).
 
 [Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Modelos FMI](FMI.md) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descargar el ZIP actual](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip)
@@ -35,7 +37,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 63 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 64 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. **Abrir demo** lleva la prueba a otra pestaña.
 

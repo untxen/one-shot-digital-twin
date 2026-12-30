@@ -1,0 +1,14 @@
+{
+ "version":1,"name":"Nova Cola 07 · R03 · Physical AI","start":"cv03",
+ "nodes":[
+  {"id":"cv03","command":"r03.prepare","x":0,"y":0,"next":"foto"},
+  {"id":"foto","command":"r03.capture","x":216,"y":0,"next":"cosmos"},
+  {"id":"cosmos","command":"r03.analyze","params":{"retry":true},"x":432,"y":0,"as":"detection","next":"found"},
+  {"id":"found","command":"flow.if","params":{"left":"$detection.found","operator":"eq","right":true},"x":648,"y":0,"next":"curobo","otherwise":"review"},
+  {"id":"review","command":"flow.set","params":{"name":"resultado","value":"R03 · STOP · CV-03"},"x":864,"y":0},
+  {"id":"curobo","command":"r03.plan","x":648,"y":140,"next":"pick"},
+  {"id":"pick","command":"r03.pick","x":432,"y":140,"next":"place"},
+  {"id":"place","command":"r03.place","x":216,"y":140,"as":"pallet","next":"ready"},
+  {"id":"ready","command":"flow.set","params":{"name":"resultado","value":"R03 · OK · CV-03"},"x":0,"y":140}
+ ]
+}

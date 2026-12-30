@@ -3,6 +3,7 @@ import {normalize,Flow} from './flow-engine.js'
 import {parseST} from './structured-text.js'
 import deposit from '../../../examples/deposito.axisflow.json' with {type:'json'}
 import line from '../../../examples/linea.axisflow.json' with {type:'json'}
+import r03 from '../../../examples/r03.axisflow.json' with {type:'json'}
 import operario from '../../../examples/operario.axisflow.json' with {type:'json'}
 const palette=['person.animate','person.create','simulation.start','robot.axis','robot.ik','flow.wait','simulation.stop','flow.st','flow.monitor','signal.read','model.reset','model.step','model.read','flow.repeat','flow.if','flow.set','flow.add','object.create','object.transform','object.material','light.create','light.set','light.studio']
 const available=[...new Set([...palette,...Object.keys(catalog).filter(k=>!k.startsWith('workflow.'))])]
@@ -102,7 +103,8 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const spec=catalog[n.command],p=n.params,active=run?.id===n.id
    const human=n.command==='person.animate'||n.command==='person.create'
    const detail=n.command==='robot.axis'?`Eje ${p.index}  ·  ${p.value}  ·  ${p.seconds||0} s`:n.command==='flow.wait'?p.seconds+' s':n.command==='simulation.start'?p.free?'Física libre':'Control de ejes':n.command==='simulation.stop'?p.keep?'Aplicar pose':'Restaurar pose':n.command==='flow.st'?Object.keys(p.inputs||{}).join(' · ')||'Structured Text':n.command==='flow.monitor'?'Máx. '+p.seconds+' s':n.command==='factory.camera'?'Cámara '+p.index:n.command==='robot.tool'?p.id?.split('/').pop():Object.values(p).join(' · ')||n.command
-   const sub=human?actorDetail(n,list):Object.hasOwn(samples,n.id)?samples[n.id]:detail
+   const station={'r03.prepare':'CV-03','r03.capture':'RGB-D · 640 × 480','r03.analyze':'Cosmos Reason2 2B','r03.plan':'cuRobo · CUDA','r03.pick':'TCP · R03','r03.place':'R03 → 04','r03.cycle':'Cosmos + cuRobo'}
+   const sub=human?actorDetail(n,list):Object.hasOwn(samples,n.id)?samples[n.id]:station[n.command]||detail
    const title=labelOf(n)
    const pen=human?`<button class="flowPen" data-edit="${n.id}" title="Editar ${esc(title)}" aria-label="Editar ${esc(title)}" ${playing?'disabled':''}>${icon('Pencil',14)}</button>`:''
    const output=(k,y,title)=>`<button class="port out ${port?.id===n.id&&port.k===k?'linking':''}" style="top:${y}px" data-port="${k}" title="${title}">${branch(n)?'<small>'+(k==='next'?'Sí':'No')+'</small>':''}</button>`
@@ -238,7 +240,11 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(n.command==='factory.impact'||['factory.cnc','factory.curtain','factory.process'].includes(n.command)&&n.params.play||n.command==='factory.pallets'&&n.params.replay||n.command==='factory.open'&&result.playing||n.command==='timeline.set'&&n.params.playing===true)ownsPlayback=true
   if(n.command==='timeline.set'&&result.playing===false||n.command==='simulation.start')ownsPlayback=false
   const num=v=>typeof v==='number'?Number(v.toFixed(3)):v
-  if(n.command==='flow.st'){
+  if(n.command.startsWith('r03.')&&result&&typeof result==='object'){
+   if(n.as)report[n.as]=result
+   if(n.command==='r03.plan')samples[n.id]='cuRobo · '+result.ms+' ms'
+   if(n.command==='r03.analyze')samples[n.id]=result.found?'Cosmos · '+num(result.yaw)+'°':'Cosmos · ∅'
+  }else if(n.command==='flow.st'){
    samples[n.id]=Object.entries(result).map(([k,v])=>k+' = '+num(v)).join(' · ')
    if(n.as)report[n.as]=result
   }else if(n.command==='flow.monitor'){
@@ -293,14 +299,14 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='get')return {graph,...state()}
   if(k==='stop'){halt();return state()}
   if(playing&&k!=='open')throw Error('Detén antes el flujo.')
-  if(k==='line'||k==='deposit'||k==='operario'||k==='previous'){
-   const next=k==='line'?line:k==='deposit'?deposit:k==='operario'?operario:previous
+  if(k==='line'||k==='deposit'||k==='operario'||k==='previous'||k==='r03'){
+   const next=k==='r03'?r03:k==='line'?line:k==='deposit'?deposit:k==='operario'?operario:previous
    if(!next)throw Error('No hay otro flujo guardado.')
    if(JSON.stringify(graph)!==JSON.stringify(normalize(next))){
     previous=graph
     try{localStorage.setItem('axis.flow.previous',JSON.stringify(previous))}catch{notice('La copia del flujo anterior solo estará disponible en esta sesión.')}
    }
-   if(k==='operario')host.classList.remove('max')
+   if(k==='operario'||k==='r03')host.classList.remove('max')
    action('set',{graph:next})
    if(k==='deposit')status('Pulsa Ejecutar y abre Modelos FMI para consultar la curva.')
    if(k==='line')status('Pulsa Ejecutar para iniciar la fábrica o avanza paso a paso.')
@@ -356,6 +362,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    pop.hidden=false;pop.className=k==='add'?'palette':'fileMenu'
    pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${available.map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
     bt('operario','HardHat','Cargar animaciones de operaria','Operaria · Animaciones')+bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+bt('deposit','ChartSpline','Cargar modelo y control de nivel','Depósito · FMI y ST')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
+   if(k==='menu')pop.insertAdjacentHTML('afterbegin',bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI'))
    pop.scrollTop=0
    if(k==='add'){$('#filterNode').focus();$('#filterNode').oninput=e=>pop.querySelectorAll('button').forEach(b=>b.hidden=!(b.textContent+' '+b.dataset.new).toLowerCase().includes(e.target.value.toLowerCase()))}
    return

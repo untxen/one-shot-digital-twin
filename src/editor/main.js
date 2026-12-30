@@ -10,6 +10,7 @@ import {onboarding,firstVisit} from './onboarding.js'
 import {captureView} from '../copilot/capture.js'
 import {mountPhoto} from './scene-photo.js'
 import {mountLanguage,originalText} from './language.js'
+import {mountR03} from '../physical/r03-ui.js'
 import {mountRecorder} from '../rendering/record-panel.js'
 import {compatibility,compatibilityPanel} from '../openusd/compatibility.js'
 import {inspectView} from '../copilot/view-target.js'
@@ -69,7 +70,7 @@ const vec=v=>new T.Vector3().fromArray(v)
 const pose=o=>({p:o.position.toArray(),q:o.quaternion.toArray(),s:o.scale.toArray()})
 function applyPose(o,a){o.position.fromArray(a.p);o.quaternion.fromArray(a.q);o.scale.fromArray(a.s)}
 let doc,sel,view,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
-let safetyUI,wiringUI,domes,recordUI,photoUI,rate=1
+let safetyUI,wiringUI,domes,recordUI,photoUI,r03UI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
 const modal=$('#modal'),popup=$('#popup')
 function notice(s,delay=3300){const t=$('#toast');clearTimeout(toastTimer);t.textContent=s;t.hidden=false;toastTimer=setTimeout(()=>t.hidden=true,delay)}
@@ -158,7 +159,7 @@ function setup(){
  view.lighting.warn=notice
  const options=new URLSearchParams(visitMode?'walk=1&play=0':location.search)
  const welcome=!options.has('demo')&&!options.has('program')
- const factoryRequested=welcome||options.get('demo')==='factory'||options.get('program')==='operario'
+ const factoryRequested=welcome||options.get('demo')==='factory'||['operario','r03'].includes(options.get('program'))
  if(factoryRequested){
   const root=group('');group('World',root)
   install({name:'Nova_Cola_Linea_07.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
@@ -188,6 +189,7 @@ function setup(){
   if(factoryRequested){
    const auto=welcome&&!view.software&&!options.has('model')&&!options.has('gallery')&&!panel&&options.get('play')!=='0'
    await loadFactory(auto||options.get('play')==='1'||options.get('cables')==='1',options.get('tour')==='1')
+   if(!visitMode&&(panel==='r03'||options.get('program')==='r03'))return r03UI.open(options.get('program')==='r03'?'line':'robot')
    if(!visitMode&&options.get('record')==='1')return recordUI.show(true)
    if(!visitMode&&panel==='isaac')return showCompatibility()
    if(!visitMode&&!options.has('walk')&&(['1','safety'].includes(options.get('guide'))||(!location.search&&!location.hash&&firstVisit()))){openTour(options.get('guide'));return}
@@ -255,6 +257,7 @@ function setup(){
  requestAnimationFrame(animate)
 }
 function install(data){
+ r03UI?.close(false)
  walkUI?.stop()
  safetyUI?.reset();wiringUI?.reset();domes?.reset();photoUI?.reset()
  stopSim();pause();doc=data;rate=data.factory ? .45 : 1
@@ -315,6 +318,7 @@ function commit(s,fast=false){
  if(fast){header();view.invalidate();renderPresets()}else refresh()
 }
 function edit(f,fast=false){
+ if(r03UI?.active)r03UI.close()
  if(sim){notice('Detén la simulación para editar.');return}
  pause();const s=snapshot();if(f()===false)return
  commit(s,fast)
@@ -444,6 +448,9 @@ function inspector(){
  if(!sel){container.innerHTML='<div class="empty">Selecciona un objeto para editar sus propiedades.</div>';return}
  const o=sel,u=o.userData,j=u.joint,b=u.body,m=groupMat(o),reach=domes?.forObject(o)
  let html=`<div class="name">${objIcon(o)}<input id="objname" aria-label="Nombre del objeto" value="${esc(label(o))}"><span class="badge" title="${esc(kind(o))}">${esc(j?'Joint':kind(o))}</span></div>`
+ if(doc.factory)for(let parent=o;parent;parent=parent.parent)if(parent.name.startsWith('R03_Descarga_FANUC_')){
+  html+=act('r03','R03 · Physical AI','ScanEye','btn accent r03-launch');break
+ }
  if(!j){
   html+=block('tf','Transformación',tfVals().map((v,i)=>`<div class="field tf"><label>${['Posición','Rotación','Escala'][i]}${i===2?act('linked','',linked?'Link2':'Unlink2',linked?'on':''):''}<small>${[doc.unit===1?'m':doc.unit===.01?'cm':doc.unit===.001?'mm':'ud','°',''][i]}</small></label><div class="xyz">${v.map((x,j)=>'<span><em>'+'XYZ'[j]+'</em>'+num('tf'+i+j,x,i===1?1:.01)+'</span>').join('')}</div></div>`).join(''),'<button data-act="reset" title="Restablecer transformación">'+icon('RotateCcw')+'</button>')
   if(u.person)html+=block('person','Persona',field('Altura con casco',Math.round(u.person.height*100)+' cm')+(u.operator?field('Puesto',esc(jobList().find(j=>j.id===sel.uuid)?.task||'Manual'))+act('personTask',u.operator.auto?'Tomar control manual':'Volver al puesto','HardHat','btn muted'):'')+act('person','Editar persona y movimiento','PersonStanding','btn muted'))
@@ -679,6 +686,7 @@ function updateFrame(){
  control('key').classList.toggle('active',!!sel?.userData.keys?.some(k=>k.frame===frame))
 }
 function setFrame(n){
+ if(r03UI?.active)r03UI.close(false)
  const jump=Math.abs(frame-n)>doc.fps*.3
  frame=T.MathUtils.clamp(n,doc.start,doc.end)
  if(mixer){for(const a of playingClips){a.paused=false;a.enabled=true}mixer.setTime((frame-doc.start)/doc.fps)}
@@ -703,6 +711,7 @@ function contacts(){
  el.title=hold||'';if(!hold)el.title=s?.last.length?'Último contacto · '+s.last.join(' / '):'Contactos del vehículo con la carga'
 }
 async function playback(){
+ if(r03UI?.active)r03UI.close()
  if(preview?.trial&&preview.read().done){preview.reset();setFrame(doc.start)}
  if(frame>=doc.end){pause();setFrame(doc.start)}
  if((doc.factory||doc.conveyorDemo)&&!preview){
@@ -909,6 +918,7 @@ function stopSim(keep=false){
  $('#inspector').inert=false;$('#timeline').inert=false
 }
 async function simulate(free=false,manual=false){
+ if(r03UI?.active)r03UI.close()
  if(sim)return stopSim()
  if(!cat.hidden)openCatalog()
  pause()
@@ -1120,6 +1130,7 @@ function route(a,b){
  if(a==='conveyor')return conveyorDialog()
  if(a==='beltDemo'&&!sim)return confirmReplace(()=>conveyorDemo().catch(error))
  if(a==='physical')return window.open('./physical.html?lang='+document.documentElement.lang,'_blank','noopener,noreferrer')
+ if(a==='r03')return r03UI?.open()
  if(a==='takePhoto')return execute('camera.capture').catch(error)
  if(a==='lastPhoto')return photoUI.show()
  if(sim&&!['quickguide','simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
@@ -1254,7 +1265,8 @@ function keyDown(e){
  if($('#models').open||$('#io').open||$('#gallery').open||$('#onboarding')?.open||$('#peoplePanel')?.open||$('#sharePanel')?.open||$('#clampPanel')?.open||$('#safetyPanel')?.open)return
  if(e.key==='Escape'&&!cat.hidden&&!modal.open&&!sim&&!trace){openCatalog();return}
  if(e.altKey&&e.key.toLowerCase()==='s'&&!e.repeat&&!modal.open){e.preventDefault();route('safety');return}
- if(e.target.closest('#pilot,#flow,#mixer,#io,#models,#wiringPanel')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
+ if(e.target.closest('#pilot,#flow,#mixer,#io,#models,#wiringPanel,#r03Panel,#r03Dock')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
+ if(r03UI?.active&&e.key==='Escape'){r03UI.close();return}
  let k=e.key.toLowerCase()
  if(k==='l'&&!e.ctrlKey&&!e.metaKey&&!e.repeat){
   e.preventDefault();document.body.classList.remove('full');route('lighting');return
@@ -1853,6 +1865,7 @@ async function execute(name,p={},signal){
  if(walkUI?.active&&!['scene.info','help','factory.walk'].includes(name))throw Error('Sal del paseo antes de editar la escena.')
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
+ if(name.startsWith('r03.'))return r03UI.command(name.slice(4),p,signal)
  if(name==='scene.compatibility')return compatibility(doc)
  if(name.startsWith('recording.'))return recordUI.action(name,p)
  if(name==='robot.reaches')return domes.list()
@@ -2180,6 +2193,40 @@ try{
  signalsUI=mountSignals({$,esc,icon,notice,download,scene:()=>doc,objects:()=>map,find:objectBy,path:pathOf,simulating:()=>!!sim,run:()=>simulate(),apply:applySignal})
  modelsUI=mountModels({$,esc,icon,notice,download,signals:signalsUI,find:objectBy,path:pathOf,simulating:()=>!!sim,apply:applySignal,run:()=>simulate(),selected:()=>sel})
  flowUI=mountFlow({$,esc,icon,execute,notice,download,peopleList:()=>people.map(o=>({id:o.uuid,name:label(o)})),closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
+ r03UI=mountR03({$,icon,esc,flow:flowUI,view,notice,
+  acquire(){
+   if(!doc.factory||sim||trace||busy||walkUI?.active)throw Error(document.documentElement.lang==='en'?'Open Nova Cola in the editor first.':'Abre Nova Cola en el editor, fuera de Simular y del render.')
+   const current=doc,prior=frame,selection=sel
+   const eye=view.camera.position.clone(),aim=view.orbit.target.clone(),fov=view.camera.fov,near=view.camera.near,zoom=view.camera.zoom
+   const ortho=view.camera.isOrthographicCamera
+   pause();trackDriver=false;setTour(false);wiringUI?.restoreView()
+   machineUI?.show(false);processUI?.close();dispatchUI?.open(false)
+   setSide('props');document.body.classList.remove('full')
+   if(!cat.hidden)openCatalog()
+   setFrame(0)
+   if(ortho){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
+   select(doc.root.getObjectByName('R03_Descarga_FANUC_M710iC_50E'))
+   view.select(null)
+   view.camera.fov=52;view.camera.zoom=1;view.camera.near=.03;view.camera.updateProjectionMatrix()
+   view.orbit.target.set(11.25,-.85,1.15)
+   view.camera.position.set(12.25,.78,3.76)
+   view.orbit.update();view.invalidate()
+   return {doc,async resume(){
+    // At 122 the first carton is on its pallet and R03 has withdrawn.
+    if(current!==doc||!doc.factory||sim||busy)throw Error('R03 · Nova Cola')
+    setFrame(122)
+    await playback()
+   },release(restore){
+    if(current!==doc)return
+    if(restore)setFrame(prior)
+    if(ortho){view.setCamera('orthographic');$('#vname').textContent='Ortográfica'}
+    if(fov)view.camera.fov=fov
+    view.camera.zoom=zoom;view.camera.near=near;view.camera.position.copy(eye)
+    view.orbit.target.copy(aim);view.camera.updateProjectionMatrix();view.orbit.update()
+    select(selection);view.invalidate()
+   }}
+  }
+ })
  pilotUI=mountPilot({$,esc,icon,execute,setSide,notice,scene:()=>doc.name,capturePilot,openSafety:()=>safetyUI.open()})
  photoUI=mountPhoto({view,icon,notice,openPilot:()=>{pilotUI.stopVoice();setSide('pilot');$('#cpInput').focus()}})
  wiringUI=createWiringController({icon,download,view,scene:()=>doc,objects:()=>map,path:pathOf,label,notice})

@@ -1,0 +1,10 @@
+Built on NVIDIA Cosmos
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License
+
+Model license and upstream documentation
+https://huggingface.co/nvidia/Cosmos-Reason2-2B
+
+Unmodified BF16 redistribution by Simoji, including the license and notice
+https://huggingface.co/Simoji/Cosmos-Reason2-2B/tree/e11b59e1dea3767d747b693e70d2db8931ef398c
+
+The Easy Twin repository does not redistribute the model.

@@ -1,0 +1,15 @@
+# Torch and torchvision are installed from the official CUDA 13.0 index.
+cuda-bindings==13.5.1
+cuda-pathfinder==1.10.2
+nvidia-cuda-runtime==13.5.76
+nvidia-cuda-nvrtc==13.5.79
+nvidia-cuda-cccl==13.3.5.0.6
+warp-lang==1.20.1
+numpy==2.6.0
+scipy==1.18.1
+pillow==13.0.0
+transformers==4.57.6
+safetensors==0.8.0
+tokenizers==0.22.2
+huggingface-hub==0.36.2
+accelerate==1.16.0
