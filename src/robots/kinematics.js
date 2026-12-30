@@ -21,7 +21,11 @@ function measured(j,A,B){
 }
 // Use body0/body1 and both local joint frames. Retain the authored bind pose for
 // fixed attachments and the component of a rest transform orthogonal to the DOF.
-export function makeRobot(doc,map){
+function inArticulation(o){
+ for(;o;o=o.parent)if(o.userData.articulation)return true
+ return false
+}
+export function makeRobot(doc,map,{simulation=false}={}){
  doc.root.updateMatrixWorld(true)
  const edges=[],incoming=new Map(),initial=new Map(),notes=[]
  for(const o of map.values()){
@@ -29,6 +33,9 @@ export function makeRobot(doc,map){
   if(!j?.enabled||!['fixed','revolute','prismatic'].includes(j.type))continue
   if(!j.b&&j.a&&j.type==='fixed')continue
   const reverse=!j.b,a=map.get(reverse?j.b:j.a),b=map.get(reverse?j.a:j.b)
+  // Passive joints must remain in Rapier during normal playback. The axis
+  // controller can explicitly take over the whole chain in manual mode.
+  if(simulation&&!j.drive&&!inArticulation(a)&&!inArticulation(b))continue
   if(!b||a===b||incoming.has(b)){notes.push(o.name);continue}
   const parent=rigid(a),child=rigid(b)
   const frameA=localFrame(a,reverse?j.pos1:j.pos0,reverse?j.rot1:j.rot0)

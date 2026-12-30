@@ -1,5 +1,30 @@
 #flow .flowWorkspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
 #board{min-width:0}
+#flowRobot,#flowRobot strong,#flowRobot small,#flowEmpty>div{display:flex;align-items:center;gap:6px}
+#flowRobot{flex:none;padding:4px 10px;background:#1d2128;border-bottom:1px solid #373b44;color:#adb6c6;font-size:11px;min-width:0;white-space:nowrap}
+#flowRobot strong{color:#ffd2af;font-weight:600;max-width:28%}
+#flowRobot strong,#flowRobot>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#flowRobot>span{flex:1}
+#flowRobot small{color:#94dbbf;font-size:11px}
+#flowRobot button,#flowEmpty button{height:25px;padding:0 7px;font-size:11px;flex:none;color:#c5ccda;background:#ffffff09}
+#flowRobot [data-f=bind],#flowEmpty [data-new]{background:#ff985324;color:#ffbe8e}
+#flowRobot button:hover,#flowEmpty button:hover{background:#ffffff18}
+#flowEmpty{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;cursor:default;padding:8px;text-align:center}
+#flowEmpty strong{font-size:14px;font-weight:600}
+#flowEmpty p{color:#acb3c5;font-size:12px;margin:0}
+#flow.robotFlow #flowPop.palette{left:10px}
+#flow.robotFlow #flowPop textarea[data-param=prompt]{min-height:84px}
+#flow.robotFlow #nodeForm .info{line-height:1.45}
+@container(max-width:630px){
+ #flowRobot button span,#flowRobot small{display:none}
+ #flowRobot{gap:4px;padding-inline:5px}
+ #flowRobot strong{max-width:34%}
+}
+@container(max-width:390px){
+ #flowRobot>span{display:none}
+ #flowRobot strong{max-width:none;flex:1}
+ #flowEmpty p{display:none}
+}
 #flowResults{flex:none;color:#91dec3}
 #flowResults[aria-expanded=true]{background:#85e6ce16}
 #flow .node:has(.flowEye)>small{padding-right:25px}

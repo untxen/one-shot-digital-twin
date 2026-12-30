@@ -8,6 +8,55 @@ El [R03 de la Línea 07](https://untxen.github.io/one-shot-digital-twin/?demo=fa
 
 Empieza por la fábrica para ver una instalación completa o por el [brazo de aprendizaje](https://untxen.github.io/one-shot-digital-twin/?demo=arm) para practicar con cinco ejes. Si quieres crear un proyecto vacío, elige **Archivo → Nueva escena**. Los cambios de escena se mantienen en la memoria de cada pestaña. **Guarda antes de recargar o cerrar.**
 
+## Crear una simulación desde cero
+
+Abre [una escena vacía](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=es) o elige **Archivo → Nueva escena**. Si prefieres conservar la instalación actual, usa directamente **+ Añadir** en el árbol de escena. El menú también aparece con **Mayús+A** o con clic derecho en el árbol. En un grupo, **Añadir dentro del grupo** permite insertar allí una pieza.
+
+### Dejar caer una pelota
+
+1. Pulsa **+ Añadir → Pelota**. En el árbol aparece una pelota con radio de 18 cm y masa de 0,45 kg. La altura inicial de su centro es 1,2 m.
+2. Prueba **Transformación → Posición → Z** con 1,6 m. Si el documento tiene el eje Y vertical, usa Y. El pie del visor indica el eje y las unidades del archivo.
+3. En **Física** ajusta rigidez, amortiguación, masa, fricción y rebote. En **Física → Ajustes de simulación** comprueba la gravedad y el plano de suelo.
+4. Pulsa **Simular física** o **Mayús+Espacio**. Pulsa **Detener** para volver al inicio y cambia un parámetro cada vez. **Espacio** controla la línea de tiempo.
+
+### Dar comportamiento a una pieza
+
+Selecciona una malla o un grupo independiente y elige **Propiedades → Física → Comportamiento**. También puedes pulsar el botón derecho y elegir **Editar física…**. Las piezas animadas, los mecanismos, las personas y los objetos que ya dependen de otro cuerpo tienen opciones limitadas. Si una pieza tiene articulaciones, elimínalas antes de convertirla en un emisor.
+
+| Comportamiento | Qué probar |
+|---|---|
+| Sin física | Usa una malla decorativa que no interactúe con otros objetos. |
+| Rígido | Pon **Estático** en los soportes, **Dinámico** en las cargas que caen y **Cinemático** en una superficie guiada. Ajusta la forma de colisión. |
+| Blando | Reduce la rigidez para que la malla se comprima más durante el impacto. La amortiguación regula la recuperación. El rebote regula la restitución del contacto. |
+| Agua | Deja **Emisión** en 0 para soltar el volumen una vez. Auméntala para crear un chorro. Construye el recipiente con paredes y fondo rígidos independientes. |
+| Humo | Ajusta velocidad, diámetro, color y duración. Observa cómo asciende y se disipa. |
+| Partículas | Cambia la emisión y el ángulo de apertura, gira la fuente y observa los rebotes. |
+
+**Agua**, **Humo** y **Partículas** también se pueden crear desde **+ Añadir**. Durante la simulación se oculta la forma de la fuente y al detener vuelve a aparecer. La escena guarda los parámetros. Cada ejecución vuelve a generar las partículas.
+
+| Agua en el suelo | Humo ascendente | Chorro de partículas |
+|---|---|---|
+| ![Agua liberada de una vez](../examples/media-water.jpg) | ![Columna de humo](../examples/media-smoke.jpg) | ![Emisor de partículas](../examples/media-particles.jpg) |
+
+La deformación responde al impulso de contacto y conserva el colisionador en su forma de reposo. En el [impacto de tres robots](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1), el indicador muestra la mayor compresión registrada entre las doce cajas de cada muro. Un impacto fuerte puede dejar un pliegue residual hasta el reinicio. Es un modelo ilustrativo. El agua y las partículas reaccionan a los cuerpos sin empujarlos. Las envolventes convexas se aproximan mediante cajas orientadas en estos contactos. El humo representa visualmente flotabilidad y turbulencia.
+
+### Crear una unión entre dos piezas
+
+1. Añade un **Cubo** y una **Esfera**. Para dejar fijo el cubo, selecciona **Rígido → Estático** en sus propiedades. Coloca la esfera algo más alta.
+2. Haz clic en el cubo y **Ctrl + clic** o **⌘ + clic** en la esfera. También puedes usar las casillas de las filas o **Mayús + clic** para un intervalo.
+3. Pulsa **Crear articulación** en el árbol, en Propiedades o en el menú contextual. Comprueba los cuerpos A y B. Las piezas que aún no tienen física pasan a ser rígidas y dinámicas. Si solo tienes una pieza, puedes unirla a **Mundo (fijo)**.
+4. Elige el tipo. **Fija** bloquea la posición y el giro relativos. **Revoluta** permite girar sobre un eje, como una bisagra. **Prismática** desliza una pieza sobre una guía. **Esférica** mantiene un punto común y permite girar libremente.
+5. Para una bisagra, prueba **Revoluta**, anclaje **Punto medio**, eje **Y** y límites de −90 a 90 grados. En una unión prismática los límites se expresan en unidades de escena. Pulsa **Crear** y **Simular física**. Selecciona después la articulación para modificar los anclajes locales, el motor o los contactos. **Ctrl+Z** deshace la creación completa.
+
+### Programar el robot seleccionado
+
+1. Selecciona un robot en el árbol. El filtro **Robots con flujo** localiza los robots compatibles. Para empezar de cero usa **+ Añadir → Brazo articulado**, **Panda** o **FANUC · AI**.
+2. En **Flujo del robot**, abre la plantilla o crea un flujo vacío. Pulsa **+ Nodo** y edita los parámetros del paso. El brazo genérico admite ejes, cámara de escena y análisis. Panda y R03 permiten además planificar, agarrar y depositar con su herramienta y cámara calibradas.
+3. Para inspección, mueve un eje, toma una foto y abre el nodo de análisis para configurar el modelo y la pregunta. En una célula compatible revisa también el plan de movimiento antes de recoger. Pulsa **Paso** para examinar la imagen, la pregunta, el resultado y el tiempo del análisis.
+4. Pulsa **Vincular** si quieres conservar la plantilla sin editarla. Los cambios se guardan en el robot al editar. **General** vuelve al flujo de toda la escena. Elige **Guardar** para descargar un USD con el flujo. Al abrirlo, puedes revisar y ejecutar el programa de forma explícita.
+
+Los programas y las propiedades específicas de Easy Twin usan atributos personalizados de USD. En la estación R03 reimportada se comprueba la calibración antes de ejecutar. Si ha cambiado, puedes conservar el programa, editarlo y usar la estación original para repetir el ensayo.
+
 ## Elegir cómo abrirlo
 
 | Quieres | Cómo empezar |
@@ -432,7 +481,7 @@ La clasificación y los recursos adicionales proceden de [NVIDIA SimReady Centra
 
 ### Cuerpos blandos
 
-1. Elige **Añadir → Pelota deformable** o **Añadir → Tope de goma**. También puedes abrir [la pelota](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o [el tope](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Con **Física → Cuerpos blandos** puedes seleccionar un objeto existente o añadir otro en el mismo visor.
+1. Elige **Añadir → Ensayos completos → Pelota deformable** o **Tope de goma**. También puedes abrir [la pelota](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o [el tope](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Con **Física → Cuerpos blandos** puedes seleccionar un objeto existente o añadir otro en el mismo visor.
 2. Prueba **Caucho**, **Silicona** o **Espuma**. Ajusta la **Rigidez** y la **Amortiguación** de 0 a 100 %, la **Altura de caída** de 0,10 a 1,20 m y la **Masa en caída** de 0,20 a 3 kg. La masa corresponde a la pelota o al impactador que cae sobre el tope de base fija. **Mostrar banco de ensayo** controla la representación del banco.
 3. Pulsa **Soltar**. Cambia la velocidad de 0,1× a 2×, pausa o arrastra el cursor de la gráfica. Activa **Deformación** para ver en qué zonas cambia más la forma. **Ir al máximo** salta al pico de la magnitud seleccionada.
 4. Escoge **Compresión**, **Fuerza de contacto** o **Energía disipada**. Pulsa **Fijar curva**, cambia la amortiguación y compara el nuevo ensayo con la curva anterior. El panel también indica la altura de rebote. **Exportar CSV** descarga tres segundos de datos a 120 Hz, con la compresión como fracción y el rebote en metros.
@@ -447,11 +496,11 @@ El modelo calcula la compresión axial y la expansión lateral de un sólido de 
 
 Abre [Apilado de cajas](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) o [Amortiguadores](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation). Para volver a un ensayo de tu escena, selecciona el objeto y entra en **Física → Cuerpos blandos**.
 
-**Añadir → Apilado de cajas**. Pulsa **Apilar**. La primera caja descansa en el palé y las siguientes caen una a una. En **Compresión inferior** se ve cuánto recupera la caja de abajo tras cada impacto. **Pliegue permanente** indica el acortamiento irreversible de esa caja y **Acortamiento total** suma los milímetros perdidos en toda la pila. La fuerza en la base se mide en N. El modelo supone una carga vertical centrada y permite que las cajas pierdan el contacto. No calcula vuelcos ni deslizamientos.
+**Añadir → Ensayos completos → Apilado de cajas**. Pulsa **Apilar**. La primera caja descansa en el palé y las siguientes caen una a una. En **Compresión inferior** se ve cuánto recupera la caja de abajo tras cada impacto. **Pliegue permanente** indica el acortamiento irreversible de esa caja y **Acortamiento total** suma los milímetros perdidos en toda la pila. La fuerza en la base se mide en N. El modelo supone una carga vertical centrada y permite que las cajas pierdan el contacto. No calcula vuelcos ni deslizamientos.
 
 Prueba dos cajas, pulsa **Fijar curva** y aumenta la cantidad a cuatro. Con los demás ajustes iniciales, la compresión máxima inferior pasa aproximadamente del 11,7 % al 22,4 %. Arrastra el cursor de la gráfica para comparar el mismo instante en las dos curvas. Usa **Quitar** para establecer otra referencia.
 
-**Añadir → Amortiguadores**. Pulsa **Arrancar**. Una masa suspendida sobre cuatro apoyos iguales recibe la excitación de un rotor desequilibrado. En **Fuerza transmitida**, fija la curva a 630 r/min y repite a 1 200 r/min. Con los ajustes iniciales, la frecuencia natural es de unos 10,1 Hz, cerca de las 10,5 vueltas por segundo del primer ensayo. La transmisibilidad compara amplitudes de fuerza en régimen. Por encima del 100 % el apoyo transmite una fuerza mayor que la excitación. El modelo considera solo movimiento vertical desde el equilibrio estático y velocidad constante. El visor amplía el desplazamiento 20 veces y la gráfica indica los milímetros reales del cálculo.
+**Añadir → Ensayos completos → Amortiguadores**. Pulsa **Arrancar**. Una masa suspendida sobre cuatro apoyos iguales recibe la excitación de un rotor desequilibrado. En **Fuerza transmitida**, fija la curva a 630 r/min y repite a 1 200 r/min. Con los ajustes iniciales, la frecuencia natural es de unos 10,1 Hz, cerca de las 10,5 vueltas por segundo del primer ensayo. La transmisibilidad compara amplitudes de fuerza en régimen. Por encima del 100 % el apoyo transmite una fuerza mayor que la excitación. El modelo considera solo movimiento vertical desde el equilibrio estático y velocidad constante. El visor amplía el desplazamiento 20 veces y la gráfica indica los milímetros reales del cálculo.
 
 **Programar el ensayo**. Selecciona la pila o el conjunto de apoyos antes de abrir **Flujos → … → Ensayo de cuerpos blandos**. La plantilla ejecuta `soft.run` y consulta `soft.read`. Para crear el objeto en el propio flujo, configura `soft.add` según esta tabla.
 
@@ -462,7 +511,7 @@ Prueba dos cajas, pulsa **Fijar curva** y aumenta la cantidad a cuatro. Con los 
 
 ### Physical AI en una escena
 
-- **FANUC**. Centra la vista en una zona libre y elige **Añadir → Robot con IA (FANUC)**. La [estación de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0) incluye cinta, caja, cámara RGB-D y palé. Mantén su escala original. Abre **Física → Physical AI** con la estación seleccionada. Usa **Robot** para avanzar paso a paso, **Flujo** para editar el grafo y **Supervisión** para comparar la trayectoria prevista con el recorrido. Tras depositar la caja, pulsa **Repetir ensayo**.
+- **FANUC**. Centra la vista en una zona libre y elige **Añadir → FANUC · AI**. La [estación de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0) incluye cinta, caja, cámara RGB-D y palé. Mantén su escala original. Abre **Física → Physical AI** con la estación seleccionada. Usa **Robot** para avanzar paso a paso, **Flujo** para editar el grafo y **Supervisión** para comparar la trayectoria prevista con el recorrido. Tras depositar la caja, pulsa **Repetir ensayo**.
 - **R03 en Nova Cola**. En la [instalación existente](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0), la pestaña del flujo se llama **Línea 07**. Prueba un giro inicial de +18° o −18°. Cosmos localiza la caja y la profundidad simulada permite calcular la posición y el giro. Si la condición `$detection.found` es verdadera, **Calcular movimiento** pide el plan a cuRobo. Si falla la detección, se detiene la recogida. **Reanudar línea** devuelve el control a la animación tras el depósito.
 - **Panda**. En **Añadir → Panda** elige [Mezcla de 50 piezas](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla), [Piezas por forma](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas) o [Piezas por color](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color). Pulsa **Añadir Panda**. En **Propiedades → Panda · Physical AI** puedes ver la cámara de muñeca, mezclar piezas, reiniciar o volver al flujo. Para probar otra bandeja añade otro Panda y selecciónalo antes de ejecutar.
 
@@ -472,7 +521,7 @@ El Panda supone una sola capa de piezas y simula el agarre. El plan de R03 consi
 
 ### Preparar una escena
 
-En **Propiedades → Física** activa **Cuerpo rígido**. Elige **Dinámico** para una carga que deba caer, **Estático** para un apoyo o **Cinemático** para un cuerpo guiado. Selecciona caja, esfera o envolvente convexa como colisionador. Ajusta masa en kg, fricción y rebote. En **Física → Ajustes de simulación** configura la gravedad en unidades de escena por segundo al cuadrado y el plano de suelo opcional de la vista previa.
+En **Propiedades → Física → Comportamiento** elige **Rígido**. Elige **Dinámico** para una carga que deba caer, **Estático** para un apoyo o **Cinemático** para un cuerpo guiado. Selecciona caja, esfera o envolvente convexa como colisionador. Ajusta masa en kg, fricción y rebote. En **Física → Ajustes de simulación** configura la gravedad en unidades de escena por segundo al cuadrado y el plano de suelo opcional de la vista previa.
 
 En **Física → Añadir articulación** elige los cuerpos A y B y los anclajes locales. Puedes fijar un extremo al mundo. Hay juntas fijas, revolutas, prismáticas y esféricas. Los motores de giro trabajan en grados y los lineales en unidades de escena. Comprueba eje, límites, objetivo del motor y contactos entre cuerpos vinculados.
 

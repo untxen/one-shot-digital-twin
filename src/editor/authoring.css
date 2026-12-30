@@ -1,0 +1,42 @@
+.tabs button[data-act=add]{color:#ffac80;padding:3px 5px;background:#ff823f15;font-weight:600;gap:3px;font-size:12px}
+#left .tabs{gap:9px;padding-inline:9px}
+#left .tabs button{white-space:nowrap;flex-shrink:0}
+#left .tabs .grow{min-width:0}
+#left .tabs svg{width:14px}
+#popup:has(.addSheet){width:min(360px,96vw);padding:10px 12px;max-height:88dvh}
+.addSheet h4,.authorIntro h4{font-size:12px;color:#b8bac4;margin:12px 4px 5px;font-weight:600}
+.addSheet h4:first-child{margin-top:5px}
+.addGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.addGrid button,#popup .addGrid button{border:1px solid #ffffff0a;gap:6px;min-height:34px;height:auto;padding:6px 7px;background:#ffffff06;justify-content:flex-start;font-size:12px;text-align:left}
+.addGrid button:hover,#popup .addGrid button:hover{background:#ff823f18;color:#ffab77}
+.addGrid svg{color:#adbfd8;flex:none}
+.addGrid button[data-act=add-ball] svg{color:#ff8b4e}
+.addGrid button[data-act=add-water] svg{color:#55c7fc}
+.addGrid button[data-act=add-particles] svg{color:#ffc361}
+.addSheet summary{cursor:pointer;padding:9px 5px;font-size:12px;border-top:1px solid #ffffff12;margin-top:6px}
+.addParent{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.authorIntro{padding:15px 13px;font-size:13px}
+.authorIntro h3{margin:0 0 14px;font-size:15px;font-weight:600}
+.authorIntro h4{color:var(--text);font-size:13px;margin:17px 0 5px}
+.authorIntro p{font-size:12.5px;line-height:1.55;color:#b6b9c3;margin:0 0 12px}
+.authorIntro .wide{margin:6px 0;width:100%;background:#ffffff07;min-height:32px}
+#inspector .authorPrimary{background:#ff823f21;color:#ffa06d;border:1px solid #ff823f45;font-weight:600}
+#inspector .authorPrimary:hover{background:#ff823f39}
+.pieceName{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.pieceName strong{color:var(--orange);background:#ff823f14;border-radius:4px;padding:4px 7px}
+.pieceName span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tree .row .mark{opacity:0;color:#b6bbca}
+#tree .row:is(:hover,.sel) .mark,#tree .row .mark:focus{opacity:1}
+#tree .row.sel .mark{color:#ff9e68}
+@media (hover:none){#tree .row .mark{opacity:1}}
+#treeHint{font-size:11px;color:#aeb1bd;padding:7px 10px;border-top:1px solid var(--line);line-height:1.4}
+#treeHint button{padding:0 5px;font-size:12px;color:#ffa06d;height:24px}
+#inspector #behavior{color:#ffad7b;font-weight:550}
+#inspector .field:has(#behavior)>label{width:39%}
+#inspector #jointHint{margin:8px 12px}
+#wallPanel .wallList button{height:auto;min-height:56px;padding-block:5px}
+.wallList .peak{font-size:11px;opacity:.92}
+#jointHint{padding:9px 12px;border-left:2px solid #ff823f;background:#ff823f0c;margin:8px 0 12px;line-height:1.5}
+#jointwarning{margin-top:8px}
+#jointLimits .field{margin:5px 0}
+#inspector .body .info[translate=no]{overflow-wrap:anywhere}

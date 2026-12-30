@@ -13,7 +13,12 @@ import {captureView} from '../copilot/capture.js'
 import {mountPhoto} from './scene-photo.js'
 import {mountLanguage,originalText} from './language.js'
 import {mountR03} from '../physical/r03-ui.js'
-import {mountStations} from '../physical/station-panel.js'
+import {mountStations,placeCell} from '../physical/station-panel.js'
+import {newBall,physique,physicsOptions,changePhysics,checkPair,anchorPoint,robotIndex} from './scene-objects.js'
+import {t} from '../physical/language.js'
+import {creationMenu,gettingStarted,physicsPanel,multiplePanel,jointHints} from './authoring.js'
+import {mediaSpec,mediaConfig,mediaTypes} from '../physics/media/config.js'
+import {createMedium,simulateMedia} from '../physics/media/scene.js'
 import {mountPandas,pandaModes} from '../physical/panda-panel.js'
 import {mountTools} from '../physical/end-tools.js'
 import {lookupTool} from '../catalog/effectors.js'
@@ -79,6 +84,28 @@ function applyPose(o,a){o.position.fromArray(a.p);o.quaternion.fromArray(a.q);o.
 let doc,sel,view,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
 let safetyUI,wiringUI,domes,recordUI,photoUI,r03UI,softUI,stationUI,pandaUI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
+let chosen=new Set(),rangeStart,robots,stationBefore
+function robotFor(object=sel){
+ if(!object)return null
+ robots??=robotIndex(doc,map,label)
+ for(let o=object;o;o=o.parent)if(robots.has(o))return robots.get(o)
+ return null
+}
+function saveRobotFlow(object,graph){
+ if(!object||map.get(object.uuid)!==object||sim||busy)throw Error(t('Detén la simulación y selecciona el robot.','Stop simulation and select the robot.'))
+ if(JSON.stringify(graph??null).length>1048576)throw Error(t('El flujo supera 1 MB.','Workflow exceeds 1 MB.'))
+ const save=()=>{if(graph)object.userData.robotFlow=structuredClone(graph);else delete object.userData.robotFlow}
+ if(!r03UI?.active||!stationBefore)return edit(save)
+ // Editing a workflow while inspecting R03 must keep the station's camera,
+ // but undo should restore the authored pose from before this preview.
+ const before=stationBefore
+ save();commit(before,true)
+ stationBefore={...before,rev:revision,rows:before.rows.map(row=>{
+  if(row[0]!==object)return row
+  const updated=row.slice();updated[5]=cloneMetadata(object.userData);return updated
+ })}
+ inspector()
+}
 const modal=$('#modal'),popup=$('#popup')
 function notice(s,delay=3300){const t=$('#toast');clearTimeout(toastTimer);t.textContent=s;t.hidden=false;toastTimer=setTimeout(()=>t.hidden=true,delay)}
 function dialog(title,content,accept='',onok=null,large=false){
@@ -99,26 +126,52 @@ function menu(list,el,x,y){
   const [id,t,i,h,disabled]=row
   return `<button data-act="${id}" ${disabled?'disabled':''}>${icon(i||'Box',15)}${esc(t)}<small>${h||''}</small></button>`
  }).join('')
- popup.hidden=false
+ positionMenu(b,x,y)
+}
+function positionMenu(b,x,y){
+ popup.hidden=false;popup.scrollTop=0
  popup.style.left=Math.max(4,Math.min(x??b.left,innerWidth-popup.offsetWidth-5))+'px'
  popup.style.top=Math.max(4,Math.min(y??b.bottom+4,innerHeight-popup.offsetHeight-5))+'px'
+}
+function addMenu(el,x,y,parent=null){
+ if(el?.closest('#popup')){
+  x=parseFloat(popup.style.left)||5
+  y=parseFloat(popup.style.top)||5
+ }
+ popup.innerHTML=creationMenu(act,shapes,lights,parent?esc(label(parent)):'')
+ popup.firstElementChild.dataset.parent=parent?.uuid||''
+ positionMenu(el?.getBoundingClientRect(),x,y)
+}
+function treeContext(o,e){
+ if(!o)return addMenu(null,e.clientX,e.clientY)
+ if(!chosen.has(o))select(o)
+ const items=chosen.size>1?
+  [...(canJoinSelection()?[['joint',t('Crear articulación','Create joint'),'Waypoints'],null]:[]),
+   ['hide','Mostrar u ocultar','Eye'],['clearSelection',t('Quitar selección','Clear selection'),'X'],['delete',t('Eliminar selección','Delete selection'),'Trash2']]:
+  [['addHere',canContain(o)?t('Añadir dentro del grupo…','Add to group…'):t('Añadir a la escena…','Add to scene…'),'Plus'],
+   ...(robotFor(o)?[['robotFlow',t('Flujo del robot','Robot workflow'),'Workflow']]:[]),
+   ...(physicsOptions(o,sceneWorld()).length?[['behavior',t('Editar física…','Edit physics…'),'Settings2']]:[]),
+   null,...menus('more')]
+ menu(items,null,e.clientX,e.clientY)
+}
+function canContain(o){
+ return o?.isGroup&&kind(o)==='Xform'&&!o.userData.body&&!o.userData.articulation&&!o.userData.aiStation&&!o.userData.pandaCell&&!o.userData.person&&!o.userData.softBody&&!o.userData.medium
 }
 function menus(a){
  const list={
  Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['wiring','Cableado eléctrico · EPLAN…','Cable'],['compatibility','OpenUSD e Isaac Sim…','Layers'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],['physical','Physical AI · Cámara y robot','Bot'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
- Añadir:[['catalog','SimReady Central','Boxes'],['person','Persona…','PersonStanding'],['addPanda','Panda','Bot'],['addStation','Robot con IA (FANUC)','Bot'],null,...shapes.map(([k,t,i])=>['add-'+k,t,i]),null,['softBall','Pelota deformable','Circle'],['softBumper','Tope de goma','Cylinder'],['softStack','Apilado de cajas','Boxes'],['softIsolation','Amortiguadores','Activity'],null,['add-xform','Grupo','FolderPlus'],['lighting','Iluminación…','Sun'],...Object.entries(lights).map(([k,[n,t,i]])=>['light-'+k,'Luz · '+n,i]),['add-camera','Cámara','Video'],['joint','Articulación…','Waypoints']],
- Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['body','Cuerpo rígido','Box','',!sel||!!sel?.userData.joint||!!sel?.userData.softBody||!!sel?.userData.aiStation||!!sel?.userData.pandaCell],['soft','Cuerpos blandos','Shapes'],['effectors','Herramientas del robot','Grab'],['physicalAI','Physical AI','ScanEye'],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
+ Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['behavior',t('Editar física…','Edit physics…'),'Settings2','',chosen.size!==1],['soft','Cuerpos blandos','Shapes'],['effectors','Herramientas del robot','Grab'],['physicalAI','Physical AI','ScanEye'],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
  Vista:[['reach','Alcance de robots…','Radar'],['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['quickguide','Guía rápida','Compass'],['gallery','Galería de demos','Images'],['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['takePhoto','Tomar foto','Camera'],['lastPhoto','Ver última foto','Image','',!photoUI?.available()],null,['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
  space:[['world','Global','Globe2'],['local','Local','Box']],
- filter:[['all','Todos los objetos','List'],['meshes','Mallas','Box'],['bodies','Cuerpos rígidos','Cuboid'],['joints','Articulaciones','Waypoints']],
+ filter:[['all','Todos los objetos','List'],['meshes','Mallas','Box'],['bodies','Cuerpos rígidos','Cuboid'],['deformables',t('Deformables','Deformable bodies'),'CircleDot'],['sources',t('Agua, humo y partículas','Water, smoke and particles'),'Droplets'],['joints','Articulaciones','Waypoints'],['robots',t('Robots con flujo','Workflow robots'),'Bot']],
  fps:[...[.25,.45,1,2].map(n=>['rate-'+n,'Reproducir a '+String(n).replace('.',',')+'×',rate===n?'Check':'Gauge']),null,...[24,25,30,48,60].map(f=>['fps-'+f,f+' fps',doc.fps===f?'Check':'Clock'])],
  quality:[['normal','Alta calidad',view.low?'Monitor':'Check'],['fast','Rendimiento',view.low?'Check':'Zap']],
  more:[['focus','Enfocar','Scan','F',!sel],['hide','Mostrar u ocultar','Eye','H',!sel],['reset','Restablecer transformación','RotateCcw','',!sel],null,['joint','Añadir articulación…','Waypoints'],['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]]
  }
- return list[a==='add'?'Añadir':a]
+ return list[a]
 }
 const shapes=[['cube','Cubo','Box'],['sphere','Esfera','Circle'],['cylinder','Cilindro','Cylinder'],['cone','Cono','Cone'],['plane','Plano','Square'],['torus','Toroide','Donut']]
 const tools=[['select','MousePointer2','Seleccionar (Q)'],['translate','Move','Mover (W)'],['rotate','Rotate3D','Rotar (E)'],['scale','Scale3D','Escalar (R)'],null,['snap','Magnet','Ajustar a incrementos (S)'],['focus','Scan','Enfocar selección (F)'],['add','Plus','Añadir (Mayús+A)']]
@@ -135,7 +188,9 @@ function setup(){
  function pickObject(o,e){
   if(visitMode||walkUI?.active||view.wiringOnly)return
   const station=stationUI?.pick(),panda=pandaUI?.pick()
-  select(softUI?.pick(e)??panda??station??o)
+  const hit=softUI?.pick(e)??panda??station??o
+  if(e?.type==='contextmenu')return treeContext(hit,e)
+  selectRow(hit,e)
  }
  view=new Viewer($('#view'),{
   pick:pickObject,
@@ -144,8 +199,7 @@ function setup(){
   move:()=>{updateTF();view.invalidate()},
   context:(o,e)=>{
    if(visitMode||walkUI?.active)return
-   pickObject(o,e)
-   menu(menus(sel?'more':'add'),null,e.clientX,e.clientY)
+   treeContext(softUI?.pick(e)??pandaUI?.pick()??stationUI?.pick()??o,e)
   }
  })
  recordUI=mountRecorder({view,download,notice,icon,scene:()=>doc,blocked:()=>!!trace||busy||visitMode})
@@ -185,7 +239,8 @@ function setup(){
  if(factoryRequested){
   const root=group('');group('World',root)
   install({name:'Nova_Cola_Linea_07.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
- }else install(assembly())
+ }else if(options.get('demo')==='empty')emptyScene()
+ else install(assembly())
  machineUI=machiningPanel({$,icon,esc,state:cncState,openCycle:step=>replayCNC(step).catch(error),focus:index=>station(index)})
  dispatchUI=dispatchPanel({$,esc,icon,state:dispatchState,replay:()=>replayPallets().catch(error)})
  processUI=processPanel({$,icon,esc,view,config:curtainEditor,ride:f=>plantModule.followCase(view,f),replay:(key,slow,detail)=>processReplay(key,slow,detail).catch(error)})
@@ -286,7 +341,13 @@ function setup(){
  sampleViewport=viewportMeter($('#viewportFPS'),view.renderer.domElement)
  requestAnimationFrame(animate)
 }
+function emptyScene(){
+ const root=group('');group('World',root)
+ install({name:'Sin_titulo.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
+}
 function install(data){
+ flowUI?.reset()
+ chosen.clear();rangeStart=null
  softUI?.close()
  r03UI?.close(false)
  stationUI?.reset()
@@ -332,7 +393,7 @@ function cloneMetadata({keys,...rest}){
 function snapshot(){
  const rows=arr(doc.root).map(o=>[o,o.parent,o.name,o.visible,pose(o),cloneMetadata(o.userData),o.realMat||o.material,o.isLight?[o.intensity,o.color.getHex()]:null,o.geometry])
  const {end,fps,gravity,ground,gravityEdit}=doc
- return {rows,sel,curtain:curtainConfig(),rev:revision,settings:{end,fps,gravity,ground,gravityEdit,lighting:structuredClone(doc.lighting)},removed:[...(doc.removed||[])]}
+ return {rows,sel,chosen:[...chosen],curtain:curtainConfig(),rev:revision,settings:{end,fps,gravity,ground,gravityEdit,lighting:structuredClone(doc.lighting)},removed:[...(doc.removed||[])]}
 }
 function restore(src,dst){
  if(!src.length||sim)return
@@ -345,7 +406,7 @@ function restore(src,dst){
   if(light){o.intensity=light[0];o.color.set(light[1])}
  }
  if(a.curtain&&doc.curtain){doc.curtain.configure(a.curtain);doc.curtain.reset()}
- revision=a.rev;doc.removed=a.removed;Object.assign(doc,a.settings);sel=a.sel;view.setShading(view.shade);refresh()
+ revision=a.rev;doc.removed=a.removed;Object.assign(doc,a.settings);sel=a.sel;chosen=new Set(a.chosen);view.setShading(view.shade);refresh()
 }
 function commit(s,fast=false){
  stack.push(s);if(stack.length>60)stack.shift();future=[];revision=++counter
@@ -379,10 +440,12 @@ function refresh(){
  view.lighting.rebuild(doc)
  header()
  map=new Map(arr(doc.root).map(o=>[o.uuid,o]))
+ robots=null
  softUI?.refresh()
  stationUI?.refresh()
  pandaUI?.refresh()
  endTools?.refresh()
+ flowUI?.refresh()
  moving=[...map.values()].filter(o=>{
   if(!o.userData.keys?.length)return false
   for(let a=o;a;a=a.parent)if(a.userData.clampDetached)return false
@@ -395,7 +458,7 @@ function refresh(){
  updatePeople()
  sceneStats()
  view.setShading(view.shade)
- select(sel);timeline();toolState();if(!$('#mixer').hidden)renderLights()
+ select(sel,chosen.has(sel)?[...chosen].filter(o=>map.has(o.uuid)):null);timeline();toolState();if(!$('#mixer').hidden)renderLights()
 }
 function sceneStats(){
  let n=0,f=0
@@ -403,16 +466,43 @@ function sceneStats(){
   root?.traverseVisible(o=>{if(o.isMesh){n++;f+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}})
  $('#stats').textContent=n+' mallas  ·  '+Math.round(f).toLocaleString('es-ES')+' triángulos'
 }
-function select(o){
+function select(o,multiple){
  if(r03UI?.active&&(stationUI.active||o?.userData.aiStation)&&o!==stationUI.active)r03UI.close()
- sel=o;view.select(o)
+ if(sel!==o)$('#inspector').scrollTop=0
+ chosen=new Set(Array.isArray(multiple)?multiple:o?[o]:[])
+ if(!multiple)rangeStart=o
+ sel=o
+ const j=o?.userData.joint
+ const parts=chosen.size>1?[...chosen]:j?[map.get(j.a),map.get(j.b)].filter(Boolean):null
+ view.select(chosen.size>1?null:o,parts)
  softUI?.onSelect(o)
  renderTree();inspector();renderPresets();timeline()
  const crumbs=[]
  for(let a=o;a&&a!==doc.root;a=a.parent)crumbs.unshift(act('sel-'+a.uuid,esc(label(a))))
  $('#crumb').innerHTML=crumbs.length?icon('Box')+crumbs.join(icon('ChevronRight')):''
 }
+function selectRow(o,e,toggle=false){
+ if(!o||!e)return select(o)
+ if(e.shiftKey&&rangeStart){
+  const visible=$$('#tree .row').map(row=>map.get(row.dataset.id))
+  const a=visible.indexOf(rangeStart),b=visible.indexOf(o)
+  if(a>=0&&b>=0){
+   const range=visible.slice(Math.min(a,b),Math.max(a,b)+1)
+   return select(o,a>b?range.reverse():range)
+  }
+ }
+ if(toggle||e.ctrlKey||e.metaKey){
+  const next=new Set(chosen)
+  if(o!==sceneWorld())next.delete(sceneWorld())
+  if(next.has(o))next.delete(o);else next.add(o)
+  const items=[...next]
+  rangeStart=items.at(-1)
+  select(rangeStart||null,items)
+ }else select(o)
+}
 function objIcon(o){
+ if(o.userData.medium)return icon(({water:'Droplets',smoke:'Cloud',particles:'Sparkles'})[o.userData.medium.type],16,'#7ecce7')
+ if(o.userData.deformable)return icon('CircleDot',16,'#ffa466')
  if(o.userData.aiStation||o.userData.pandaCell)return icon('Bot',16,'#f9b566')
  if(o.userData.softBody)return icon('Shapes',16,'#f9b566')
  const [k,c]=o.userData.joint?['Waypoints','#ce9cf4']:o.userData.light?[lights[o.userData.light.type][2],'#ffd275']:o.isLight?['Lightbulb','#ffd275']:kind(o)==='Camera'?['Video','#b499fc']:o.userData.part||o.isMesh?['Box','#8eb5ed']:o===doc.root.children[0]?['Globe2','#b0bfd7']:o.userData.articulation?['Boxes','#f9b566']:['Folder','#d4b176']
@@ -422,6 +512,9 @@ function renderTree(){
  const el=$('#tree'),pos=el.scrollTop
  for(let a of ['tree','layers'])control(a).classList.toggle('active',treeMode===a)
  $('.find').hidden=treeMode==='layers'
+ $('#treeHint').hidden=treeMode==='layers'
+ $('#treeHint').innerHTML=chosen.size>1?canJoinSelection()?act('joint',t('Crear articulación','Create joint'),'Waypoints'):act('clearSelection',t('Quitar selección','Clear selection')+' · '+chosen.size,'X'):t('Ctrl / ⌘ + clic para seleccionar varias piezas','Ctrl / ⌘ click to select multiple parts')
+ el.oncontextmenu=null;el.onclick=null
  if(treeMode==='layers'){
   el.innerHTML=`<div class="empty">${act('source','Editar USDA','FileCode2','wide')}${act('compatibility','OpenUSD e Isaac Sim…','Layers','wide')}<h4>Capas de la escena</h4>${icon('Layers')} Ediciones de Axis<br>${(doc.layers||[doc.name]).map(n=>'<p>'+esc(n)+'</p>').join('')}${doc.variants?.length?'<h4>Variantes</h4>'+doc.variants.map((v,i)=>' <p>'+esc(v.primName)+' · '+esc(v.setName)+selectHtml('variant'+i,v.variantNames.map(a=>[a,a]),v.selection)+'</p>').join(''):''}${doc.warnings?.length?'<h4 class="orange">Avisos</h4>'+doc.warnings.map(x=>'<p>'+esc(x)+'</p>').join(''):''}</div>`
   doc.variants?.forEach((v,i)=>{$('#variant'+i).onchange=e=>{const n=e.target.value;e.target.value=v.selection;confirmReplace(()=>run('Componiendo la variante…',async()=>{await loadSource(doc.source,doc.variants.map((a,j)=>j===i?{...a,selection:n}:a));revision=++counter;header()}))}})
@@ -430,15 +523,22 @@ function renderTree(){
  const q=$('#filter').value.trim().toLowerCase(),search=q||filter
  let html=''
  function row(o,d){
-  if(search&&(!label(o).toLowerCase().includes(q)||(filter==='meshes'&&!o.isMesh)||(filter==='bodies'&&!o.userData.body)||(filter==='joints'&&!o.userData.joint)))return
+  if(search&&(!label(o).toLowerCase().includes(q)||(filter==='meshes'&&!o.isMesh)||(filter==='bodies'&&(!o.userData.body||o.userData.deformable))||
+   (filter==='deformables'&&!o.userData.deformable)||(filter==='sources'&&!o.userData.medium)||
+   (filter==='robots'&&robotFor(o)?.object!==o)||(filter==='joints'&&!o.userData.joint)))return
   const can=o.children.length&&!search,open=expanded.has(o.uuid)
-  html+=`<div class="row ${o===sel?'sel':''} ${o.visible?'':'off'}" style="padding-left:${10+d*15}px" data-id="${o.uuid}" title="${esc(label(o))} · ${esc(kind(o))}">${Array.from({length:d},(_,i)=>'<b class="twig" style="left:'+(19+i*15)+'px"></b>').join('')}<button data-act="fold-${o.uuid}" ${can?'':'style="visibility:hidden"'}>${icon(open?'ChevronDown':'ChevronRight',13)}</button>${objIcon(o)}<span>${esc(label(o))}</span>${act('eye-'+o.uuid,'',o.visible?'Eye':'EyeOff','eye')}</div>`
+  html+=`<div role="treeitem" aria-selected="${chosen.has(o)}" class="row ${chosen.has(o)?'sel':''} ${o.visible?'':'off'}" style="padding-left:${10+d*15}px" data-id="${o.uuid}" title="${esc(label(o))} · ${esc(kind(o))}">${Array.from({length:d},(_,i)=>'<b class="twig" style="left:'+(19+i*15)+'px"></b>').join('')}<button data-act="fold-${o.uuid}" ${can?'':'style="visibility:hidden"'}>${icon(open?'ChevronDown':'ChevronRight',13)}</button>${objIcon(o)}<span>${esc(label(o))}</span><button class="mark" aria-label="${t('Alternar selección','Toggle selection')}" aria-pressed="${chosen.has(o)}">${icon(chosen.has(o)?'SquareCheck':'Square')}</button>${act('eye-'+o.uuid,'',o.visible?'Eye':'EyeOff','eye')}</div>`
   if(open&&can)o.children.forEach(c=>row(c,d+1))
  }
  if(search)map.forEach(o=>row(o,0));else doc.root.children.forEach(o=>row(o,0))
  el.innerHTML=html||'<div class="empty">Sin objetos</div>';el.scrollTop=pos
- el.onclick=e=>{if(sim||trace||busy||e.target.closest('button'))return;const o=map.get(e.target.closest('.row')?.dataset.id);if(o)select(o)}
- el.oncontextmenu=e=>{e.preventDefault();if(sim||trace||busy)return;let o=map.get(e.target.closest('.row')?.dataset.id);if(o)select(o);menu(menus(o?'more':'add'),null,e.clientX,e.clientY)}
+ el.onclick=e=>{
+  const mark=e.target.closest('button.mark')
+  if(sim||trace||busy||!mark&&e.target.closest('button'))return
+  const o=map.get(e.target.closest('.row')?.dataset.id)
+  if(o)selectRow(o,e,!!mark)
+ }
+ el.oncontextmenu=e=>{e.preventDefault();if(!sim&&!trace&&!busy)treeContext(map.get(e.target.closest('.row')?.dataset.id),e)}
 }
 const ball=(color,met)=>`<span class="ball ${met>.71?'metal':''}" style="--c:${color}"></span>`
 function renderPresets(){
@@ -491,9 +591,15 @@ function paint(m){
 function inspector(){
  if(sim&&robot)return
  const container=$('#inspector'),top=container.scrollTop
- if(!sel){container.innerHTML='<div class="empty">Selecciona un objeto para editar sus propiedades.</div>';return}
+ if(chosen.size>1){container.innerHTML=multiplePanel([...chosen],canJoinSelection(),{act,esc,label});return}
+ if(!sel||sel===sceneWorld()&&!sel.children.length){container.innerHTML=gettingStarted(act,map.size<=1);return}
  const o=sel,u=o.userData,j=u.joint,b=u.body,m=groupMat(o),reach=domes?.forObject(o)
  let html=`<div class="name">${objIcon(o)}<input id="objname" aria-label="Nombre del objeto" value="${esc(label(o))}"><span class="badge" title="${esc(kind(o))}">${esc(j?'Joint':kind(o))}</span></div>`
+ const owner=robotFor(o)
+ if(owner&&!j)html+=block('workflow',t('Flujo del robot','Robot workflow'),
+  '<div class="info" translate="no">'+esc(owner.label)+' · '+esc(owner.object.userData.robotFlow?.name||t('Plantilla','Template'))+'</div>'+
+  act('robotFlow',owner.object.userData.robotFlow?t('Editar flujo','Edit workflow'):t('Abrir flujo con IA','Open AI workflow'),'Workflow','wide authorPrimary')+
+  (owner.object.userData.robotFlow?'':act('blankFlow',t('Nuevo flujo vacío','New blank workflow'),'Plus','wide')))
  html+=endTools?.info(o)||''
  if(u.pandaCell)html+=block('panda','Panda · Physical AI',
   '<div id="pandaToolState" translate="no" role="status"></div><div class="info">D405 · 640 × 480</div>'+
@@ -502,10 +608,11 @@ function inspector(){
   act('openPanda','Abrir flujo Panda','Workflow','wide')+
   act('followTool','Seguir la pinza','Scan','wide')+
   act('shufflePanda','Mezclar piezas','Boxes','wide')+act('resetPanda','Reiniciar Panda','RotateCcw','wide'))
- if(doc.factory)for(let parent=o;parent;parent=parent.parent)if(parent.name.startsWith('R03_Descarga_FANUC_')){
-  html+=act('r03','R03 · Physical AI','ScanEye','btn accent r03-launch');break
- }
+ if(owner?.kind==='r03'&&!owner.object.userData.aiStation)html+=act('r03','R03 · Physical AI','ScanEye','btn accent r03-launch')
  if(!j){
+  const options=physicsOptions(o,sceneWorld()),related=relatedJoints(o)
+  if(options.length)html+=physicsPanel(o,options,related.length>0,doc,{act,block,field,selectHtml,num,slider})
+  if(related.length)html+=block('relations','Articulaciones',related.map(x=>act('sel-'+x.uuid,esc(label(x)),'Waypoints','wide')).join(''))
   html+=block('tf','Transformación',tfVals().map((v,i)=>`<div class="field tf"><label>${['Posición','Rotación','Escala'][i]}${i===2?act('linked','',linked?'Link2':'Unlink2',linked?'on':''):''}<small>${[doc.unit===1?'m':doc.unit===.01?'cm':doc.unit===.001?'mm':'ud','°',''][i]}</small></label><div class="xyz">${v.map((x,j)=>'<span><em>'+'XYZ'[j]+'</em>'+num('tf'+i+j,x,i===1?1:.01)+'</span>').join('')}</div></div>`).join(''),'<button data-act="reset" title="Restablecer transformación">'+icon('RotateCcw')+'</button>')
   if(u.person)html+=block('person','Persona',field('Altura con casco',Math.round(u.person.height*100)+' cm')+(u.operator?field('Puesto',esc(jobList().find(j=>j.id===sel.uuid)?.task||'Manual'))+act('personTask',u.operator.auto?'Tomar control manual':'Volver al puesto','HardHat','btn muted'):'')+act('person','Editar persona y movimiento','PersonStanding','btn muted'))
   if(u.personPart==null&&!u.joint)html+=block('clamp','Anclaje',act('clamp',u.clamp?'Editar o soltar anclaje':'Anclar objeto…','Link2','btn muted'))
@@ -521,15 +628,13 @@ function inspector(){
   if(reach)html+=block('reach','Alcance del robot',toggle('Mostrar cúpula','reachToggle',reach.enabled)+field('Radio estimado',reach.reach.toFixed(3).replace('.',',')+' m')+'<p class="info">'+esc(reach.method)+'. No delimita una zona segura.</p>')
   if(u.softBody)html+=block('physics','Física',act('soft','Editar cuerpo blando','Shapes','wide'))
   else if(u.aiStation)html+=block('physics','Estación FANUC',act('r03','R03 · Physical AI','ScanEye','wide'))
-  else if(!u.pandaCell&&!u.light)html+=block('physics','Física',toggle('Cuerpo rígido','body',!!b)+(b?field('Tipo',selectHtml('mode',[['dynamic','Dinámico'],['fixed','Estático'],['kinematic','Cinemático']],b.mode))+field('Colisión',selectHtml('shape',[['box','Caja'],['ball','Esfera'],['hull','Envolvente convexa']],b.shape))+field('Masa (kg)',num('mass',b.mass,.1,.001))+field('Fricción',slider('friction',b.friction))+field('Rebote',slider('bounce',b.bounce)):'')+act('joint','Añadir articulación','Plus','wide'))
-  const related=[...map.values()].filter(x=>x.userData.joint&&[x.userData.joint.a,x.userData.joint.b].includes(o.uuid))
-  if(related.length)html+=block('relations','Articulaciones',related.map(x=>act('sel-'+x.uuid,esc(label(x)),'Waypoints','wide')).join(''))
  }else{
   const can=['revolute','prismatic'].includes(j.type)
+  if(jointHints[j.type])html+='<div id="jointHint" class="info">'+t(...jointHints[j.type])+'</div>'
   html+=block('joint','Articulación',toggle('Activa','jenable',j.enabled)+field('Tipo',selectHtml('jtype',jointTypes,j.type))+field('Cuerpo A',selectHtml('ja',bodyList(),j.a))+field('Cuerpo B',selectHtml('jb',bodyList(),j.b))+(can?field('Eje',selectHtml('jaxis',axOptions,j.axis))+field('Mínimo',num('jmin',j.min,.1))+field('Máximo',num('jmax',j.max,.1))+toggle('Motor','drive',j.drive)+(j.drive?field('Objetivo',num('target',j.target,.1,j.min,j.max)):''):'')+toggle('Colisión entre cuerpos','contact',j.contact)+act('simulate',sim?'Detener':'Simular física','Play','wide'))
   html+=block('anchors','Anclajes locales',[0,1].map(a=>`<div class="field tf"><label>Cuerpo ${'AB'[a]}</label><div class="xyz">${j['pos'+a].map((x,i)=>'<span><em>'+'XYZ'[i]+'</em>'+num('anchor'+a+i,x)+'</span>').join('')}</div></div>`).join('')+act('align','Alinear anclajes','Crosshair','wide'))
  }
- if(!u.light&&!u.joint&&u.personPart==null&&!u.person&&(o.isMesh||o.userData.conveyor||o.children.length))html+=block('belt','Transporte',act('conveyor',conveyorParent(o)?.userData.conveyor?'Ajustar cinta transportadora':'Definir como cinta…','MoveHorizontal','wide'))
+ if(!u.medium&&!u.deformable&&!u.light&&!u.joint&&u.personPart==null&&!u.person&&(o.isMesh||o.userData.conveyor||o.children.length))html+=block('belt','Transporte',act('conveyor',conveyorParent(o)?.userData.conveyor?'Ajustar cinta transportadora':'Definir como cinta…','MoveHorizontal','wide'))
  if(u.catalog)html+=block('source','SimReady Central','<div class="info">'+esc(u.catalog.dataset)+' · '+esc(u.catalog.license)+'</div><a target="_blank" rel="noopener noreferrer" href="'+esc(u.catalog.url)+'">Origen en Hugging Face</a>')
  if(u.orig)html+=block('usd','OpenUSD','<div class="info">'+esc(u.orig)+'</div>'+act('source','Editar capa USDA','FileCode2','wide'))
  if(u.liquid)html+=block('water','Agua','<div class="info">La forma depende del fotograma y del movimiento del recipiente.</div>')
@@ -559,18 +664,31 @@ function inspector(){
  if(u.light)watchLamp(o)
  watch('intensity',v=>{o.intensity=v;u.lightEdit=true});watch('lcolor',v=>{o.color.set(v);u.lightEdit=true})
  if(u.conveyor){if($('#mode'))$('#mode').querySelector('[value="dynamic"]').disabled=true;if($('#shape'))$('#shape').disabled=true}
+ watch('behavior',v=>changePhysics(o,v,relatedJoints(o).length>0))
+ if(u.medium)for(const k of [...Object.keys(mediaSpec[u.medium.type].limits),'color']){
+  watch('medium-'+k,v=>{u.medium=mediaConfig({...u.medium,[k]:v})})
+ }
  for(const k of ['mode','shape','mass','friction','bounce'])watch(k,v=>{b[k]=v;u.bodyEdit=true})
- for(const k of ['metalness','roughness','friction','bounce']){
+ for(const k of ['metalness','roughness','friction','bounce','stiffness','damping']){
   const range=$('#s'+k);if(!range)continue
-  const change=v=>{if(k==='friction'||k==='bounce'){b[k]=v;u.bodyEdit=true}else mutate(k,v)}
+  const change=v=>{
+   if(k==='friction'||k==='bounce'){b[k]=v;u.bodyEdit=true}
+   else if(k==='stiffness'||k==='damping'){u.deformable[k]=v;u.bodyEdit=true}
+   else mutate(k,v)
+  }
   if(k!=='friction'&&k!=='bounce')watch(k,change)
   let prev
   range.oninput=()=>{if(sim)return;pause();prev??=snapshot();change(+range.value);$('#'+k).value=range.value;range.style.setProperty('--ratio',range.value*100+'%');view.invalidate()}
   range.onchange=()=>{if(prev)commit(prev);prev=null}
  }
  for(const k of ['a','b','type','axis','min','max','target'])watch(k==='target'?k:'j'+k,v=>{
-  if((k==='a'&&v===j.b)||(k==='b'&&v===j.a)){notice('Elige dos cuerpos distintos.');return}
+  if((k==='a'||k==='b')&&!checkPair(map.get(v),map.get(k==='a'?j.b:j.a))){notice('Elige dos cuerpos independientes.');return}
   if(k==='min'&&v>j.max||k==='max'&&v<j.min){notice('Revisa los límites.');return}
+  if(k==='type'){
+   if(v==='prismatic'||j.type==='prismatic'){j.max=v==='prismatic'?1/doc.unit:90;j.min=-j.max;j.target=0}
+   if(v==='fixed'||v==='spherical')j.drive=false
+   u.kind=jointType(v)
+  }
   j[k]=v;u.jointEdit=true
   if(k==='a'||k==='b'){ensureBodies(j);align(j)}
   if(k==='type')u.kind=jointType(v)
@@ -583,7 +701,8 @@ function clean(name,p,except){
  while(p.children.some(x=>x!==except&&x.name===n))n=base+'_'+(++i)
  return n
 }
-const baseRoot=()=>doc.root.children.find(x=>kind(x)==='Xform'&&!x.userData.body&&!x.userData.softBody&&!x.userData.aiStation&&!x.userData.pandaCell)||doc.root
+const sceneWorld=()=>doc.root.children.find(x=>x.name==='World'&&canContain(x))||doc.root
+const baseRoot=()=>doc.root.children.find(x=>canContain(x)&&!x.userData.joint)||doc.root
 const componentBlocked=()=>!!(sim||trace||busy||walkUI?.active||visitMode)
 function prepareComponent(){
  if(componentBlocked())throw Error('Detén antes la simulación o el render.')
@@ -685,32 +804,79 @@ async function peopleDemo(run){
  view.orbit.target.set(3,-8.88,1);view.orbit.update();view.invalidate()
  if(run)await playback()
 }
-function addShape(k,preset){
+function revealObject(o){
+ treeMode='tree';filter='';$('#filter').value='';control('filter').classList.remove('orange')
+ for(let a=o.parent;a&&a!==doc.root;a=a.parent)expanded.add(a.uuid)
+ sections.delete('physics');sections.delete('tf');sections.delete('workflow')
+ setSide('props');$('#inspector').scrollTop=0
+ sel=o
+ requestAnimationFrame(()=>$('#tree .row[data-id="'+o.uuid+'"]')?.scrollIntoView({block:'nearest'}))
+}
+function frameFall(o){
+ const box=new T.Box3().setFromObject(o),up=doc.axis.toLowerCase(),center=box.getCenter(new T.Vector3())
+ const height=Math.max(box.max[up],1.6/doc.unit,o.userData.medium?.type==='smoke'?3/doc.unit:0)
+ center[up]=height/2
+ const direction=doc.axis==='Z'?new T.Vector3(.55,-1,.3):new T.Vector3(.55,.3,1)
+ if(view.camera.isOrthographicCamera)view.setCamera('perspective')
+ const cam=view.camera
+ cam.zoom=1;cam.near=.005/doc.unit;cam.fov=36;cam.updateProjectionMatrix()
+ view.orbit.target.copy(center)
+ cam.position.copy(direction.normalize()).multiplyScalar(height*2.48*Math.max(1,1/cam.aspect)).add(center)
+ view.orbit.update();view.invalidate()
+}
+function addShape(k,preset,parent){
+ const special=k==='ball'||mediaTypes.includes(k)
  edit(()=>{
-  const p=baseRoot(),z=doc.axis==='Z'
+  const p=parent||baseRoot(),z=doc.axis==='Z',up=doc.axis.toLowerCase()
   const geos={cube:()=>new T.BoxGeometry(),sphere:()=>new T.SphereGeometry(.5,40,28),cylinder:()=>new T.CylinderGeometry(.5,.5,1,48),cone:()=>new T.ConeGeometry(.5,1,48),torus:()=>new T.TorusGeometry(.385,.115,16,48),plane:()=>new T.BoxGeometry(6,.03,6)}
   let o
-  if(k==='camera'){
+  if(k==='arm'){
+   const [arm,joints]=assembly().root.children[0].children
+   arm.add(joints)
+   arm.name=clean(t('Brazo_robotico','Robot_arm'),p)
+   placeCell(arm,doc,view,new T.Box3(new T.Vector3(-1.6,-.9,.05),new T.Vector3(1.6,.9,5)))
+   p.attach(arm);arm.userData.initial=pose(arm)
+   expanded.add(arm.uuid);revealObject(arm)
+   view.setTool('select');return
+  }
+  if(special){
+   o=k==='ball'?newBall(doc.unit):createMedium(k,doc)
+   if(o.userData.medium)o.name=t(...mediaSpec[k].label)
+   const h=k==='ball'?1.2/doc.unit:o.position[up]
+   const marker=new T.Object3D()
+   placeCell(marker,doc,view,new T.Box3(new T.Vector3(-.32,-.32,.04),new T.Vector3(.32,.32,1.55)))
+   o.position.copy(marker.position);o.position[up]=h
+  }else if(k==='camera'){
    o=group('Camara');o.userData.kind='Camera';o.userData.fov=view.camera.getEffectiveFOV?.()??33
    o.position.copy(view.camera.position)
-   p.getWorldQuaternion(o.quaternion).invert().multiply(view.camera.quaternion)
+   o.quaternion.copy(view.camera.quaternion)
   }
   else if(k==='xform')o=group('Grupo')
   else{
    const g=geos[k]()
    if(z&&k!=='torus')g.rotateX(Math.PI/2)
    o=new T.Mesh(g,material(presets[4]));o.name=clean(shapes.find(s=>s[0]===k)[1],p)
-   o.userData.kind='Mesh';o.scale.setScalar(view.step)
+   o.userData.kind='Mesh';o.scale.setScalar(preset?view.step:1/doc.unit)
    if(k==='plane')o.userData.body=defaultBody('fixed')
   }
-  if(k!=='camera'){
+  if(!preset&&!special&&!['camera','plane','xform'].includes(k)){
+   const marker=new T.Object3D()
+   placeCell(marker,doc,view,new T.Box3(new T.Vector3(-.51,-.51,.05),new T.Vector3(.51,.51,1.05)))
+   o.position.copy(marker.position);o.position[up]=.55/doc.unit
+  }else if(!special&&k!=='camera'){
    o.position.copy(view.orbit.target)
    if(doc.demo&&k!=='plane')o.position.x+=1.25
-   o.position[doc.axis.toLowerCase()]=(k==='plane'?-.015:k==='light'?4:k==='xform'?0:.55)*view.step
+   o.position[up]=(k==='plane'?-.015:k==='xform'?0:.55)*(preset?view.step:1/doc.unit)
   }
-  o.name=clean(o.name,p);doc.root.updateMatrixWorld(true);p.worldToLocal(o.position);p.add(o)
-  expanded.add(p.uuid);sel=o;if(preset)transformObject(o,preset);view.setTool('translate')
+  o.name=clean(o.name,p);doc.root.updateMatrixWorld(true);p.attach(o)
+  expanded.add(p.uuid);sel=o
+  if(preset)transformObject(o,preset);else revealObject(o)
+  o.userData.initial=pose(o);view.setTool(special?'select':'translate')
  })
+ if(!preset&&sel){
+  if(k==='arm')view.focus(sel)
+  else if(special||doc.factory&&sel.isMesh&&k!=='plane')frameFall(sel)
+ }
 }
 function duplicate(){
  if(!sel)return
@@ -729,10 +895,11 @@ function duplicate(){
 function remove(){
  if(!sel)return
  edit(()=>{
-  const ids=new Set([sel,...arr(sel)].map(o=>o.uuid))
+  const selection=chosen.has(sel)?chosen:new Set([sel])
+  const ids=new Set([...selection].flatMap(o=>[o,...arr(o)]).map(o=>o.uuid))
   for(const o of map.values()){
    const j=o.userData.joint
-   if(o===sel||j&&(ids.has(j.a)||ids.has(j.b))){
+   if(selection.has(o)||j&&(ids.has(j.a)||ids.has(j.b))){
     if(o.userData.orig)(doc.removed??=[]).push(o.userData.orig);o.removeFromParent()
    }
   }
@@ -741,29 +908,57 @@ function remove(){
 }
 function defaultBody(mode='dynamic'){return {mode,mass:1,shape:'box',bounce:.1,friction:.5}}
 function jointType(t){return 'Physics'+t[0].toUpperCase()+t.slice(1)+'Joint'}
-function bodyList(){return [['','Mundo (fijo)'],...[...map.values()].filter(o=>!o.userData.joint&&!o.userData.light&&!o.isLight&&(o.isMesh||o.userData.body||o.children.length&&groupMat(o))).map(o=>[o.uuid,label(o)])]}
-function align(j){
- const a=map.get(j.a),b=map.get(j.b),c=(b||a)?.getWorldPosition(new T.Vector3())||new T.Vector3()
+function relatedJoints(o){
+ return [...map.values()].filter(x=>x.userData.joint&&[x.userData.joint.a,x.userData.joint.b].includes(o.uuid))
+}
+function canJoin(o,root){
+ return !!o&&!o.userData.medium&&(!!o.userData.body||physicsOptions(o,root).includes('rigid'))
+}
+function canJoinSelection(){
+ return chosen.size===2&&[...chosen].every(o=>canJoin(o,sceneWorld()))&&checkPair(...chosen)
+}
+function bodyList(){
+ const root=sceneWorld(),parts=[...map.values()].filter(o=>canJoin(o,root)),names=new Set(),duplicates=new Set()
+ for(const o of parts){if(names.has(label(o)))duplicates.add(label(o));names.add(label(o))}
+ return [['','Mundo (fijo)'],...parts.map(o=>[o.uuid,duplicates.has(label(o))?pathOf(o):label(o)])]
+}
+function align(j,mode='b'){
+ const a=map.get(j.a),b=map.get(j.b),c=anchorPoint(a,b,mode)
  j.pos0=(a?a.worldToLocal(c.clone()):c).toArray()
  j.pos1=(b?b.worldToLocal(c.clone()):c).toArray()
  const q=(b||a)?.getWorldQuaternion(new T.Quaternion())||new T.Quaternion()
  for(const [i,o] of [a,b].entries())j['rot'+i]=(o?o.getWorldQuaternion(new T.Quaternion()).invert().multiply(q):q).toArray()
 }
-function ensureBodies(j){for(const id of [j.a,j.b]){const o=map.get(id);if(o&&!o.userData.body){o.userData.body=defaultBody();o.userData.bodyEdit=true}}}
+function ensureBodies(j){for(const id of [j.a,j.b]){const o=map.get(id);if(o&&!o.userData.body)changePhysics(o,'rigid',false)}}
 function jointDialog(){
  const list=bodyList();if(list.length<2)return notice('Añade primero una malla o un cuerpo rígido.')
  const id=list.some(([id])=>id===sel?.uuid)?sel.uuid:list.at(-1)[0]
- dialog('Añadir articulación',field('Tipo',selectHtml('newtype',jointTypes,'revolute'))+field('Cuerpo A',selectHtml('newa',list,''))+field('Cuerpo B',selectHtml('newb',list,id))+field('Eje',selectHtml('newaxis',axOptions,'Z'))+'<div class="info">El anclaje se situará en el origen del cuerpo B. Podrás ajustar los límites, el motor y los anclajes en Propiedades.</div><div id="jointwarning" class="orange"></div>','Añadir',()=>{
-  const a=$('#newa').value,b=$('#newb').value,t=$('#newtype').value
-  if(a===b||[a,b].some(id=>map.get(id)?.getObjectByProperty('uuid',a===id?b:a))){$('#jointwarning').textContent='Elige cuerpos distintos sin relación de padre e hijo.';return false}
-  edit(()=>{
-   const j={type:t,a,b,axis:$('#newaxis').value,enabled:true,min:t==='prismatic'?-1:-90,max:t==='prismatic'?1:90,drive:false,target:0}
-   ensureBodies(j);align(j)
-   const p=baseRoot(),owner=p.children.find(o=>o.name==='Articulaciones')||group('Articulaciones',p)
-   sel=group(clean('Joint',owner),owner);sel.userData={joint:j,kind:jointType(t)}
-   expanded.add(p.uuid);expanded.add(owner.uuid)
+ const [a0,b0]=canJoinSelection()?[...chosen].map(o=>o.uuid):['',id]
+ dialog(t('Crear articulación','Create joint'),
+  field('Cuerpo A',selectHtml('newa',list,a0))+field('Cuerpo B',selectHtml('newb',list,b0))+
+  field('Tipo',selectHtml('newtype',jointTypes,'revolute'))+'<div id="jointHint" class="info"></div>'+
+  field(t('Anclaje','Anchor'),selectHtml('newanchor',[['mid',t('Punto medio','Midpoint')],['a',t('Origen de A','Origin of A')],['b',t('Origen de B','Origin of B')]],a0?'mid':'b'))+
+  '<div id="jointLimits">'+field('Eje',selectHtml('newaxis',axOptions,'Z'))+field('Mínimo',num('newmin',-90,.1))+field('Máximo',num('newmax',90,.1))+'</div>'+
+  '<div class="info">'+t('Cada pieza sin física pasará a ser rígida y dinámica. Si A debe quedarse quieta, elige Mundo o configura esa pieza como estática.','Parts without physics become dynamic rigid bodies. For a stationary A, choose World or set that part to Static.')+'</div>'+
+  '<div id="jointwarning" role="alert" class="orange"></div>',t('Crear','Create'),()=>{
+   const type=$('#newtype').value,a=$('#newa').value,b=$('#newb').value
+   const min=$('#newmin').valueAsNumber,max=$('#newmax').valueAsNumber
+   if(!Number.isFinite(min)||!Number.isFinite(max)||min>max){$('#jointwarning').textContent='Revisa los límites.';return false}
+   try{changeJoint(true,{type,a,b,min,max,axis:$('#newaxis').value,anchor:$('#newanchor').value,name:t('Articulación','Joint')})}
+   catch(e){$('#jointwarning').textContent=e.message;return false}
   })
- })
+ function update(){
+  const type=$('#newtype').value,limit=type==='prismatic'?1/doc.unit:90
+  $('#jointHint').textContent=t(...jointHints[type])
+  $('#jointLimits').hidden=!['revolute','prismatic'].includes(type)
+  $('#newmin').value=-limit;$('#newmax').value=limit
+ }
+ function anchor(){
+  const both=$('#newa').value&&$('#newb').value
+  $('#newanchor').disabled=!both
+  $('#newanchor').value=both?'mid':$('#newa').value?'a':'b'
+ }
+ $('#newtype').onchange=update;$('#newa').onchange=$('#newb').onchange=anchor;anchor();update()
 }
 function timeline(){
  const len=doc.end-doc.start,el=$('#ruler'),width=el.clientWidth||600
@@ -822,7 +1017,7 @@ async function playback(){
   const n=++previewID
   const p=await (await import('../physics/physics.js')).simulate(doc,map,null,{playback:true})
   if(n!==previewID){p.stop();return}
-  preview=p
+  preview=withMedia(p)
  }
  play=true;view.lock(true);control('play').innerHTML=icon('Pause');contacts()
 }
@@ -1025,6 +1220,18 @@ function stopSim(keep=false){
  control('simulate').innerHTML=icon('Play')+'Simular';control('simulate').classList.remove('running')
  $('#inspector').inert=false;$('#timeline').inert=false
 }
+function withMedia(world){
+ let media
+ try{media=simulateMedia(doc,map,view.scene,{software:view.software})}catch(e){world.stop();throw e}
+ if(!media)return world
+ view.mediaRoot=media.root
+ const {step,reset,stop}=world
+ world.media=media.stats
+ world.step=dt=>{const result=step.call(world,dt);if(media.step(dt))view.invalidate();return result}
+ world.reset=()=>{reset.call(world);media.reset()}
+ world.stop=()=>{media.stop();view.mediaRoot=null;stop.call(world)}
+ return world
+}
 async function simulate(free=false,manual=false){
  if(r03UI?.active)r03UI.close()
  if(sim)return stopSim()
@@ -1032,10 +1239,10 @@ async function simulate(free=false,manual=false){
  pause()
  const factoryLine=!!doc.factory&&!free
  if(factoryLine&&frame>=doc.end&&!manual)setFrame(doc.start)
- if(![...map.values()].some(o=>o.userData.body?.mode==='dynamic'||o.userData.joint?.enabled||o.userData.softBody))return notice('Activa un cuerpo rígido dinámico en Propiedades.')
+ if(![...map.values()].some(o=>o.userData.body?.mode==='dynamic'||o.userData.joint?.enabled||o.userData.softBody||o.userData.medium))return notice(t('Añade una pelota o activa la física de una pieza en Propiedades.','Add a ball or enable physics on a part in Properties.'))
  await run('Preparando la simulación…',async()=>{
-  const rig=free?null:makeRobot(doc,map)
-  sim=await (await import('../physics/physics.js')).simulate(doc,map,rig,{playback:factoryLine})
+  const rig=free?null:makeRobot(doc,map,{simulation:!manual})
+  sim=withMedia(await (await import('../physics/physics.js')).simulate(doc,map,rig,{playback:factoryLine}))
   sim.switchable=factoryLine&&!!rig
   sim.line=factoryLine&&(!manual||!rig)
   robot=sim.line?null:rig
@@ -1161,6 +1368,7 @@ function conveyorList(){
 }
 function changeConveyor({id,reset,...p}){
  const o=conveyorParent(objectBy(id))
+ if(o.userData.medium||o.userData.deformable)throw Error(t('Cambia la pieza a rígida antes de convertirla en cinta.','Set the part to Rigid before configuring a conveyor.'))
  if(reset&&!o.userData.conveyorDefault)throw Error('Esta superficie no tiene valores de fábrica.')
  let info
  const change=()=>{
@@ -1238,16 +1446,27 @@ function route(a,b){
  if(a==='conveyor')return conveyorDialog()
  if(a==='beltDemo'&&!sim)return confirmReplace(()=>conveyorDemo().catch(error))
  if(a==='physicalAI'){
+  const bound=robotFor()
+  if(bound?.kind==='arm')return route('robotFlow')
+  if(bound?.kind==='r03')return route('r03')
   if(sel?.userData.pandaCell||!sel?.userData.aiStation&&!doc.factory&&pandaUI.available)return openPanda()
   if(!doc.factory&&!sel?.userData.aiStation&&![...map.values()].some(o=>o.userData.aiStation))return choosePanda()
   a='r03'
  }
- if(a==='r03')return stationUI.ready().then(()=>r03UI.open()).catch(error)
+ if(a==='r03'){
+  const owner=robotFor()
+  if(owner?.kind==='r03'&&owner.object!==sel)select(owner.object)
+  return stationUI.ready().then(()=>r03UI.open()).catch(error)
+ }
  if(a==='takePhoto')return execute('camera.capture').catch(error)
  if(a==='lastPhoto')return photoUI.show()
  if(sim&&!['quickguide','simulate','grid','rays','focus','home','expand','camera','top','front','side','ortho','perspective'].includes(a)){notice('Detén la simulación antes de editar.');return}
  if(a==='soft')return openSoft()
  if(a==='effectors')return endTools.open()
+ if(chosen.size>1&&['duplicate','reset','rename','key'].includes(a))return notice(t('Selecciona un solo objeto para esta operación.','Select a single object for this action.'))
+ if(a==='robotFlow'||a==='blankFlow'){
+  try{return flowUI.robot(sel,{blank:a==='blankFlow'})}catch(e){return notice(e.message)}
+ }
  if(a==='softBall'||a==='softBumper')return openSoft(a==='softBall'?'ball':'bumper')
  if(a==='softStack'||a==='softIsolation')return openSoft(a==='softStack'?'stack':'isolation')
  if(a==='addStation')return addStation().catch(error)
@@ -1273,16 +1492,30 @@ function route(a,b){
  if(a==='aim')return edit(()=>orientLamp(sel,view.orbit.target))
  if(a==='hdri')return $('#hdrInput').click()
  if(a==='catalog')return openCatalog()
- if(a==='compact')return menu([['catalog','SimReady Central','Boxes'],['panelL','Escena','ListTree'],['panelR','Propiedades','SlidersHorizontal'],...menus('Añadir'),...menus('Física'),...menus('Vista'),...menus('Ayuda')],b)
+ if(a==='add'||a==='Añadir'||a==='addHere')return addMenu(b,null,null,a==='addHere'&&canContain(sel)?sel:null)
+ if(a==='compact')return menu([['catalog','SimReady Central','Boxes'],['panelL','Escena','ListTree'],['panelR','Propiedades','SlidersHorizontal'],['add','Añadir','Plus'],...menus('Física'),...menus('Vista'),...menus('Ayuda')],b)
  const list=menus(a);if(list)return menu(list,b)
  if(a.startsWith('panel'))return $(a==='panelL'?'#left':'#right').classList.toggle('mobile')
  if(a.startsWith('sel-'))return select(map.get(a.slice(4)))
  if(a.startsWith('fold-')){const k=a.slice(5);expanded.has(k)?expanded.delete(k):expanded.add(k);return renderTree()}
  if(a.startsWith('section-')){const k=a.slice(8);sections.has(k)?sections.delete(k):sections.add(k);return inspector()}
- if(a.startsWith('eye-')||a==='hide'){const o=a==='hide'?sel:map.get(a.slice(4));if(o)edit(()=>{o.visible=!o.visible;o.userData.visEdit=true});return}
+ if(a==='clearSelection')return select(null)
+ if(a==='behavior'){
+  if(chosen.size!==1||!physicsOptions(sel,sceneWorld()).length)return notice(t('Selecciona una pieza independiente.','Select an independent part.'))
+  sections.delete('physics');setSide('props');inspector();$('#behavior')?.focus();return
+ }
+ if(a.startsWith('eye-')||a==='hide'){
+  const objects=a==='hide'?[...chosen]:[map.get(a.slice(4))].filter(Boolean)
+  const visible=objects.some(o=>!o.visible)
+  if(objects.length)edit(()=>{for(const o of objects){o.visible=visible;o.userData.visEdit=true}})
+  return
+ }
  if(a.startsWith('rate-')){rate=+a.slice(5);timeline();return}
  if(a.startsWith('fps-'))return edit(()=>doc.fps=+a.slice(4))
- if(a.startsWith('add-'))return addShape(a.slice(4))
+ if(a.startsWith('add-')||a==='addArm'){
+  const parent=map.get(b?.closest('.addSheet')?.dataset.parent)
+  try{return addShape(a==='addArm'?'arm':a.slice(4),null,parent)}catch(e){return notice(e.message)}
+ }
  if(a.startsWith('mat-'))return edit(()=>paint(material(presets[+a.slice(4)])))
  if(a.startsWith('cam-')){
   const o=map.get(a.slice(4)),q=o.getWorldQuaternion(new T.Quaternion());view.setCamera('perspective')
@@ -1290,7 +1523,7 @@ function route(a,b){
  }
  if(['select','translate','rotate','scale'].includes(a)){view.setTool(a);toolState();return}
  if(['material','solid','wire'].includes(a)){view.setShading(a);toolState();return}
- if(['all','meshes','bodies','joints'].includes(a)){filter=a==='all'?'':a;control('filter').classList.toggle('orange',!!filter);return renderTree()}
+ if(['all','meshes','bodies','deformables','sources','robots','joints'].includes(a)){filter=a==='all'?'':a;control('filter').classList.toggle('orange',!!filter);return renderTree()}
  switch(a){
   case 'tree':case 'layers':treeMode=a;renderTree();break
   case 'lib':$('#libBody').hidden=!$('#libBody').hidden;b.innerHTML=icon($('#libBody').hidden?'ChevronUp':'ChevronDown');break
@@ -1302,10 +1535,13 @@ function route(a,b){
   case 'duplicate':duplicate();break
   case 'delete':remove();break
   case 'reset':if(sel)edit(()=>{applyPose(sel,sel.userData.initial||{p:[0,0,0],q:[0,0,0,1],s:[1,1,1]});markTransform()});break
-  case 'body':if(sel)edit(()=>{const u=sel.userData;if(u.conveyor){delete u.conveyor;delete u.conveyorDefault}u.body=u.body?null:defaultBody();u.bodyEdit=true});break
+  case 'body':
+   if(!physicsOptions(sel,sceneWorld()).length)return notice(t('Selecciona una pieza independiente.','Select an independent part.'))
+   try{edit(()=>changePhysics(sel,sel.userData.body?'none':'rigid',relatedJoints(sel).length))}catch(e){notice(e.message)}
+   break
   case 'joint':jointDialog();break
   case 'jenable':case 'drive':case 'contact':case 'align':edit(()=>{const j=sel.userData.joint,k=a==='jenable'?'enabled':a;if(a==='align')align(j);else j[k]=!j[k];sel.userData.jointEdit=true});break
-  case 'simulate':simulate();break
+  case 'simObject':case 'simulate':simulate();break
   case 'freeSim':simulate(true);break
   case 'gravity':dialog('Ajustes de simulación',field('Gravedad',num('grav',doc.gravity,.1,0))+'<label><input type="checkbox" id="ground" '+(doc.ground?'checked':'')+'> Plano de suelo en el origen</label><div class="info">Gravedad en unidades de escena por segundo al cuadrado. El plano de apoyo se usa solo en la vista previa de Rapier.</div>','Aplicar',()=>edit(()=>{doc.gravity=Math.max(0,+$('#grav').value);doc.ground=$('#ground').checked;doc.gravityEdit=true}));break
   case 'matmore':menu(presets.map(([n],i)=>['mat-'+i,n,'Circle']),b);break
@@ -1324,7 +1560,7 @@ function route(a,b){
   case 'focus':if(sel?.userData.pandaCell)pandaUI.focus();else view.focus(sel||doc.root);break
   case 'home':if(doc.factory){setTour(false);station(0)}else view.home();break
   case 'factory':confirmReplace(()=>loadFactory(true).catch(error));break
-  case 'new':confirmReplace(()=>{const root=group('');group('World',root);install({name:'Sin_titulo.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})});break
+  case 'new':confirmReplace(emptyScene);break
   case 'demo':confirmReplace(()=>install(assembly()));break
   case 'folder':case 'open':confirmReplace(()=>$(a==='open'?'#files':'#folder').click());break
   case 'save':save();break
@@ -1393,6 +1629,7 @@ function keyDown(e){
  if(k==='l'&&!e.ctrlKey&&!e.metaKey&&!e.repeat){
   e.preventDefault();document.body.classList.remove('full');route('lighting');return
  }
+ if(k==='escape'&&!popup.hidden){popup.hidden=true;return}
  if(k==='escape'){popup.hidden=true;if(trace)route('exittrace');else if(sim)stopSim();else if(play)pause();else if(document.body.classList.contains('full'))route('expand');else select(null);return}
  const a=(e.ctrlKey||e.metaKey)?{o:'open',n:'new',s:'save',z:e.shiftKey?'redo':'undo',y:'redo',d:'duplicate'}[k]:e.shiftKey&&k==='a'?'add':{q:'select',w:'translate',e:'rotate',r:'scale',s:'snap',f:'focus',g:'grid',h:'hide',i:'key',' ':'play',tab:'expand',home:'home',delete:'delete',backspace:'delete',f2:'rename','1':'front','3':'side','7':'top','?':'help',arrowleft:'prev',arrowright:'next'}[k]
  if(a){e.preventDefault();route(e.shiftKey&&a==='play'?'simulate':a,control(a))}
@@ -1906,7 +2143,7 @@ const brief=o=>o&&({id:o.uuid,name:label(o),path:pathOf(o),kind:kind(o),visible:
 function describe(o){
  if(!o)return null
  const m=groupMat(o),u=o.userData
- return {...brief(o),position:o.position.toArray(),world:o.getWorldPosition(new T.Vector3()).toArray(),rotation:o.rotation.toArray().slice(0,3).map(T.MathUtils.radToDeg),scale:o.scale.toArray(),diameterMM:u.diameterMM,person:u.person,operator:u.operator,conveyor:u.conveyor,clamp:u.clamp,body:u.body,joint:u.joint,light:u.light&&{...u.light,color:colorHex(u.light.color)},material:m?.color&&{name:m.name,color:'#'+m.color.getHexString(),metalness:m.metalness,roughness:m.roughness},keys:u.keys?.map(k=>k.frame)}
+ return {...brief(o),position:o.position.toArray(),world:o.getWorldPosition(new T.Vector3()).toArray(),rotation:o.rotation.toArray().slice(0,3).map(T.MathUtils.radToDeg),scale:o.scale.toArray(),diameterMM:u.diameterMM,person:u.person,operator:u.operator,conveyor:u.conveyor,clamp:u.clamp,body:u.body,deformable:u.deformable,medium:u.medium,joint:u.joint,light:u.light&&{...u.light,color:colorHex(u.light.color)},material:m?.color&&{name:m.name,color:'#'+m.color.getHexString(),metalness:m.metalness,roughness:m.roughness},keys:u.keys?.map(k=>k.frame)}
 }
 function rigInfo(robot=currentRig()){
  return robot?{end:brief(robot.end.b),tip:robot.worldTip().toArray(),offset:robot.tip.toArray(),effectors:robot.links.filter(e=>robot.chain(e).length).map(e=>brief(e.b)),axes:robot.axes.map((e,i)=>({index:i+1,name:label(e.o),value:e.value,linear:e.linear,min:e.j.min,max:e.j.max,axis:e.j.axis}))}:null
@@ -1942,7 +2179,7 @@ function walkContext(){
   filling:doc.line.at(frame),packing:doc.pack.at(frame),machining:doc.cnc.at(frame),pallets:doc.logistics.at(frame)}
 }
 function sceneInfo(){
- return {walk:walkUI?.read(),operators:jobList(),clamps:clamps?.list(),conveyors:conveyorList(),name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,automatic:!!sim?.line,contacts:(sim||preview)?.stats,walls:preview?.read?.(),playbackPhysics:!!sim?.line||!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,rate,playing:play||!!sim?.line,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
+ return {walk:walkUI?.read(),operators:jobList(),clamps:clamps?.list(),conveyors:conveyorList(),name:doc.name,unsaved:saved!==revision,engine:$('#engine').textContent,axis:doc.axis,metersPerUnit:doc.unit,objects:map.size,cables:doc.cables?.meshes.filter(o=>map.has(o.uuid)).length||0,selected:describe(sel),lighting:doc.lighting,lights:[...view.lighting.units.keys()].map(brief),gravity:doc.gravity,ground:doc.ground,simulating:!!sim,automatic:!!sim?.line,contacts:(sim||preview)?.stats,media:(sim||preview)?.media,walls:preview?.read?.(),playbackPhysics:!!sim?.line||!!preview&&play,robot:rigInfo(),frame,end:doc.end,fps:doc.fps,rate,playing:play||!!sim?.line,loop,workflow:flowUI?.status(),liveRays:!!view.liveRays,fpsLive:view.rayFPS||0,rendering:!!trace,renderStatus:trace?.status?.(),viewer:view.software?'cpu':'webgl2'}
 }
 function transformObject(o,p){
  if(p.name?.trim()){o.userData.label=p.name.trim();if(!o.userData.orig)o.name=clean(p.name,o.parent,o)}
@@ -1963,11 +2200,12 @@ function changeJoint(create,p){
  if(j.a===j.b||[j.a,j.b].some(id=>!eligible.includes(id)||map.get(id)?.getObjectByProperty('uuid',id===j.a?j.b:j.a)))throw Error('Elige dos cuerpos independientes.')
  edit(()=>{
   ensureBodies(j)
-  if(create||p.align||p.a!=null||p.b!=null)align(j)
+  if(create||p.align||p.a!=null||p.b!=null)align(j,p.anchor)
   if(p.pos0)j.pos0=p.pos0;if(p.pos1)j.pos1=p.pos1
   if(create){
    const root=baseRoot(),owner=root.children.find(x=>x.name==='Articulaciones')||group('Articulaciones',root)
    sel=group(clean(p.name||'Joint',owner),owner);expanded.add(root.uuid);expanded.add(owner.uuid)
+   sections.delete('joint');revealObject(sel)
   }else sel=old
   Object.assign(sel.userData,{joint:j,kind:jointType(j.type),jointEdit:true})
  })
@@ -2115,7 +2353,7 @@ async function execute(name,p={},signal){
   if(name==='factory.open'){await loadFactory(p.play,p.tour);return sceneInfo()}
   if(name==='scene.new'){
    if(p.demo)install(assembly())
-   else{const root=group('');group('World',root);install({name:'Sin_titulo.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})}
+   else emptyScene()
   }else{
    busy=true
    try{
@@ -2231,7 +2469,13 @@ async function execute(name,p={},signal){
    if(u.joint||u.light)throw Error('Se requiere geometría.')
    const {id,...rest}=p
    if(u.conveyor&&(p.mode==='dynamic'||p.shape&&p.shape!=='box'))throw Error('Quita el cuerpo de la cinta antes de cambiarlo a una forma incompatible.')
-   edit(()=>{if(p.mode==='off'){delete u.conveyor;delete u.conveyorDefault}u.body=p.mode==='off'?null:{...defaultBody(),...u.body,...rest};u.bodyEdit=true})
+   if(u.medium||p.mode==='off'&&relatedJoints(o).length)throw Error(t('Revisa el tipo de física y las articulaciones.','Review physics type and joints.'))
+   edit(()=>{
+    if(p.mode==='off'){delete u.conveyor;delete u.conveyorDefault}
+    u.body=p.mode==='off'?null:{...defaultBody(),...u.body,...rest}
+    if(u.body?.mode!=='dynamic')delete u.deformable
+    u.bodyEdit=true
+   })
   }
   return describe(sel)
  }
@@ -2324,7 +2568,7 @@ try{
   return [...map.values()].filter(o=>camera?kind(o)==='Camera':o.userData.softBody)
    .map(o=>({id:camera?pathOf(o):o.name,label:label(o),selected:o===sel}))
  }
- flowUI=mountFlow({$,esc,icon,execute,notice,download,objectsFor,peopleList:()=>people.map(o=>({id:o.uuid,name:label(o)})),closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
+ flowUI=mountFlow({$,esc,icon,execute,notice,download,objectsFor,objects:()=>map,selected:()=>sel,select,robotFor,saveRobotFlow,peopleList:()=>people.map(o=>({id:o.uuid,name:label(o)})),closeCatalog:()=>{if(!cat.hidden)openCatalog()},simulating:()=>!!sim,stopSim})
  const components={view,notice,doc:()=>doc,selected:()=>sel,add:addMarker,blocked:componentBlocked}
  softUI=mountSoftBodies({...components,$,icon,esc,select,edit,prepare:prepareComponent})
  stationUI=mountStations({...components,objects:()=>map})
@@ -2340,6 +2584,7 @@ try{
    prepareComponent()
    softUI.close()
    const station=stationUI.acquire()
+   stationBefore=snapshot()
    if(station)view.lock(true)
    else setFrame(0)
    if(ortho){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
@@ -2360,8 +2605,9 @@ try{
     setFrame(122)
     await playback()
    }
-   return {doc:station?.doc||doc,resume:station?undefined:resume,release(restore){
+   return {doc:station?.doc||doc,resume:station||!doc.factory?undefined:resume,release(restore){
     station?.release()
+    stationBefore=null
     if(current!==doc)return
     if(station)view.lock(false)
     else if(restore)setFrame(prior)
@@ -2411,6 +2657,9 @@ try{
  openTour=onboarding({icon})
  showGallery=mountGallery({host:$('#gallery'),esc,icon,openSoft,openPanda})
  titleRight=$('#right .title').innerHTML
+ document.addEventListener('easy-twin-language',()=>{
+  if(!sim&&doc&&!visitMode){renderTree();inspector()}
+ })
  mountLanguage()
  const galleryMode=new URLSearchParams(location.search).get('gallery')
  if(galleryMode==='1'||galleryMode==='safety')showGallery(galleryMode==='safety'?'Seguridad':'Todo')

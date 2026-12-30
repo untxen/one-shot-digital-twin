@@ -1,4 +1,4 @@
-const tr=(a,b)=>document.documentElement.lang==='en'?b:a
+const tr=(a,b)=>globalThis.document?.documentElement?.lang==='en'?b:a
 const prompts={
  mezcla:['Localiza los marcos azules y elige primero el más cercano al centro.','Find the blue frames and select the one closest to the center first.'],
  formas:['Localiza los anillos y elige primero el que esté más a la izquierda.','Find the rings and select the one farthest to the left first.'],

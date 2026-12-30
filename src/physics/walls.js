@@ -1,6 +1,7 @@
 import * as R from '@dimforge/rapier3d-compat'
 import * as T from 'three'
 import {markImpact} from '../factory/logistics/shipping.js'
+import {deformableBody} from './deformable.js'
 
 // Each lane uses identical local coordinates and a fresh contact solver. Moving
 // the comparison sideways in the viewer cannot change the physical results.
@@ -84,6 +85,7 @@ function lane({kg,y,color},index,templates,owned,stats){
   const k=boxes.length
   boxes.push(actor(templates.boxes[k%2],prefix+'Caja_'+(k+1),.85+col*.017-floor*.027,col*.367,.193+floor*.366,kg))
   markImpact(boxes[k].object,index+1,floor+1,col+2,owned)
+  boxes[k].object.userData.deformable={stiffness:.63,damping:.55}
  }
  const objects=[bot,...boxes],owners=new Map()
  let world,events,hits
@@ -98,6 +100,7 @@ function lane({kg,y,color},index,templates,owned,stats){
   }
  }
  function close(){
+  for(const b of boxes){b.soft?.dispose();b.soft=null}
   events?.free();world?.free()
   events=null;world=null;owners.clear()
  }
@@ -120,8 +123,11 @@ function lane({kg,y,color},index,templates,owned,stats){
    const shape=vehicle?R.ColliderDesc.cuboid(.448,.293,.177).setMass(mass).setFriction(.30).setRestitution(.10):
     R.ColliderDesc.cuboid(.165,.176,.182).setMass(kg).setFriction(.15).setRestitution(.12)
    shape.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS)
-   owners.set(world.createCollider(shape,o.body).handle,o)
+   const collider=world.createCollider(shape,o.body)
+   owners.set(collider.handle,o)
    o.object.position.set(o.x,o.y,o.z);o.object.quaternion.identity();o.fallen=false
+   if(!vehicle)o.soft=deformableBody({object:o.object,body:o.body,collider,world,
+    size:new T.Vector3(.165,.176,.182),center:new T.Vector3(),unit:1,carton:true})
   }
  }
  function tick(frame){
@@ -132,6 +138,9 @@ function lane({kg,y,color},index,templates,owned,stats){
    if(Math.abs(vx)>1e-5)bot.body.applyImpulse({x:-mass*Math.sign(vx)*Math.min(Math.abs(vx),.95/hz),y:0,z:0},true)
   }
   world.step(events);events.drainCollisionEvents(contact)
+  // The initial stack settles under its own weight before the test starts.
+  // Only process impact loads once this lane's actual vehicle makes contact.
+  if(hits)for(const b of boxes)b.soft.step()
   for(const b of boxes)if(!b.fallen){
    const q=b.body.rotation()
    b.fallen=b.z-b.body.translation().z>.182||1-2*(q.x*q.x+q.y*q.y)<Math.SQRT1_2
@@ -142,6 +151,7 @@ function lane({kg,y,color},index,templates,owned,stats){
   for(const o of boxes){
    const r=o.body.rotation()
    o.object.position.copy(o.body.translation());o.object.quaternion.set(r.x,r.y,r.z,r.w)
+   o.soft.render()
   }
  }
  function read(){
@@ -151,7 +161,8 @@ function lane({kg,y,color},index,templates,owned,stats){
    shift+=Math.hypot(p.x-b.x,p.y-b.y)
    if(b.fallen)fallen++
   }
-  return {kg,y,fallen,total:boxes.length,shift:shift/boxes.length,speed:Math.abs(bot.body.linvel().x),hits}
+  return {kg,y,fallen,total:boxes.length,shift:shift/boxes.length,speed:Math.abs(bot.body.linvel().x),hits,
+   peakStrain:Math.max(...boxes.map(b=>b.soft.peak)),residual:Math.max(...boxes.map(b=>b.soft.residual))}
  }
  return {group,close,reset,tick,sync,read}
 }

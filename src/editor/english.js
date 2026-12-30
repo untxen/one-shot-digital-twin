@@ -1,5 +1,12 @@
 // Spanish is the authored UI. Translate complete labels, never substrings of user data.
 export const english={
+ "Partículas":"Particles",
+ "Humo":"Smoke",
+ "Repetir impacto":"Replay impact",
+ "Salir de la prueba de impacto":"Exit impact test",
+ "Cámara lenta":"Slow motion",
+ "Revisa los límites.":"Check the limits.",
+ "Elige dos cuerpos independientes.":"Choose two independent bodies.",
  "Herramientas del robot":"End effectors",
  "Seguir la pinza":"Follow gripper",
  "Ampliar Pinza flexible":"Enlarge soft gripper",

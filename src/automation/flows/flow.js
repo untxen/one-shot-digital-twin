@@ -3,6 +3,8 @@ import {normalize,Flow} from './flow-engine.js'
 import {mountResults} from './flow-results.js'
 import {cameraAccess} from '../../physical/camera-analysis.js'
 import {cameraFlow,pandaFlow,impactFlow} from './physical-templates.js'
+import {axisSample,capabilities,robotCommands,robotExecutor,robotGraph,robotTemplate,tr} from './robot-flows.js'
+import {translate} from '../../editor/language.js'
 import {parseST} from './structured-text.js'
 import {cachedTools,discoverTools,lookupTool,publisher} from '../../catalog/effectors.js'
 import deposit from '../../../examples/deposito.axisflow.json' with {type:'json'}
@@ -18,17 +20,20 @@ const bodyFields={action:'Animación',seconds:'Duración (s)',speed:'Velocidad (
 const labelOf=n=>n.label||(n.command==='person.animate'?poses[n.params.action]:null)||(n.command==='simulation.stop'?'Detener':catalog[n.command].title)
 const decimal=n=>typeof n==='number'?String(n).replace('.',','):n
 const travels=a=>a==='walk'||a==='run'||typeof a==='string'&&a.startsWith('$')
-export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim,peopleList=()=>[],objectsFor=()=>[]}){
+export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim,peopleList=()=>[],objectsFor=()=>[],
+ robotFor=()=>null,objects=()=>new Map(),selected:selection=()=>null,select,saveRobotFlow}){
  const host=$('#flow'),toggle=$('#openFlow')
  let graph=normalize(template),selected='',port=null,run=null,playing=false,owned=false,prior='',zoom=1,tx=0,ty=0,statusText='Preparado',moving=null
  let ownsPlayback=false,report={},samples={},previous=null
+ let owner=null,standalone=null,savedGraph='',saving=false
  try{const data=localStorage.getItem('axis.flow.v1');if(data)graph=normalize(JSON.parse(data))}catch{}
  try{const data=localStorage.getItem('axis.flow.previous');if(data)previous=normalize(JSON.parse(data))}catch{}
  const bt=(id,g,title,text='',cls='')=>`<button data-f="${id}" class="${cls}" title="${title}" aria-label="${title}">${icon(g,15)}${text?'<span>'+text+'</span>':''}</button>`
  host.innerHTML=`<div class="flowbar">${icon('Workflow',17,'#ff934c')}<input id="flowName" aria-label="Nombre del flujo" maxlength="100"><i></i>
  ${bt('line','Factory','Cargar ciclo de fábrica · Nova Cola','Línea 07','btn muted')+bt('operario','HardHat','Cargar ejemplo de animación de una operaria','Operaria','btn muted')+bt('add','Plus','Añadir nodo','Nodo','muted')+bt('run','Play','Ejecutar flujo','Ejecutar','btn accent')+bt('step','StepForward','Ejecutar un paso')+bt('stop','Square','Detener flujo')}<div class="grow"></div>
  ${bt('menu','Ellipsis','Archivo de flujo')+bt('size','Maximize2','Ampliar o reducir el editor')+bt('hide','X','Cerrar editor')}</div>
- <div class="flowWorkspace"><div id="board" tabindex="0" aria-label="Grafo de simulación"><div id="world"><svg id="edges"></svg><div id="boxes"></div></div></div>
+ <div id="flowRobot" hidden translate="no"></div>
+ <div class="flowWorkspace"><div id="board" tabindex="0" aria-label="Grafo de simulación"><div id="world"><svg id="edges"></svg><div id="boxes"></div></div><div id="flowEmpty" hidden translate="no"></div></div>
  <section id="flowResult" hidden translate="no"></section></div>
  <div class="flowfoot"><span id="flowStatus" role="status"></span><div class="grow"></div><button id="flowResults" hidden translate="no" aria-controls="flowResult">${icon('Eye',15)}<span></span></button>${bt('minus','Minus','Alejar')}<small id="pct"></small>${bt('plus','Plus','Acercar')+bt('fit','Scan','Encuadrar flujo')}</div>
  <div id="flowPop" hidden></div><input hidden type="file" id="flowFile" accept=".json,.axisflow"></input>`
@@ -39,11 +44,110 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  quick.style.color='#ffb277'
  quick.style.border='1px solid #ed995b55'
  $('#flowName').style.minWidth='32px'
- const save=()=>{try{localStorage.setItem('axis.flow.v1',JSON.stringify(graph))}catch{notice('No hay espacio local. Descarga el flujo.')}}
+ const commands=()=>owner?robotCommands(owner):available
+ function context(){
+  const bar=$('#flowRobot'),empty=$('#flowEmpty')
+  host.classList.toggle('robotFlow',!!owner)
+  host.querySelector('[data-f="line"]').hidden=host.querySelector('[data-f="operario"]').hidden=!!owner
+  const step=host.querySelector('[data-f="step"]')
+  step.innerHTML=icon('StepForward',15)+(owner?'<span>'+tr('Paso','Step')+'</span>':'')
+  bar.hidden=!owner
+  empty.hidden=!owner||!!graph.nodes.length
+  if(!owner)return
+  const name=esc(owner.label),hint=esc(capabilities(owner))
+  const linked=!!owner.object.userData.robotFlow
+  bar.innerHTML='<strong title="'+name+'">'+icon('Bot',15)+name+'</strong><span title="'+hint+'">'+hint+'</span>'+
+   (linked?'<small>'+icon('Link',13)+tr('Vinculado','Linked')+'</small>':
+    bt('bind','Link',tr('Guardar este flujo en el robot','Save this workflow on the robot'),tr('Vincular','Link')))+
+   bt('blank','FilePlus2',tr('Nuevo flujo en blanco','New blank workflow'),tr('Nuevo','New'))+
+   bt('template','Workflow',tr('Usar la plantilla del robot','Use the robot template'),tr('Plantilla','Template'))+
+   bt('general','Unlink',tr('Volver al flujo general','Return to the general workflow'),tr('General','General'))
+  if(empty.hidden)return
+  const first=commands()[0]
+  empty.innerHTML='<strong>'+tr('Programa el primer paso','Program the first step')+'</strong>'+
+   '<p>'+tr('Cada nodo nuevo se conecta al anterior. Pulsa un nodo para editarlo.','New nodes connect to the previous one. Click a node to edit it.')+'</p>'+
+   '<div><button data-new="'+first+'">'+icon('Plus',15)+esc(tr(catalog[first].title,translate(catalog[first].title)))+'</button>'+
+   bt('add','LayoutGrid',tr('Buscar acción','Find action'),tr('Más acciones','More actions'))+'</div>'
+ }
+ function install(next){
+  if(run)halt()
+  graph=next;selected='';port=moving=null;report={};samples={};results.clear();pop.hidden=true
+  status('Preparado');context()
+ }
+ function robot(object,{blank=false}={}){
+  if(playing)throw Error(tr('Detén antes el flujo.','Stop the workflow first.'))
+  const target=robotFor(object)
+  if(!target)throw Error(tr('Selecciona un robot compatible.','Select a compatible robot.'))
+  if(!blank&&target.object===owner?.object){
+   if(selection()!==target.object)select(target.object)
+   open();return state()
+  }
+  const stored=target.object.userData.robotFlow
+  const next=blank?{version:1,name:tr('Nuevo flujo','New workflow'),nodes:[],start:''}:
+   stored?robotGraph(target,stored):robotTemplate(target)
+  if(!owner)standalone=graph
+  if(run)halt()
+  owner=target;savedGraph=JSON.stringify(stored)||''
+  install(next)
+  if(blank)save()
+  if(selection()!==target.object)select(target.object)
+  host.classList.remove('max')
+  open()
+  return state()
+ }
+ function release(){
+  if(!owner)return
+  if(run)halt()
+  owner=null;savedGraph=''
+  install(standalone)
+  standalone=null
+ }
+ function reset(){
+  if(!owner)return
+  release();open(false)
+ }
+ function refresh(){
+  if(!owner||saving)return
+  const object=objects().get(owner.object.uuid)
+  const target=object&&robotFor(object)
+  if(!target||target.object!==object||target.kind!==owner.kind)return reset()
+  const previous=owner.object
+  owner=target
+  const stored=object.userData.robotFlow,key=JSON.stringify(stored)||''
+  if(previous===object&&key===savedGraph){context();return}
+  try{
+   const next=stored?robotGraph(target,stored):robotTemplate(target)
+   savedGraph=key
+   install(next)
+   if(!host.hidden){draw();fit()}
+  }catch(error){reset();notice(error.message)}
+ }
+ function save(){
+  if(!owner){
+   try{localStorage.setItem('axis.flow.v1',JSON.stringify(graph))}catch{notice('No hay espacio local. Descarga el flujo.')}
+   return
+  }
+  try{
+   const object=owner.object,next=robotGraph(owner,graph),key=JSON.stringify(next)
+   if(key===savedGraph)return
+   if(objects().get(object.uuid)!==object||JSON.stringify(object.userData.robotFlow)!==(savedGraph||undefined))
+    throw Error(tr('El robot ha cambiado. Vuelve a abrir el flujo.','The robot changed. Reopen its workflow.'))
+   if(new TextEncoder().encode(key).length>1000000)throw Error(tr('El flujo supera 1 MB.','Workflow exceeds 1 MB.'))
+   saving=true
+   saveRobotFlow(object,next)
+   savedGraph=JSON.stringify(object.userData.robotFlow)||''
+   context()
+  }catch(error){
+   install(savedGraph?JSON.parse(savedGraph):robotTemplate(owner))
+   draw();notice(error.message)
+  }finally{saving=false}
+ }
  function status(text=statusText){
   statusText=text;$('#flowStatus').textContent=text
   $('#flowStatus').title=text
   for(const k of ['run','add','step','menu','line','operario'])host.querySelector('[data-f="'+k+'"]').disabled=playing
+  for(const button of $('#flowRobot').querySelectorAll('button'))button.disabled=playing
+  $('#flowName').disabled=playing
   host.querySelector('[data-f="stop"]').disabled=!run
  }
  function layout(){
@@ -65,7 +169,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  function open(show=true){
   if(show)closeCatalog()
   host.hidden=!show;toggle.classList.toggle('on',show);$('article').classList.toggle('programming',show)
-  if(show){draw();fit()}else host.classList.remove('max')
+  if(show){context();draw();fit()}else host.classList.remove('max')
  }
  function backward(n){
   if(branch(n))return false
@@ -112,8 +216,15 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const human=n.command==='person.animate'||n.command==='person.create'
    const detail=n.command==='robot.axis'?`Eje ${p.index}  ·  ${p.value}  ·  ${p.seconds||0} s`:n.command==='flow.wait'?p.seconds+' s':n.command==='simulation.start'?p.free?'Física libre':'Control de ejes':n.command==='simulation.stop'?p.keep?'Aplicar pose':'Restaurar pose':n.command==='flow.st'?Object.keys(p.inputs||{}).join(' · ')||'Structured Text':n.command==='flow.monitor'?'Máx. '+p.seconds+' s':n.command==='factory.camera'?'Cámara '+p.index:n.command==='robot.tool'?p.id?.split('/').pop():Object.values(p).join(' · ')||n.command
    const station={'r03.prepare':'CV-03','r03.capture':'RGB-D · 640 × 480','r03.analyze':'Cosmos Reason2 2B','r03.plan':'cuRobo · CUDA','r03.pick':'TCP · R03','r03.place':'R03 → 04','r03.cycle':'Cosmos + cuRobo'}
-   const sub=human?actorDetail(n,list):Object.hasOwn(samples,n.id)?samples[n.id]:station[n.command]||detail
-   const title=labelOf(n)
+   const steps={'panda.observe':tr('Posición inicial','Observation pose'),'panda.capture':'D405 · 640 × 480',
+    'panda.analyze':(p.engine==='codex'?'Codex':tr('Visión local','Local vision'))+' · '+p.prompt,
+    'panda.plan':tr('Pieza → trayectoria','Part → path'),'panda.pick':tr('Cerrar y elevar','Close and lift'),
+    'panda.place':tr('Destino ','Destination ')+(p.slot||tr('libre','available')),
+    'camera.capture':p.id||tr('Vista actual','Current view'),
+    'camera.analyze':(p.model==='codex'?'Codex':'Cosmos')+' · '+p.prompt}
+   const sub=human?actorDetail(n,list):Object.hasOwn(samples,n.id)?samples[n.id]:station[n.command]||steps[n.command]||detail
+   const full=labelOf(n)
+   const title=owner&&!n.label?tr(full,translate(full)).replace(/^(Panda|R03) · /,''):full
    const pen=human?`<button class="flowPen" data-edit="${n.id}" title="Editar ${esc(title)}" aria-label="Editar ${esc(title)}" ${playing?'disabled':''}>${icon('Pencil',14)}</button>`:''
    const output=(k,y,title)=>`<button class="port out ${port?.id===n.id&&port.k===k?'linking':''}" style="top:${y}px" data-port="${k}" title="${title}">${branch(n)?'<small>'+(k==='next'?'Sí':'No')+'</small>':''}</button>`
    return `<div class="node ${active?'executing':selected===n.id?'picked':''}" data-node="${n.id}" style="left:${n.x}px;top:${n.y}px;--tone:${n.command.startsWith('robot')?'#8aafff':n.command.startsWith('flow')?'#cf9bff':n.command.startsWith('simulation')?'#77d7aa':'#ffaf6c'}">
@@ -135,7 +246,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   const spec=catalog[n.command]
   pop.hidden=false;pop.className='nodeEdit';pop.scrollTop=0
   pop.innerHTML=`<div class="flowbar">${icon(spec.icon)}<strong>${esc(spec.title)}</strong><div class="grow"></div>${bt('remove','Trash2','Eliminar nodo')+bt('close','X','Cerrar')}</div>
-  <div class="formnode"><label>Comando<select id="changeKind">${available.map(k=>`<option ${k===n.command?'selected':''}>${k}</option>`).join('')}</select></label>
+  <div class="formnode"><label>Comando<select id="changeKind">${commands().map(k=>`<option value="${k}" ${k===n.command?'selected':''}>${owner?esc(catalog[k].title):k}</option>`).join('')}</select></label>
   <label>Etiqueta<input id="nodeLabel" maxlength="54" placeholder="${esc(spec.title)}" value="${esc(n.label)}"></label><div id="nodeForm"></div>
   <details id="rawParams"><summary>Editar parámetros JSON</summary><textarea spellcheck="false" id="nodeArgs">${esc(JSON.stringify(n.params,null,2))}</textarea></details>
   <label>Guardar resultado en<input id="nodeAs" placeholder="Variable opcional" value="${esc(n.as)}"></label>
@@ -158,6 +269,17 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const order=['id','action','seconds','distance','speed']
    const html=Object.entries(fields).sort(([a],[b])=>actor?order.indexOf(a)-order.indexOf(b):Number(Object.hasOwn(p,b))-Number(Object.hasOwn(p,a))).map(([k,f])=>{
     if(human&&k==='id')return choosePerson(p.id)
+    if(owner&&key==='simulation.start')return ''
+    if(owner&&key==='robot.axis'&&k==='index'&&!String(p.index).startsWith('$')){
+     return '<label>Eje<select data-param="index">'+owner.axes.map((a,i)=>
+      '<option translate="no" value="'+(i+1)+'" '+(p.index===i+1?'selected':'')+'>'+(i+1)+' · '+esc(a.name)+' · '+a.min+' … '+a.max+(a.linear?'':'°')+'</option>').join('')+'</select></label>'
+    }
+    if(owner&&key==='camera.capture'&&k==='id'&&!p.id?.startsWith('$')){
+     const choices=objectsFor(key)
+     if(p.id&&!choices.some(o=>o.id===p.id))choices.push({id:p.id,label:p.id})
+     return '<label>Cámara<select data-param="id"><option value="">'+tr('Vista actual','Current view')+'</option>'+
+      choices.map(o=>'<option translate="no" value="'+esc(o.id)+'" '+(p.id===o.id?'selected':'')+'>'+esc(o.label)+'</option>').join('')+'</select></label>'
+    }
     if(key==='panda.tool'&&k==='tool'){
      const all=cachedTools(),old=lookupTool(p.tool)
      if(old&&!all.some(item=>item.id===old.id))all.unshift(old)
@@ -178,16 +300,30 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     <div style="display:flex;gap:6px"><input type="file" id="stFile" accept=".st,.txt" hidden>${bt('loadST','FolderOpen','Importar ST','Abrir .st','muted')+bt('saveST','Download','Guardar ST','Guardar .st','muted')}</div>`
     if(key==='flow.st'&&k==='inputs')return `<label style="display:block">Entradas JSON<textarea data-param="inputs" aria-label="Entradas de Structured Text" spellcheck="false" style="display:block;width:100%;height:86px;font-family:monospace;margin-top:5px">${esc(JSON.stringify(p.inputs||{},null,2))}</textarea></label>`
     const type=f.replace('!',''),v=p[k]??'',opts=type==='bool'?['true','false']:type.includes('|')?type.split('|'):null
-    const title=key==='robot.axis'&&k==='index'?'Eje':key==='panda.tool'?'Herramienta del robot':human&&bodyFields[k]||names[k]||k
+    const aiFields={engine:tr('Motor de visión','Vision engine'),model:tr('Modelo','Model'),handle:tr('Foto','Photo'),retry:tr('Reintentar','Retry'),slot:tr('Hueco de destino','Destination slot')}
+    const title=key==='robot.axis'&&k==='index'?'Eje':key==='panda.tool'?'Herramienta del robot':human&&bodyFields[k]||owner&&aiFields[k]||names[k]||k
     const value=typeof v==='object'?JSON.stringify(v):String(v)
     if(value.startsWith('$')||value==='null')opts?.push(value)
-    const captions=human&&k==='action'?poses:human&&k==='sex'?{male:'Hombre',female:'Mujer'}:
+    const captions=k==='engine'||k==='model'?{cosmos:'Cosmos Reason2 · GPU',local:tr('Visión local · sin conexión','Local vision · offline'),codex:'Codex'}:human&&k==='action'?poses:human&&k==='sex'?{male:'Hombre',female:'Mujer'}:
      key==='soft.add'&&k==='mode'?{stack:'Apilado de cajas',isolation:'Amortiguadores',ball:'Pelota',bumper:'Tope de goma'}:{true:'Sí',false:'No'}
     const field=opts?`<select data-param="${k}"><option value="">—</option>${opts.map(s=>`<option value="${esc(s)}" ${s===value?'selected':''}>${esc(captions[s]||s)}</option>`).join('')}</select>`:
      `<input data-param="${k}" placeholder="${type==='vec'?'[x, y, z]':type==='color'?'#ff9900':esc(type)}" value="${esc(value)}">`
     return `<label>${esc(title)}${f.startsWith('!')?' *':''}${field}</label>`
    }).join('')
-   $('#nodeForm').innerHTML=`<div class="info">${esc(spec.note)}</div>${html}`
+   const notes={
+    'simulation.start':tr('Inicia la simulación con control de los ejes de este robot.','Start simulation with axis control for this robot.'),
+    'robot.axis':tr('Gira en grados o desplaza en unidades de escena dentro de los límites del eje.','Rotate in degrees or move in scene units within the axis limits.'),
+    'camera.capture':tr('Elige una cámara de escena o la vista actual. Guarda la salida en foto para usar $foto.handle.','Choose a scene camera or the current view. Store the result in foto to use $foto.handle.'),
+    'panda.place':tr('Elige 1, 2 o 3. Usa 0 para el primer hueco libre.','Choose 1, 2 or 3. Use 0 for the first available slot.'),
+    'r03.prepare':tr(spec.note,'Wait for a carton and pause conveyor CV-03.'),
+    'r03.capture':tr(spec.note,'Capture RGB and depth from the wrist camera.'),
+    'r03.analyze':tr(spec.note,'Local Cosmos Reason2. Use the found flag in a condition.'),
+    'r03.plan':tr(spec.note,'Plan on the GPU with cuRobo and preview the path.'),
+    'r03.pick':tr(spec.note,'Follow the validated approach and lift the carton.'),
+    'r03.place':tr(spec.note,'Place the carton and retract the suction head.'),
+    'r03.cycle':tr(spec.note,'Capture, analyze, plan and move in local simulation.')
+   }
+   $('#nodeForm').innerHTML=`<div class="info">${esc(owner&&notes[key]||spec.note)}</div>${html}`
    if(key==='panda.tool'){
     const menu=$('#nodeForm [data-param="tool"]')
     discoverTools(AbortSignal.timeout(18000)).then(items=>{
@@ -218,7 +354,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     if(!e.target.dataset.param)return
     const k=e.target.dataset.param,f=fields[k].replace('!',''),text=e.target.value.trim()
     let value=text
-    if(human&&['seconds','speed','distance','height'].includes(k)&&/^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))value=Number(text.replace(',','.'))
+    if((human&&['seconds','speed','distance','height'].includes(k)||owner&&['num','seconds','angle'].includes(f))&&/^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))value=Number(text.replace(',','.'))
     else if(!['text','color'].includes(f)&&!f.includes('|')&&!text.startsWith('$'))try{value=JSON.parse(f==='vec'&&!text.startsWith('[')?'['+text+']':text)}catch{}
     if(actor&&k==='action'){
      const distance=$('#nodeForm [data-param="distance"]')
@@ -231,7 +367,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }
   const refresh=(key,p)=>{form(key,structuredClone(p));$('#nodeArgs').value=JSON.stringify(p,null,2)}
   refresh(n.command,n.params)
-  $('#changeKind').onchange=e=>refresh(e.target.value,catalog[e.target.value].sample)
+  $('#changeKind').onchange=e=>refresh(e.target.value,sample(e.target.value))
   $('#nodeArgs').onchange=e=>{try{form($('#changeKind').value,JSON.parse(e.target.value))}catch{}}
  }
  function erase(){
@@ -240,13 +376,28 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(graph.start===selected)graph.start=graph.nodes[0]?.id||''
   selected='';pop.hidden=true;invalidate();fit()
  }
+ function sample(k){
+  if(owner){
+   if(k==='robot.axis')return axisSample(owner)
+   if(k==='camera.analyze')return cameraFlow().nodes[1].params
+   const node=robotTemplate(owner).nodes.find(n=>n.command===k)
+   if(node)return node.params
+  }
+  return structuredClone(catalog[k].sample)
+ }
  function add(k){
+  if(graph.nodes.length>=150)return notice(tr('El límite es de 150 nodos.','Workflows support up to 150 nodes.'))
   const id='n'+crypto.randomUUID().slice(0,8),last=by(selected)||graph.nodes.at(-1)
   let x=last?last.x+212:24,y=last?last.y:24
   while(graph.nodes.some(n=>Math.abs(n.x-x)<170&&Math.abs(n.y-y)<80))y+=110
-  const n={id,x,y,command:k,params:structuredClone(catalog[k].sample)}
+  const n={id,x,y,command:k,params:sample(k)}
+  if(owner){
+   const variable=({'camera.capture':'foto','camera.analyze':'vision','panda.analyze':'detection','r03.analyze':'detection'})[k]
+   if(variable)n.as=variable
+  }
   if(last){n.next=last.next;last.next=id}else graph.start=id
-  graph.nodes.push(n);invalidate();fit();editNode(n)
+  graph.nodes.push(n);invalidate();fit()
+  if(by(n.id))editNode(n)
  }
  function pauseOwned(){
   if(ownsPlayback)execute('timeline.set',{playing:false}).catch(e=>notice(e.message))
@@ -283,12 +434,20 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    samples[n.id]=num(result.time)+' s';if(n.as)report[n.as]=result
   }else if(n.command==='signal.read'){
    samples[n.id]=num(result.value)+' · '+result.quality
-  }else if(n.command==='flow.if')samples[n.id]=result?'Sí':'No'
+  }else if(n.command==='flow.if')samples[n.id]=result?tr('Sí','Yes'):'No'
   else if(n.command==='flow.set'&&n.params.name==='resultado'&&typeof result==='string')report.resultado=result.slice(0,200)
  }
  async function start(step){
   if(playing)throw Error('El flujo ya se está ejecutando.')
-  if(!run){run=new Flow(graph,execute);owned=false;ownsPlayback=false;report={};samples={}}
+  if(!run){
+   if(owner){
+    if(objects().get(owner.object.uuid)!==owner.object)throw Error(tr('El robot ya no existe.','The robot no longer exists.'))
+    if(selection()!==owner.object)select(owner.object)
+    if(owner.kind==='arm'&&simulating())throw Error(tr('Detén antes la simulación.','Stop simulation first.'))
+   }
+   const dispatch=owner?robotExecutor(owner,{execute,robotFor,objects,selected:selection,select}):execute
+   run=new Flow(owner?robotGraph(owner,graph):graph,dispatch);owned=false;ownsPlayback=false;report={};samples={}
+  }
   pop.hidden=true;port=null;playing=true
   const engine=run
   try{
@@ -314,6 +473,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    }while(run===engine&&run.id)
    if(run!==engine)return
    if(!run.id){
+    if(owner&&owned&&simulating())stopSim()
     const summary=report.resultado?report.resultado+(Number.isFinite(report.control?.Contactos)?' · '+report.control.Contactos+' contactos':''):'Completado'
     status(summary+' · '+run.steps+' pasos');run=null;owned=false;ownsPlayback=false
     if(report.resultado)notice(summary,4200)
@@ -325,12 +485,14 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    owned=false;run=null;selected=prior;status((document.documentElement.lang==='en'?'Error at ':'Error en ')+prior+' · '+e.message);notice(statusText,6000)
   }finally{if(run===engine||!run){playing=false;draw()}}
  }
- const state=()=>({name:graph.name,running:playing,next:run?.id||null,status:statusText,report})
+ const state=()=>({name:graph.name,running:playing,next:run?.id||null,status:statusText,report,
+  ...(owner?{robot:{id:owner.object.uuid,label:owner.label,kind:owner.kind,linked:!!owner.object.userData.robotFlow}}:{})})
  function action(k,p={}){
   if(k==='get')return {graph,...state()}
   if(k==='stop'){halt();return state()}
   if(playing&&k!=='open')throw Error('Detén antes el flujo.')
   if(k==='line'||k==='deposit'||k==='operario'||k==='previous'||k==='r03'||k==='panda'||k==='camera'||k==='impact'){
+   release()
    const next=k==='impact'?impactFlow(objectsFor('soft.run').find(o=>o.selected)?.id):k==='camera'?cameraFlow():k==='panda'?pandaFlow(p.mode):k==='r03'?r03:k==='line'?line:k==='deposit'?deposit:k==='operario'?operario:previous
    if(!next)throw Error('No hay otro flujo guardado.')
    if(JSON.stringify(graph)!==JSON.stringify(normalize(next))){
@@ -345,8 +507,8 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    return state()
   }
   if(k==='set'){
-   const next=normalize(p.graph);if(run)halt()
-   graph=next;selected='';port=null;report={};samples={};results.clear();pop.hidden=true;save();status('Preparado')
+   const next=normalize(p.graph)
+   release();install(next);save()
   }
   if(['open','set','run','step'].includes(k))open()
   if(k==='run'||k==='step')start(k==='step').catch(e=>{status(e.message);notice(e.message)})
@@ -361,6 +523,13 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='minus'||k==='plus')return scale(k==='minus'?.83:1.2)
   if(k==='close'){pop.hidden=true;return}
   if(playing&&k!=='stop')return
+  if(k==='general'){release();open();return}
+  if(k==='bind'){save();return}
+  if(owner&&(k==='blank'||k==='template')){
+   const next=k==='blank'?{version:1,name:tr('Nuevo flujo','New workflow'),nodes:[],start:''}:robotTemplate(owner)
+   install(next);save();draw();fit()
+   return
+  }
   if(k==='loadST')return $('#stFile').click()
   if(k==='saveST')return download($('#nodeForm [data-param="code"]').value,selected+'.st')
   if(k==='remove')return erase()
@@ -378,6 +547,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
      if(params.distance!==undefined&&!travels(params.action))throw Error('La distancia solo se aplica al caminar o correr.')
     }
     check(command,params,true)
+    if(owner)robotGraph(owner,{version:1,name:'check',nodes:[{id:'node',command,params}]})
     if(command==='flow.st'){
      parseST(params.code)
      if(params.inputs!=null&&(Array.isArray(params.inputs)||typeof params.inputs!=='object'))throw Error('Revisa el objeto JSON de entradas.')
@@ -391,9 +561,10 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }
   if(k==='add'||k==='menu'){
    pop.hidden=false;pop.className=k==='add'?'palette':'fileMenu'
-   pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${available.map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
+   pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${commands().map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
+    owner?bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('template','Bot',tr('Usar la plantilla del robot','Use the robot template'),tr('Plantilla del robot','Robot template'))+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')+bt('general','Workflow',tr('Flujo general','General workflow'),tr('Flujo general','General workflow')):
     bt('operario','HardHat','Cargar animaciones de operaria','Operaria · Animaciones')+bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+bt('deposit','ChartSpline','Cargar modelo y control de nivel','Depósito · FMI y ST')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
-   if(k==='menu')pop.insertAdjacentHTML('afterbegin',bt('camera','Camera','Cámara y visión','Cámara y visión')+bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI')+bt('impact','Activity','Ensayo de cuerpos blandos','Ensayo de cuerpos blandos'))
+   if(k==='menu'&&!owner)pop.insertAdjacentHTML('afterbegin',bt('camera','Camera','Cámara y visión','Cámara y visión')+bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI')+bt('impact','Activity','Ensayo de cuerpos blandos','Ensayo de cuerpos blandos'))
    pop.scrollTop=0
    if(k==='add'){$('#filterNode').focus();$('#filterNode').oninput=e=>pop.querySelectorAll('button').forEach(b=>b.hidden=!(b.textContent+' '+b.dataset.new).toLowerCase().includes(e.target.value.toLowerCase()))}
    return
@@ -411,7 +582,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(b?.dataset.new&&!playing)add(b.dataset.new)
  }
  board.onpointerdown=e=>{
-  if(e.button!==0||e.target.closest('[data-edit],[data-result]'))return
+  if(e.button!==0||e.target.closest('[data-edit],[data-result],#flowEmpty'))return
   e.preventDefault();pop.hidden=true;board.focus()
   const box=e.target.closest('.node'),n=by(box?.dataset.node),k=e.target.closest('[data-port]')?.dataset.port
   if(!playing&&e.target.dataset.cut){delete by(e.target.dataset.cut)[e.target.dataset.key];invalidate();return}
@@ -446,9 +617,24 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  $('#flowName').onchange=e=>{graph.name=e.target.value.trim()||'Mi flujo';save()}
  $('#flowFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return
-  try{if(f.size>1000000)throw Error('El flujo supera 1 MB.');action('set',{graph:JSON.parse(await f.text())})}catch(err){notice(err.message)}
+  const expected=owner?.object
+  try{
+   if(f.size>1000000)throw Error('El flujo supera 1 MB.')
+   const input=JSON.parse(await f.text())
+   if(playing||owner?.object!==expected)throw Error(tr('El flujo ha cambiado.','The workflow changed.'))
+   if(!owner)return action('set',{graph:input})
+   install(robotGraph(owner,input));save();draw();fit()
+  }catch(err){notice(err.message)}
  }
- toggle.onclick=()=>open(host.hidden)
+ toggle.onclick=()=>{
+  try{
+   if(host.hidden&&!run&&robotFor())robot()
+   else open(host.hidden)
+  }catch(error){notice(error.message)}
+ }
+ document.addEventListener('easy-twin-language',()=>{
+  if(owner){context();draw()}
+ })
  new ResizeObserver(()=>{if(!host.hidden)fit()}).observe(board)
- return {open,action,status:state}
+ return {open,action,status:state,robot,refresh,reset,get owner(){return owner?.object}}
 }

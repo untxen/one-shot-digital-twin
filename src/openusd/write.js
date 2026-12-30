@@ -6,6 +6,7 @@ import {previewMaps} from '../rendering/surfaces.js'
 import {isaacBelt} from './isaac-belts.js'
 import {zipSync,strToU8} from 'fflate'
 import {isTool} from '../catalog/effectors.js'
+import {writeObjectSettings} from './object-settings.js'
 const num=n=>Number.isFinite(n)?Number(n.toPrecision(8)):0
 const tuple=a=>'('+a.map(num).join(', ')+')'
 const str=s=>JSON.stringify(s)
@@ -305,6 +306,7 @@ export function* stageParts(doc,overlay=!!doc.source||!!doc.packages?.size,textu
   if(u.curtain)attributes.push('custom string easyTwin:curtain = '+str(JSON.stringify(u.curtain)))
   // Store editable settings only. Unchanged markers inherit from the source
   // layer, and an explicit block prevents a removed marker from reappearing.
+  writeObjectSettings(u,orig,attributes)
   if(u.endTool||u.originalEndTool){
    const tool=isTool(u.endTool)?u.endTool:undefined
    if(tool!==(orig?u.originalEndTool:undefined))attributes.push('custom string easyTwin:endTool = '+(tool?str(tool):'None'))
@@ -382,14 +384,14 @@ export function* stageParts(doc,overlay=!!doc.source||!!doc.packages?.size,textu
       attributes.push('float physics:mass = '+num(b.mass))
      }
     }else if(oldBody&&oldBody.mode!=='fixed')attributes.push('bool physics:rigidBodyEnabled = false')
-   }else if(removedBody&&hasAPI('PhysicsRigidBodyAPI'))attributes.push('bool physics:rigidBodyEnabled = false')
+   }else if(removedBody&&(hasAPI('PhysicsRigidBodyAPI')||oldBody.mode!=='fixed'))attributes.push('bool physics:rigidBodyEnabled = false')
    const collider=orig&&(u.collisionOriginal||hasAPI('PhysicsCollisionAPI'))
    if(pass?.disabled&&collider)attributes.push('bool physics:collisionEnabled = false')
    if(pass?.body&&!pass.separate&&!u.cable&&!u.cableAnchor){
-    const body=pass.body,create=o.isMesh&&(!orig||pass.create&&!collider)&&(!pass.arm||hasVolume(o.geometry))
+    const body=pass.body,create=o.isMesh&&(!orig||pass.create&&(!collider||collider.enabled===false))&&(!pass.arm||hasVolume(o.geometry))
     const edit=collider&&collider.enabled!==false
     if(create){
-     apis.push('PhysicsCollisionAPI')
+     if(!hasAPI('PhysicsCollisionAPI'))apis.push('PhysicsCollisionAPI')
      attributes.push('bool physics:collisionEnabled = true')
     }
     if((create||edit&&pass.shape)&&(!orig||u.kind==='Mesh')){

@@ -196,11 +196,14 @@ export class Viewer{
   })
   this.invalidate()
  }
- select(o){
-  this.selected=o;this.selection.clear()
-  if(o&&!o.userData.joint&&!this.locked){
-   o.traverseVisible(m=>{
+ select(o,parts=null){
+  this.selected=o;this.selectedParts=parts;this.selection.clear()
+  if((parts||o&&!o.userData.joint)&&!this.locked){
+   const seen=new Set()
+   for(const part of parts||[o])part.traverseVisible(m=>{
     if(!m.isMesh||m.isSkinnedMesh||!m.geometry.attributes.normal||this.selection.children.length>150)return
+    if(seen.has(m))return
+    seen.add(m)
     const a=new T.Mesh(m.geometry,this.outline);a.source=m;a.matrixAutoUpdate=false;a.frustumCulled=false
     a.renderOrder=3;this.selection.add(a)
    })
@@ -216,7 +219,7 @@ export class Viewer{
  setSnap(s){
   this.snap=s;this.tr.setTranslationSnap(s?this.step*.25:null);this.tr.setRotationSnap(s?15*rad:null);this.tr.setScaleSnap(s?.1:null)
  }
- lock(b){this.locked=b;this.select(this.selected)}
+ lock(b){this.locked=b;this.select(this.selected,this.selectedParts)}
  setLiveRays(on){
   const enabled=!!on&&!this.software
   if(enabled===this.liveRays)return this.liveRays
