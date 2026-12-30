@@ -99,7 +99,7 @@ export async function processUSD({files,path,op,variants=[]}){
     if(!p.conveyor)readCustom(pxr,obj,p,'collision',boxFields)
    }
    if(p.typeName==='Xform'){
-    for(const key of ['softBody','fanucStation','pandaCell']){
+    for(const key of ['softBody','fanucStation','pandaCell','endTool']){
      const tag=obj.GetAttribute('easyTwin:'+key)
      try{
       if(!tag.IsValid())continue

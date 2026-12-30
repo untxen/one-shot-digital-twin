@@ -1,5 +1,7 @@
 import {Group,Vector3,MathUtils} from 'three'
-import {configuration,limits} from './config.js'
+import {configuration,limits,experiments,isSoftMode} from './config.js'
+import {createRig as stackRig} from './stack.js'
+import {createRig as isolationRig} from './isolation.js'
 import {makeMotion,duration,hz} from './motion.js'
 import {createSoftRig} from './scene.js'
 import {plot,plotTime} from './plot.js'
@@ -12,7 +14,18 @@ const fields=()=>({
  stiffness:[t('Rigidez','Stiffness'),'%',.01],
  damping:[t('Amortiguación','Damping'),'%',.01]
 })
-const labels=()=>({ball:t('Pelota','Ball'),bumper:t('Tope de goma','Rubber bumper')})
+const labels=()=>({ball:t('Pelota','Ball'),bumper:t('Tope de goma','Rubber bumper'),stack:t('Apilado de cajas','Carton stack'),isolation:t('Amortiguadores','Vibration mounts')})
+const starts=()=>({stack:t('Apilar','Stack'),isolation:t('Arrancar','Start')})
+const localize=table=>Object.fromEntries(Object.entries(table).map(([k,[es,en,unit]])=>[k,[t(es,en),unit]]))
+function reading(c,v,unit,step){
+ return (unit==='%'&&c.mode!=='isolation'?Math.round(v*100):number(v,step>=1?0:2))+' '+unit
+}
+function measurement(e){
+ const result=e.motion.display.read()
+ if(e.config.mode!=='stack')return result
+ // Workflow percentages retain the 0..1 convention of soft.run.
+ return {...result,compression:result.compression/100,peakCompression:result.peakCompression/100,permanent:result.permanent/100}
+}
 const metrics=()=>({compression:[t('Compresión','Compression'),'%'],force:[t('Fuerza de contacto','Contact force'),'N'],dissipated:[t('Energía disipada','Dissipated energy'),'J']})
 const presets={rubber:[.48,.18],silicone:[.55,.55],foam:[.19,.88]}
 const up=new Vector3(0,0,1)
@@ -55,7 +68,8 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   }
   for(const object of live)if(!bank.has(object)){
    const config=configuration(object.userData.softBody)
-   const motion=makeMotion(config),rig=createSoftRig(motion.display,config)
+   const make=config.mode==='stack'?stackRig:config.mode==='isolation'?isolationRig:createSoftRig
+   const motion=makeMotion(config),rig=make(motion.display,config)
    rig.root.matrixAutoUpdate=false;root.add(rig.root)
    const entry={object,motion,rig,config,seconds:0,key:JSON.stringify(config)}
    bank.set(object,entry);tracking(entry)
@@ -72,9 +86,10 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   const {object,config:c}=entry
   if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent=t('Perspectiva','Perspective')}
   const camera=view.camera,bumper=c.mode==='bumper'
-  const center=object.localToWorld(new Vector3(-.03,0,.44*(c.height+.24)-.06+(bumper?.08:0)))
+  const fit=experiments[c.mode]?.camera(c)
+  const center=object.localToWorld(fit?new Vector3(...fit.center):new Vector3(-.03,0,.44*(c.height+.24)-.06+(bumper?.08:0)))
   const scale=object.getWorldScale(new Vector3()).toArray().map(Math.abs)
-  const span=Math.max(c.height+.69+(bumper?.17:0),1.2/Math.max(.25,camera.aspect))*Math.max(...scale)
+  const span=Math.max(fit?.span??(c.height+.69+(bumper?.17:0)),1.2/Math.max(.25,camera.aspect))*Math.max(...scale)
   const dir=new Vector3(.3,-.96,.28).transformDirection(object.matrixWorld)
   camera.zoom=1;camera.near=Math.max(.00001,.001*span);camera.far=Math.max(camera.far,span*100)
   camera.position.copy(center).addScaledVector(dir,span/(2*Math.tan(MathUtils.degToRad(camera.fov/2))))
@@ -85,7 +100,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   const job=run;run=null
   job.clean?.()
   if(interrupt)job.reject?.(new DOMException(t('Ensayo detenido.','Test stopped.'),'AbortError'))
-  else job.resolve?.(job.entry.motion.display.read())
+  else job.resolve?.(measurement(job.entry))
   transport()
  }
  function close(){
@@ -102,6 +117,9 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
    if(run&&!run.resolve)stop(true)
    current?.rig.setStrain(false)
    current=e;curve=e.motion.curve()
+   const curves=experiments[e.config.mode]?.curves||Object.keys(metrics())
+   if(!curves.includes(metric))metric=curves[0]
+   if(reference&&reference.mode!==e.config.mode)reference=null
    e.rig.setStrain(strain)
   }
   draw()
@@ -115,7 +133,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
  }
  function create(mode,params={}){
   const scene=doc(),o=new Group(),cfg=configuration({...params,mode})
-  o.name=mode==='bumper'?'Tope_goma':'Pelota'
+  o.name={ball:'Pelota',bumper:'Tope_goma',stack:'Apilado',isolation:'Antivibratorios'}[cfg.mode]
   o.userData={kind:'Xform',softBody:cfg}
   o.quaternion.setFromUnitVectors(up,view.up)
   o.scale.setScalar(1/scene.unit)
@@ -126,7 +144,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
    if(scene.factory&&!current)pos.set(2.4,-8.25,0)
    if(scene.demo&&!current)pos.x+=1.35/scene.unit
    pos[scene.axis.toLowerCase()]=((cfg.bench?.135:0)+(scene.factory?.03:.002))/scene.unit
-   const gap=1.12/scene.unit
+   const gap=1.25/scene.unit
    for(let i=0;i<bank.size;i++){
     if(!Array.from(bank.keys()).some(o=>o.getWorldPosition(new Vector3()).distanceTo(pos)<gap*.95))break
     pos.x+=gap
@@ -156,12 +174,14 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
  function draw(){
   if(!active)return
   const c=current?.config
-  const name=labels(),options=fields()
+  const name=labels(),spec=experiments[c?.mode],options=spec?localize(spec.fields):fields()
+  const series=spec?localize(spec.metrics):metrics()
+  const tiles=()=>`<div class="softTiles">${Object.entries(name).map(([k,label])=>act(k,'Plus',label)).join('')}</div>`
   const presetsUI={rubber:t('Caucho','Rubber'),silicone:t('Silicona','Silicone'),foam:t('Espuma','Foam')}
   const head=`<div class="softHead">${icon('Orbit',17)}<strong>${t('Cuerpos blandos','Soft bodies')}</strong>${act('close','X',t('Cerrar','Close'),'solo')}</div>`
   if(!current){
    dock.hidden=true
-   panel.innerHTML=head+`<div class="softScroll"><p>${t('Añade un cuerpo deformable a esta escena.','Add a deformable body to this scene.')}</p><div class="softRow">${act('ball','Circle',name.ball)}${act('bumper','Cylinder',name.bumper)}</div></div>`
+   panel.innerHTML=head+`<div class="softScroll"><p>${t('Añade un ensayo a esta escena.','Add a test to this scene.')}</p>${tiles()}</div>`
    return
   }
   dock.hidden=false
@@ -171,20 +191,21 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   panel.innerHTML=head+`<div class="softScroll">
    <div class="softRow softObject"><select id="soft-object" aria-label="${t('Objeto','Object')}">${[...bank.keys()].map(o=>`<option value="${o.uuid}" ${o===current.object?'selected':''}>${esc(o.name)}</option>`).join('')}</select>
     ${act('focus','Scan',t('Encuadrar','Frame object'),'solo')}${act('reset','RotateCcw',t('Restablecer parámetros','Reset settings'),'solo')}</div>
-   <div class="softRow softKinds">${act('as-ball','Circle',name.ball,'',c.mode==='ball')}${act('as-bumper','Cylinder',name.bumper,'',c.mode==='bumper')}</div>
+   ${spec?`<h3>${name[c.mode]}</h3>`:`<div class="softRow softKinds">${act('as-ball','Circle',name.ball,'',c.mode==='ball')}${act('as-bumper','Cylinder',name.bumper,'',c.mode==='bumper')}</div>
    <h3>${t('Material','Material')}</h3>
    <div class="softRow softMats">${Object.entries(presetsUI).map(([k,label])=>`<button data-soft="${k}" aria-pressed="${k===selectedPreset}">${label}</button>`).join('')}</div>
-   ${['stiffness','damping','height','mass'].map(k=>{
-    const [label,unit,step]=options[k],v=c[k],limitsOf=limits[k]
-    return `<label class="softField">${label}<output id="soft-${k}">${unit==='%'?Math.round(v*100):number(v,2)} ${unit}</output>
+   `}
+   ${(spec?Object.keys(options):['stiffness','damping','height','mass']).map(k=>{
+    const [label,unit]=options[k],v=c[k],limitsOf=(spec?.limits||limits)[k],step=limitsOf[2]??options[k][2]
+    return `<label class="softField">${label}<output id="soft-${k}">${reading(c,v,unit,step)}</output>
      <input type="range" min="${limitsOf[0]}" max="${limitsOf[1]}" step="${step}" value="${v}" data-field="${k}" aria-label="${label}"></label>`
    }).join('')}
    <label class="softCheck"><input id="soft-bench" type="checkbox" ${c.bench?'checked':''}>${t('Mostrar banco de ensayo','Show test rig')}</label>
-   <h3>${t('Resultados del impacto','Impact results')}</h3>
-   ${strain?`<div class="softLegend">${t('Deformación baja','Low strain')}<i></i>${t('Alta','High')}</div>`:''}
-   <div class="softData">${part(t('Compresión máx.','Peak compression'),'peak','%')}${part(t('Fuerza máxima','Peak force'),'force','N')}${part(t('Energía disipada','Dissipated energy'),'lost','J')}${part(t('Rebote','Rebound'),'bounce','cm')}</div>
-   <p class="softNote">${t('Impacto axial sobre un plano local. Valores de material orientativos.','Axial impact on a local plane. Illustrative material values.')}</p>
-   <div class="softRow">${act('ball','Plus',name.ball)}${act('bumper','Plus',name.bumper)}</div>
+   <h3>${spec?t('Resultados','Results'):t('Resultados del impacto','Impact results')}</h3>
+   ${strain?`<div class="softLegend">${c.mode==='isolation'?t('Extensión','Extension'):t('Deformación baja','Low strain')}<i></i>${c.mode==='isolation'?t('Compresión','Compression'):t('Alta','High')}</div>`:''}
+   <div class="softData">${spec?spec.summary.map(k=>part(series[k][0],k,series[k][1])).join(''):part(t('Compresión máx.','Peak compression'),'peak','%')+part(t('Fuerza máxima','Peak force'),'force','N')+part(t('Energía disipada','Dissipated energy'),'lost','J')+part(t('Rebote','Rebound'),'bounce','cm')}</div>
+   <p class="softNote">${spec?t(...spec.note):t('Impacto axial sobre un plano local. Valores de material orientativos.','Axial impact on a local plane. Illustrative material values.')}</p>
+   ${tiles()}
   </div>`
   panel.querySelector('.softScroll').scrollTop=scroll
   dock.innerHTML=`<div class="softRow softBar">
@@ -195,12 +216,12 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
    ${act('peak','StepForward',t('Ir al máximo','Jump to peak'))}
    ${act('csv','Download',t('Exportar CSV','Export CSV'),'solo')}
   </div>
-  <div class="softRow softChartBar"><select aria-label="${t('Gráfica','Chart')}" id="soft-metric">${Object.entries(metrics()).map(([k,[label,unit]])=>`<option value="${k}" ${metric===k?'selected':''}>${label} (${unit})</option>`).join('')}</select>
+  <div class="softRow softChartBar"><select aria-label="${t('Gráfica','Chart')}" id="soft-metric">${(spec?.curves||Object.keys(series)).map(k=>`<option value="${k}" ${metric===k?'selected':''}>${series[k][0]} (${series[k][1]})</option>`).join('')}</select>
    <output id="soft-value"></output><span class="grow"></span>
    ${reference?`<span class="softRef">${esc(reference.label)}</span>`:''}
    ${act('pin',reference?'X':'Pin',reference?t('Quitar','Clear'):t('Fijar curva','Pin curve'))}
   </div>
-  <canvas id="soft-plot" role="slider" tabindex="0" aria-label="${t('Instante del impacto','Impact timeline')}" aria-valuemin="0" aria-valuemax="3"></canvas>`
+  <canvas id="soft-plot" role="slider" tabindex="0" aria-label="${t('Tiempo del ensayo','Test timeline')}" aria-valuemin="0" aria-valuemax="3"></canvas>`
   transport()
   paint()
  }
@@ -208,7 +229,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   const b=dock.querySelector('[data-soft=play]')
   if(!b)return
   const playing=run?.entry===current
-  const label=playing?t('Pausa','Pause'):current?.seconds>=duration?t('Repetir','Replay'):current?.seconds?t('Continuar','Resume'):t('Soltar','Drop')
+  const label=playing?t('Pausa','Pause'):current?.seconds>=duration?t('Repetir','Replay'):current?.seconds?t('Continuar','Resume'):starts()[current?.config.mode]||t('Soltar','Drop')
   b.title=label;b.setAttribute('aria-label',label)
   b.innerHTML=icon(playing?'Pause':'Play',15)+'<span>'+label+'</span>'
  }
@@ -216,17 +237,23 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   if(!active||!current||!curve)return
   const r=current.motion.display.read(),canvas=$('#soft-plot')
   if(!canvas)return
-  text('peak',number(100*r.peakCompression));text('force',number(r.peakForce))
-  text('lost',number(r.dissipated,2));text('bounce',number(100*r.rebound))
+  const spec=experiments[current.config.mode],scale=metric==='compression'&&!spec?100:1
+  if(spec)for(const k of spec.summary)text(k,number(r[k],Math.abs(r[k])<1?3:1))
+  else{
+   text('peak',number(100*r.peakCompression));text('force',number(r.peakForce))
+   text('lost',number(r.dissipated,2));text('bounce',number(100*r.rebound))
+  }
   text('time',number(r.time,2)+' s')
-  text('value',number(r[metric]*(metric==='compression'?100:1),metric==='dissipated'?2:1)+' '+metrics()[metric][1])
+  text('value',number(r[metric]*scale,spec&&Math.abs(r[metric])<1?3:metric==='dissipated'?2:1)+' '+(spec?.metrics[metric][2]??metrics()[metric][1]))
   canvas.setAttribute('aria-valuenow',r.time.toFixed(3))
-  plot(canvas,curve,reference?.data,metric,r.time,number)
+  plot(canvas,curve,reference?.data,metric,r.time,number,scale)
  }
  function download(){
-  const keys=['time','compression','force','speed','dissipated','rebound']
+  const spec=experiments[current.config.mode]
+  const keys=spec?['time',...Object.keys(spec.metrics)]:['time','compression','force','speed','dissipated','rebound']
+  const header=spec?keys.map(k=>k+'_'+(spec.metrics[k]?.[2]||'s')).join(','):'time_s,compression_ratio,force_N,speed_m_s,dissipated_J,rebound_m'
   const rows=curve.map(r=>keys.map(k=>r[k].toFixed(6)).join(','))
-  const url=URL.createObjectURL(new Blob([['time_s,compression_ratio,force_N,speed_m_s,dissipated_J,rebound_m',...rows].join('\n')],{type:'text/csv'}))
+  const url=URL.createObjectURL(new Blob([[header,...rows].join('\n')],{type:'text/csv'}))
   const a=document.createElement('a');a.href=url;a.download=current.object.name+'.csv';a.click()
   setTimeout(()=>URL.revokeObjectURL(url),4000)
  }
@@ -237,7 +264,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
  function handle(k){
   if(!k)return
   if(k==='close')return close()
-  if(k==='ball'||k==='bumper')return open(k,true)
+  if(isSoftMode(k))return open(k,true)
   if(!current)return
   if(k==='focus')return focus()
   if(k==='csv')return download()
@@ -250,7 +277,8 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   if(k==='rewind')manual(0)
   if(k==='pin'){
    const c=current.config
-   reference=reference?null:{label:labels()[c.mode]+' · '+Math.round(c.stiffness*100)+' / '+Math.round(c.damping*100)+'%',data:curve}
+   const tag=c.mode==='isolation'?c.rpm+' rpm · '+c.stiffness+' kN/m · '+c.damping+'%':c.mode==='stack'?c.count+' × '+c.mass+' kg':labels()[c.mode]+' · '+Math.round(c.stiffness*100)+' / '+Math.round(c.damping*100)+'%'
+   reference=reference?null:{label:tag,mode:c.mode,data:curve}
    draw()
   }
   if(k==='peak')manual(curve.reduce((best,p)=>p[metric]>best[metric]?p:best).time)
@@ -272,7 +300,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   host.addEventListener('change',e=>{
    const el=e.target,k=el.dataset.field
    try{
-    if(k){patch(current,{[k]:+el.value});if(k==='height')focus()}
+    if(k){patch(current,{[k]:+el.value});if(k==='height'||k==='count')focus()}
     else if(el.id==='soft-bench')patch(current,{bench:el.checked})
     else if(el.id==='soft-object'){select([...bank.keys()].find(o=>o.uuid===el.value));focus()}
     else if(el.id==='soft-rate')rate=+el.value
@@ -283,8 +311,8 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
  panel.addEventListener('input',e=>{
   const k=e.target.dataset.field
   if(!k)return
-  const unit=fields()[k][1],v=+e.target.value
-  text(k,(unit==='%'?Math.round(v*100):number(v,2))+' '+unit)
+  const c=current.config,spec=experiments[c.mode]
+  text(k,reading(c,+e.target.value,spec?.fields[k][2]??fields()[k][1],+e.target.step))
  })
  dock.addEventListener('pointerdown',e=>{
   const el=e.target
@@ -345,7 +373,7 @@ export function mountSoftBodies({$,icon,esc,view,doc,selected,select,notice,edit
   const found=[...bank.values()].filter(e=>e.object.uuid===p.id||e.object.name===p.id)
   const e=p.id?(found.length===1?found[0]:null):find(selected())||(bank.size===1&&bank.values().next().value)
   if(!e)throw Error(t('Selecciona un cuerpo blando o indica su id.','Select a soft body or specify its ID.'))
-  if(name==='read')return e.motion.display.read()
+  if(name==='read')return measurement(e)
   if(name==='configure'){patch(e,p);return e.object.userData.softBody}
   if(name!=='run')throw Error('soft.'+name)
   signal?.throwIfAborted()

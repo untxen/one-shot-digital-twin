@@ -1,7 +1,6 @@
 // Relative time is shared by the playhead, the preview and the saved trace.
 import {duration,count} from './motion.js'
-const scales={compression:100,force:1,dissipated:1}
-export function plot(canvas,series,reference,field,seconds,number){
+export function plot(canvas,series,reference,field,seconds,number,scale=1){
  const box=canvas.getBoundingClientRect(),width=Math.round(box.width),height=Math.round(box.height)
  if(width<70||height<30||!series)return
  const ratio=Math.min(2,window.devicePixelRatio||1)
@@ -12,7 +11,7 @@ export function plot(canvas,series,reference,field,seconds,number){
  ctx.setTransform(ratio,0,0,ratio,0,0)
  ctx.clearRect(0,0,width,height)
  const left=42,top=10,right=width-15,bottom=height-20
- const value=p=>Math.max(0,p[field])*scales[field]
+ const value=p=>Math.max(0,p[field])*scale
  const raw=Math.max(.001,...series.map(value),...(reference||[]).map(value))
  const grain=10**Math.floor(Math.log10(raw))
  const bound=Math.ceil(raw/grain*2)/2*grain

@@ -28,6 +28,7 @@ import {tankSurface} from '../physics/fluids/tank-surface.js'
 import {waterTank} from '../physics/fluids/water.js'
 import {tankRoute} from '../physics/experiments.js'
 import {installCables} from '../robots/cables.js'
+import {drawVacuum,vacuumReach} from '../physical/vacuum-head.js'
 import {cncArm} from './cnc/cnc-arm.js'
 import {lamp,studio} from '../rendering/lighting.js'
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,pi=Math.PI,zup=new V(0,0,1)
@@ -554,15 +555,14 @@ export function buildPlant(data,buildSubset){
    collider(o,id==='robot_base'?'fixed':'kinematic',part.mass,'hull')
    parts('fanuc/'+id,part)
   }
-  owner=links.J6_link
-  // Vacuum pad assembly on the original flange, +X from J6.
-  cyl('steel',.22,0,0,.052,.10,'x')
-  box('dark',.282,0,0,.032,.31,.234)
-  for(const a of [-1,1])for(const b of [-1,1]){
-   cyl('steel',.323,.12*a,.087*b,.016,.06,'x',12)
-   cyl('rubber',.366,.12*a,.087*b,.04,.034,'x',12,.48)
-  }
-  group('TCP',owner,[.383,0,0])
+  const wrist=links.J6_link
+  owner=group('Pad4',wrist)
+  drawVacuum('pad4',box,cyl)
+  owner=group('Pad6',wrist)
+  drawVacuum('pad6',box,cyl)
+  owner.visible=false
+  owner=wrist
+  group('TCP',wrist,[vacuumReach,0,0])
   const joints=cell('Articulaciones',0,0,0,outer)
   for(const j of asset.joints){
    const o=group(name+'_'+j.name,joints)

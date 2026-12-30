@@ -24,8 +24,10 @@ world.position.set(0,0,0);world.rotation.set(0,0,0);world.scale.setScalar(1)
 const markers={
  Ball:{softBody:configuration({mode:'ball',mass:.71,height:.42,bench:false})},
  Bumper:{softBody:configuration({mode:'bumper',stiffness:.62})},
- FANUC_R03:{aiStation:{version:1}},
- Panda:{pandaCell:{mode:'mezcla'}}
+ Stack:{softBody:configuration({mode:'stack',mass:14,count:5})},
+ Motor:{softBody:configuration({mode:'isolation',stiffness:44,rpm:1050})},
+ FANUC_R03:{aiStation:{version:1},endTool:'pad6'},
+ Panda:{pandaCell:{mode:'mezcla'},endTool:'flex'}
 }
 for(const [name,marker] of Object.entries(markers))add(world,name,marker)
 function check(doc,expected,offset=45){
@@ -38,7 +40,7 @@ function check(doc,expected,offset=45){
   assert.equal(o.position.x,name==='FANUC_R03'?offset:45)
   assert.ok(Math.abs(o.rotation.x+Math.PI/2)<1e-6)
   assert.ok(Math.abs(o.scale.x-100)<1e-6)
-  for(const key of ['softBody','aiStation','pandaCell'])assert.deepEqual(o.userData[key],marker[key],name+' · '+key)
+  for(const key of ['softBody','aiStation','pandaCell','endTool'])assert.deepEqual(o.userData[key],marker[key],name+' · '+key)
  }
 }
 async function both(input,expected,offset){
@@ -62,13 +64,17 @@ const [,wasm]=await both(binary,markers)
 const edited=structuredClone(markers)
 edited.Ball.softBody.mass=2.1
 edited.Panda.pandaCell.mode='formas'
+edited.Panda.endTool='hand-e'
+delete edited.FANUC_R03.endTool
 edited.Added={pandaCell:{mode:'color'}}
 for(const doc of [compatible,wasm]){
  const unchanged=await writeStage(doc,'layer')
  assert.doesNotMatch(unchanged,/easyTwin:(softBody|fanucStation|pandaCell)/)
  get(doc,'Ball').userData.softBody.mass=2.1
  get(doc,'Panda').userData.pandaCell.mode='formas'
+ get(doc,'Panda').userData.endTool='hand-e'
  const station=get(doc,'FANUC_R03')
+ delete station.userData.endTool
  station.position.x=80
  station.userData.transformed=true
  add(get(doc,'World'),'Added',edited.Added)
@@ -92,13 +98,14 @@ for(const doc of [compatible,wasm]){
 delete get(compatible,'Ball').userData.softBody
 delete get(compatible,'FANUC_R03').userData.aiStation
 delete get(compatible,'Panda').userData.pandaCell
+delete get(compatible,'Panda').userData.endTool
 get(compatible,'Bumper').removeFromParent()
 compatible.removed=['/World/Bumper']
 const removed=source('Removed.usda',await writeStage(compatible,'layer'),base.files)
 for(const doc of await both(removed,{Ball:{},FANUC_R03:{},Panda:{}},80))assert.equal(get(doc,'Bumper'),undefined)
 
 // Unknown modes and station versions cannot instantiate a scene component.
-const invalid=text.replace('= "mezcla"','= "invalid"').replace('fanucStation = 1','fanucStation = 2').replace('ball','other')
+const invalid=text.replace('= "mezcla"','= "invalid"').replace('fanucStation = 1','fanucStation = 2').replace('ball','other').replaceAll(/endTool = "(?:flex|pad6)"/g,'endTool = "unknown"')
 await both(source('Invalid.usda',invalid),{...markers,Ball:{},FANUC_R03:{},Panda:{}})
 console.log('OpenUSD · editable soft bodies, FANUC R03 and Panda markers passed in WASM and compatible mode')
 process.exit(0)

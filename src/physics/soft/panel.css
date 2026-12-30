@@ -29,6 +29,8 @@
 #softPanel h3{margin:15px 0 10px;padding-top:14px;font-size:12px;font-weight:600;border-top:1px solid var(--soft-line)}
 .softScroll .softRow:not(.softObject) button{flex:1;padding-inline:3px}
 .softKinds{margin-top:9px}
+.softTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#softPanel .softTiles button{font-size:11px;white-space:normal;line-height:1.26;height:auto;padding:7px 4px;gap:3px}
 .softMats{gap:4px}
 #softPanel .softMats button{font-size:11px}
 .softField{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:12px;gap:6px;color:#c5ccd5}

@@ -6,7 +6,7 @@ longer while NVIDIA Warp and NVRTC compile the installed solver's kernels.
 The worker keeps the planner in memory for subsequent requests.
 
 The supported scene is the Nova Cola R03 simulation, with the original FANUC
-M-710iC/50E, the four suction cups, the added wrist camera, the CV-03 belt
+M-710iC/50E, the four or six suction cups (both use the six-cup collision envelope), the added wrist camera, the CV-03 belt
 and the empty pallet slot. The contact point is the centre of the carton's top
 face. Positions are metres in R03's base frame. Joint angles and yaw are in
 degrees. Zero yaw puts the carton's long edge along the conveyor.

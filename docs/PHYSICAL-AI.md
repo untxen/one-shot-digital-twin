@@ -1,5 +1,15 @@
 # Easy Twin · Physical AI
 
+## End effectors
+
+Select a robot and choose **Properties → End effector → Change**, or open **Physics → End effectors**. Pick a compatible card in the [catalog](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog&lang=en) and click **Mount tool**. Undo and redo retain the selection. Save the project to restore it later.
+
+Try the [soft gripper](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1&lang=en) on a ring. Press **Run** and use **Follow gripper** to switch between the close-up and the full station. The fingers conform to sampled contacts. The dual suction tool checks both cup rims. Holding is kinematic and does not estimate forces, pressure or leakage. The [Robotiq Hand-E](../assets/nvidia/NOTICE.md#robotiq-hand-e) uses adapted geometry and slide travel.
+
+Insert **Panda · Change tool** (`panda.tool`) before observation. Choose `parallel`, `flex`, `hand-e` or `vacuum`. Release the part before switching and take a fresh photo afterwards. The FANUC uses a four- or six-cup head with the same tool centre point and collision envelope. Changing the R03 head resets the cycle and disconnects the GPU. Mounts on the example arm and empty imported +Z flanges are visual only.
+
+## Workflows
+
 [Mixed 50](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en) · [FANUC in a new station](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0&lang=en) · [R03 on Line 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) · [15-second video](../examples/physical-ai-mixed-50.mp4)
 
 Use **Add** in the main editor to place a robot in the open scene. Select it and choose **Physics → Physical AI** to return to its controls. You can inspect the camera, the plan and the motion without switching windows. The language selector changes the interface between English and Spanish. The video and earlier screenshots show the original Panda interface.
@@ -51,7 +61,22 @@ Panda uses a calibrated camera, a known support plane and a single layer of part
 
 Easy Twin saves station transforms and configuration markers on USD `Xform` prims. On reopening, it reconstructs the FANUC station, the Panda bin type and any deformable bodies. The markers do not contain a baked animation or the randomized part poses. Other USD viewers need support for these custom attributes to rebuild the components.
 
-For a separate physics exercise in the same editor, try the [deformable ball](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en) or [rubber bumper](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper&lang=en). Choose **Physics → Soft bodies**, adjust falling mass, height, stiffness and damping, then click **Drop**. **Pin curve** lets you compare compression, force or dissipated energy after a change. Choose **Workflows → … → Impact test** with a soft body selected to repeat the test and inspect each step. Without a selected soft body, the template adds a new bumper on each run. The three-second test models axial contact on a local plane. Material presets are illustrative.
+For a separate physics exercise in the same editor, try the [deformable ball](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en) or [rubber bumper](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper&lang=en). Choose **Physics → Soft bodies**, adjust falling mass, height, stiffness and damping, then click **Drop**. **Pin curve** lets you compare compression, force or dissipated energy after a change. Choose **Workflows → … → Soft body test** with a soft body selected to repeat the test and inspect each step. Without a selected soft body, the template adds a new bumper on each run. The three-second test models axial contact on a local plane. Material presets are illustrative.
+
+## Carton stacking and vibration mounts
+
+Open [Carton stack](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack&lang=en) or [Vibration mounts](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation&lang=en). To return to an existing test, select it in your scene and choose **Physics → Soft bodies**.
+
+**Add → Carton stack**. Click **Stack** to drop successive cartons onto the first one. Select **Bottom compression** with two cartons, click **Pin curve**, then increase the count to four. With the other defaults unchanged, peak compression rises from about 11.7% to 22.4%. Drag the chart cursor to compare the two runs at the same instant. **Permanent set** tracks irreversible folding in the bottom carton. **Total shortening** sums the height loss in millimeters across the stack. The model assumes centered vertical loads. Cartons can separate and come back into contact. Tipping and sliding are outside the model.
+
+**Add → Vibration mounts**. Click **Start** to excite four parallel mounts with an unbalanced rotor. Pin **Transmitted force** at 630 rpm and repeat at 1,200 rpm. The default natural frequency is about 10.1 Hz, close to the first run's 10.5 revolutions per second. Steady force transmissibility above 100% indicates amplification. The model assumes constant rotor speed and vertical motion about static equilibrium. The viewport magnifies motion 20×. The chart reports the calculated displacement in millimeters.
+
+**Automate a test**. Select the stack or mounts before choosing **Workflows → … → Soft body test**. The template runs `soft.run` and reads the result with `soft.read`. To create the test in your workflow, use `soft.add` with these settings.
+
+| `mode` | Inputs | Outputs for branching |
+| --- | --- | --- |
+| `stack` | `count` 2–6 cartons, `mass` 2–24 kg per carton, `height` 0.02–0.28 m drop, `stiffness` and `damping` 0–1 | The chart shows percentages. Workflow values `compression`, `peakCompression` and `permanent` use fractions from 0 to 1. Compare `$impacto.peakCompression` with `0.20` for a 20% threshold. |
+| `isolation` | `mass` 40–160 kg, `rpm` 180–1,500 r/min, `stiffness` 20–180 kN/m per mount, `damping` 5–50%, `unbalance` 0–10,000 g·mm | `$impacto.peakTravel` in mm, `$impacto.peakTransmitted` in N and `$impacto.transmissibility` in %. Enter `8` for 8% damping. |
 
 ## Additional providers in the original demo
 

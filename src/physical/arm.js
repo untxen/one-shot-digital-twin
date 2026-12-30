@@ -1,6 +1,7 @@
 import {CylinderGeometry, Mesh, MeshStandardMaterial, Object3D, Vector3} from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {t} from './language.js'
+import {createGripper} from './grippers.js'
 
 // Panda con la convención de cero de franka_description. Metros y radianes.
 // https://github.com/frankarobotics/franka_ros/tree/develop/franka_description/robots
@@ -73,7 +74,7 @@ function fitPrecisionTips(left, right) {
   }
 }
 
-export function makeArm(rootGLB, precision = false) {
+export function makeArm(rootGLB, precision = false, dimensions = {}) {
   function part(name) {
     const node = rootGLB.getObjectByName('panda_' + name)
     if (!node) throw Error(t('Falta el componente panda_' + name + ' en el modelo del robot.',
@@ -90,6 +91,41 @@ export function makeArm(rootGLB, precision = false) {
   tcp.rotation.x = Math.PI
   hand.add(tcp)
 
+  const spec = {open: precision ? .027 : .08, grip: precision ? .017 : .054,
+    height: precision ? .018 : .054, ...dimensions, mount: gripCenter}
+  let tool, effector = 'parallel', form = '', gap = spec.open
+  function setEffector(id, factory) {
+    if (effector === id) return id
+    // Keep the native slides and calibrated D405 in place. A failed
+    // replacement must leave the current tool mounted and operational.
+    let next
+    // Alternative tools replace the complete hand at the wrist flange.
+    if (id === 'hand-e' && typeof factory === 'function') next = factory({...spec})
+    else if (id === 'flex' || id === 'vacuum') next = createGripper(id, spec)
+    else if (id !== 'parallel') throw Error(t('Herramienta no disponible.', 'Tool unavailable.'))
+    if (id !== 'parallel') {
+      if (!next?.root?.isObject3D || typeof next.update !== 'function' || typeof next.dispose !== 'function')
+        throw Error(t('Herramienta no válida.', 'Invalid tool.'))
+      try { next.update(gap, '') } catch (error) { next.dispose(); throw error }
+    }
+    if (tool) { tool.root.removeFromParent(); tool.dispose() }
+    tool = next
+    if (tool) tcp.add(tool.root)
+    left.visible = right.visible = !tool
+    for (const child of hand.children) if (child.isMesh) child.visible = !tool
+    form = ''
+    effector = id
+    return id
+  }
+  function prepare(shape = '') {
+    form = shape
+    tool?.update(gap, form)
+  }
+  function release() {
+    tool?.release?.()
+    prepare()
+  }
+
   const target = new Vector3(), actual = new Vector3()
   function pose(x, y, z, opening, yaw = 0) {
     // Una petición imposible deja intacta la última postura válida.
@@ -100,6 +136,8 @@ export function makeArm(rootGLB, precision = false) {
     joints.forEach((joint, i) => { joint.rotation.z = q[i] })
     left.position.y = opening / 2
     right.position.y = -opening / 2
+    gap = opening
+    tool?.update(gap, form)
     // The IK target is specified relative to this robot's base in metres.
     tcp.getWorldPosition(actual)
     if (rootGLB.parent) rootGLB.parent.worldToLocal(actual)
@@ -107,5 +145,7 @@ export function makeArm(rootGLB, precision = false) {
   }
   const canReach=(x,y,z,opening,yaw=0)=>Number.isFinite(opening)&&opening>=0&&opening<=.08&&
     z>=(precision ? .008 : .010)&&!!inverse(x,y,z,yaw,gripCenter)
-  return {pose, hand, tcp, canReach}
+  return {pose, hand, tcp, canReach, setEffector, prepare, release,
+    contact: block => tool?.contact?.(block) !== false,
+    get effector() { return effector }}
 }
