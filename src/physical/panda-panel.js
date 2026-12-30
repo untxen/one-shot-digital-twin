@@ -326,5 +326,11 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
    throw error
   }finally{e.controller=null;active=null}
  }
- return {open,focus,restart,pick,refresh,reset,tick,command,change,followTool,get available(){return bank.size>0}}
+ function pathCell(marker){
+  const e=bank.get(marker)
+  if(!e?.cell||e.controller||e.cell.held||active)return
+  track(e)
+  if(e.anchor.visible)return e.cell
+ }
+ return {open,focus,restart,pick,refresh,reset,tick,command,change,followTool,pathCell,get available(){return bank.size>0}}
 }

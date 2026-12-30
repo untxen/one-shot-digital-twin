@@ -32,7 +32,7 @@ async function start() {
   } catch {
     // When storage or workers are disabled, the editor has a compatibility reader.
   }
-  await import('./main.js?v=1.0.0-r18')
+  await import('./main.js?v=1.0.0-r19')
 }
 start().catch(e=>{
   console.error(e)

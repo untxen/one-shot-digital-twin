@@ -1,6 +1,8 @@
 import {PXR} from '@openusd-wasm/pxr'
 import {extractUSDSceneData} from '@openusd-wasm/three-loader'
 import {boxFields,conveyorFields} from '../factory/logistics/conveyor.js'
+import {pathJSONLimit} from '../robots/robot-path.js'
+const limits={robotFlow:4*Math.ceil(1024*1024/3)+7,robotPath:pathJSONLimit,endTool:2100}
 let toolRuntime,toolIndex=0
 // The Three loader expands triangles for per-corner attributes. Store the
 // original, indexed USD points once per key, never one copy per triangle.
@@ -146,15 +148,15 @@ export async function processUSD({files,path,op,variants=[]}){
     if(!p.conveyor)readCustom(pxr,obj,p,'collision',boxFields)
    }
    if(op!=='tool'){
-    const keys=p.typeName==='Xform'?['softBody','fanucStation','pandaCell','endTool','medium','deformable','robotFlow']:
-     p.typeName==='Mesh'?['medium','deformable','robotFlow']:['robotFlow']
+    const keys=p.typeName==='Xform'?['softBody','fanucStation','pandaCell','endTool','medium','deformable','robotFlow','robotPath']:
+     p.typeName==='Mesh'?['medium','deformable','robotFlow','robotPath']:['robotFlow','robotPath']
     for(const key of keys){
      const tag=obj.GetAttribute('easyTwin:'+key)
      try{
       if(!tag.IsValid())continue
       const value=tag.Get(pxr.Usd.TimeCode.Default())
       if(key==='fanucStation')p.aiStation=value===1
-      else if(typeof value==='string'&&value.length<=(key==='robotFlow'?4*Math.ceil(1024*1024/3)+7:key==='endTool'?2100:1024))p[key]=value
+      else if(typeof value==='string'&&value.length<=(limits[key]??1024))p[key]=value
      }finally{tag.delete()}
     }
    }

@@ -25,7 +25,7 @@ function inArticulation(o){
  for(;o;o=o.parent)if(o.userData.articulation)return true
  return false
 }
-export function makeRobot(doc,map,{simulation=false}={}){
+export function makeRobot(doc,map,{simulation=false,owner}={}){
  doc.root.updateMatrixWorld(true)
  const edges=[],incoming=new Map(),initial=new Map(),notes=[]
  for(const o of map.values()){
@@ -46,7 +46,8 @@ export function makeRobot(doc,map,{simulation=false}={}){
   const edge={o,j,a,b,home,value:home,frameA,attachment:pivot.clone().invert().multiply(child),direction,axis:unitAxis(j.axis),linear:j.type==='prismatic'}
   incoming.set(b,edge);edges.push(edge)
  }
- const ordered=[],unused=new Set(edges)
+ let ordered=[]
+ const unused=new Set(edges)
  for(let progress=true;progress&&unused.size;){
   progress=false
   for(const e of unused)if(!unused.has(incoming.get(e.a))){
@@ -54,6 +55,21 @@ export function makeRobot(doc,map,{simulation=false}={}){
   }
  }
  for(const e of unused)notes.push(e.o.name)
+ // Match the root body used by robotIndex. Joints may live in a sibling
+ // scope, and the links of a robot can be siblings rather than a hierarchy.
+ // Exclude other mechanisms before snapshotting or applying any poses.
+ if(owner){
+  const bases=new Map()
+  ordered=ordered.filter(e=>{
+   const base=bases.get(e.a)||e.a||e.b
+   bases.set(e.b,base)
+   for(let p=base;p;p=p.parent){
+    if(p===owner)return true
+    if(p.userData.articulation||p.userData.robotFlow)return false
+   }
+   return false
+  })
+ }
  const axes=ordered.filter(e=>e.j.type!=='fixed')
  if(!axes.length)return null
  const active=new Set(axes.map(e=>e.b))
@@ -71,13 +87,14 @@ export function makeRobot(doc,map,{simulation=false}={}){
  const unit=doc.unit||1
  let end=ends[0]||axes.at(-1),tip=new V(),scale=1
  const worldTip=()=>end.b.localToWorld(tip.clone())
- function choose(e){
+ function choose(e,offset){
   end=e
   const box=new T.Box3().setFromObject(e.b)
   tip=box.isEmpty()?new V():e.b.worldToLocal(box.getCenter(new V()))
   let tcp
   e.b.traverse(o=>{if(!tcp&&/^(tool0|tcp|tool_center_point|end_effector|ee_link|tool_frame|flange)$/i.test(o.name))tcp=o})
-  if(tcp)tip=e.b.worldToLocal(tcp.getWorldPosition(new V()))
+  if(offset)tip.copy(offset)
+  else if(tcp)tip=e.b.worldToLocal(tcp.getWorldPosition(new V()))
   else if(doc.demo&&e.b.name==='Pinza')tip.set(0,0,-.87)
   const es=chain(e),first=es[0]
   scale=Math.max(.001/unit,worldTip().distanceTo(pos(rigid(first.a).multiply(first.frameA))),box.getSize(new V()).length()*.2)
@@ -125,5 +142,5 @@ export function makeRobot(doc,map,{simulation=false}={}){
  }
  function reset(){for(const e of axes)e.value=e.home;return forward()}
  function stop(){for(const [o,t] of initial){o.position.copy(t.position);o.quaternion.copy(t.quaternion)}doc.root.updateMatrixWorld(true)}
- return {axes,links,ends,active,notes,forward,inverse,reset,stop,worldTip,choose,chain,get tip(){return tip},get end(){return end},set(e,value){e.value=clamp(e,value);return forward()}}
+ return {axes,links,ends,active,notes,forward,inverse,reset,stop,worldTip,choose,chain,get scale(){return scale},get tip(){return tip},get end(){return end},set(e,value){e.value=clamp(e,value);return forward()}}
 }

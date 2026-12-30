@@ -84,7 +84,7 @@ export function robotIndex(doc,map,label){
  const owners=new Map()
  for(const [base,g] of groups){
   let owner=base
-  for(let p=base;p&&p!==doc.root;p=p.parent)if(p.userData.articulation||p.userData.robotFlow||index.has(p)){owner=p;break}
+  for(let p=base;p&&p!==doc.root;p=p.parent)if(p.userData.articulation||p.userData.robotFlow||p.userData.robotPath||p.userData.apis?.includes('PhysicsArticulationRootAPI')||index.has(p)){owner=p;break}
   g.parent=owner
   owners.set(owner,(owners.get(owner)||0)+1)
  }

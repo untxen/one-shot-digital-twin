@@ -37,6 +37,7 @@ const groups=[
   ['addStation','Bot','Estación FANUC','FANUC station','R03 Cosmos cuRobo'],
   ['physicalAI','ScanEye','Physical AI','Physical AI','Cosmos cuRobo'],
   ['effectors','Grab','Herramientas del robot','End effectors','gripper SimReady NVIDIA pinza n-factor'],
+  ['robotPath','Route','Trayectoria del robot','Robot path','spline path trayectoria linear teach TCP puntos curva waypoints'],
   ['codeRobot','Workflow','Flujo del robot','Robot workflow'],
   ['reach','Radar','Alcance de robots','Robot reach'],['takePhoto','Camera','Tomar foto','Take photo'],
   ['lastPhoto','Image','Última foto','Last photo']]],

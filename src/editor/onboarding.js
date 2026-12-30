@@ -145,6 +145,9 @@ const after={
    ['Measure an impact','Soft bodies','Open <strong>Add → Complete experiments → Rubber bumper</strong>. Change the drop height and compare peak compression. Try the box stack and shock absorbers too.'])
  ],
  'Física y cinemática':[
+  lesson('Route','robot-path',['#openPath','#inspector [data-act="robotPath"]','#openTools',...robot],
+   ['Traza una trayectoria','Robots · Trayectoria','Selecciona un brazo y pulsa <strong>Trayectoria</strong>. Con <strong>Dibujar</strong>, marca tres puntos en el visor. Arrástralos y elige <strong>Rectas</strong> o <strong>Spline</strong>. Pulsa ▶ y comprueba el error del TCP antes de guardar.'],
+   ['Draw a robot path','Robots · Path','Select an arm and choose <strong>Path</strong>. Turn on <strong>Draw</strong> and click three points in the viewport. Drag a marker and compare <strong>Linear</strong> with <strong>Spline</strong>. Press ▶ and check the TCP error before you save.']),
   lesson('Grab','pinza-flexible',['#inspector [data-act="effectors"]',...physics],
    ['Elige la pinza','Herramientas del robot','Selecciona un Panda. En <strong>Física → Herramientas del robot</strong>, prueba la pinza flexible o busca una Robotiq original de NVIDIA en el catálogo SimReady. Comprueba la apertura y si admite agarre antes de ejecutar.'],
    ['Choose a gripper','End effectors','Select a Panda. In <strong>Physics → End effectors</strong>, try the soft gripper or find an original NVIDIA Robotiq model in the SimReady catalog. Check the opening and whether grasping is supported before running.'])

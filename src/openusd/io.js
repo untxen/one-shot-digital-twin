@@ -260,7 +260,7 @@ async function basicScene(source){
     // THREE treats "custom" as the type and prefixes the property name with
     // "int"/"string". Keep these paths identical to USDC for layer overrides.
     const compatible=txt.replace(/^(\s*)over\s+"/gm,'$1def "')
-     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell|endTool|deformable|medium|robotFlow)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
+     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell|endTool|deformable|medium|robotFlow|robotPath)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
      // Preserve deactivation metadata that THREE otherwise drops from overs.
      .replace(/^([ \t]*)active([ \t]*=[ \t]*(?:true|false)\b)/gm,'$1bool _axisMetadata:active$2')
     assets[name]=new USDAParser().parseData(compatible)
@@ -370,7 +370,7 @@ async function basicScene(source){
    o.userData.joint=joint({jointType,body0:prop(0),body1:prop(1),axis:get('physics:axis'),localPos0:get('physics:localPos0'),localPos1:get('physics:localPos1'),localRot0:get('physics:localRot0'),localRot1:get('physics:localRot1'),lowerLimit:get('physics:lowerLimit'),upperLimit:get('physics:upperLimit'),enabled:get('physics:jointEnabled'),collisionEnabled:get('physics:collisionEnabled'),
     drive:api.includes('PhysicsDriveAPI:'+dof)||Object.values(drive).some(v=>v!=null)?drive:null},x=>index.get(x))
   }
-  restoreObjectSettings(o,{deformable:get('easyTwin:deformable'),medium:get('easyTwin:medium'),robotFlow:get('easyTwin:robotFlow')})
+  restoreObjectSettings(o,{deformable:get('easyTwin:deformable'),medium:get('easyTwin:medium'),robotFlow:get('easyTwin:robotFlow'),robotPath:get('easyTwin:robotPath')})
  }
  for(const o of index.values()){
   if(disabledBodies.has(o))delete o.userData.body

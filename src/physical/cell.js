@@ -185,6 +185,17 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(frustum)drawFrustum()
   view.invalidate();pending=true
  }
+ // A temporary path preview retains the current wrist yaw and jaw opening
+ // and leaves the workcell's stored pose, grasp and vision plan untouched.
+ function pathPose(x,y,z){
+  if(disposed||hold||moving)return Infinity
+  const error=arm.pose(x,y,z,pose[3],pose[4])
+  if(Number.isFinite(error)){
+   if(frustum)drawFrustum()
+   pending=true;view.invalidate()
+  }
+  return error
+ }
  function reset(mix=false){
   clearPlan()
   hold?.clamp.release();hold=null
@@ -334,7 +345,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  }
  reset()
  return {view,root,camera,mode,reset,move,plan,pick,place,checkSlots,clearPlan,preview,photo,analyze,dispose,
-  setEffector,get effector(){return arm.effector},tcp:arm.tcp,
+  setEffector,pathPose,get effector(){return arm.effector},tcp:arm.tcp,
   get canPick(){return arm.canPick},get toolWarning(){return arm.toolWarning},
   get gripController(){return arm.gripController},
   optics(fov){camera.fov=fov;camera.updateProjectionMatrix();drawFrustum();pending=true;view.invalidate()},

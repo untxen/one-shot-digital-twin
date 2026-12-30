@@ -1,0 +1,88 @@
+#workspaceBar #openPath{color:#99e3d8}
+@media(max-width:1380px){#workspaceBar #openPath{font-size:0;gap:0}}
+@media(max-width:1160px){#workspaceBar [data-access=camera]{display:none}}
+body.pathEditing :is(#left,#right,#tools,#timeline,#tour,#crumb,#catalog,#recordPanel,#machinePanel,#dispatch,#processPanel,#wallPanel,.catalogBtn,#workspaceBar),body.pathEditing>header,body.pathEditing>footer,body.pathEditing #view .topview{display:none!important}
+body.pathEditing #view{isolation:isolate}
+#stage.pathDrawing{cursor:crosshair}
+#pathHud,#rpCursor{position:absolute;z-index:5;pointer-events:none;color:#eef6fa;font-size:12px}
+#pathHud{top:16px;left:16px;max-width:calc(100% - 130px)}
+#pathHud strong,#pathHud div,#rpCursor{display:flex;align-items:center;gap:8px;padding:8px 11px;background:#14181deb;border:1px solid #ffffff24;border-radius:6px;box-shadow:0 2px 6px #0002}
+#pathHud strong{font-size:13px;font-weight:590}
+#pathHud strong span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pathHud svg{color:#ff995f}
+#pathHud div{margin-top:5px;width:max-content;font-size:11px;color:#dfe3ed}
+#pathHud i{width:19px;height:3px;background:#51e2d4;border-radius:2px}
+#pathHud b{margin-left:7px;width:10px;height:10px;border:2px solid #fff;border-radius:50%}
+#rpCursor{font-variant-numeric:tabular-nums;white-space:pre}
+#pathPanel{width:clamp(330px,24vw,390px);min-height:0;display:flex;flex-direction:column;background:#1a1b20;position:relative;font-size:13px;font-variant-numeric:tabular-nums;--line:#34353d;--teal:#7ce6da}
+#pathPanel button{background:#2b2c33;border:1px solid #3c3e46;padding:0 8px;min-height:30px;font-size:12px;font-weight:560}
+#pathPanel button:hover:not(:disabled){background:#3a3b44}
+#pathPanel .rpTitle,#pathPanel .rpRow,#rpAxes label,#pathPanel .rpRow label,#pathPanel .rpTabs{display:flex;align-items:center;gap:7px}
+#pathPanel .rpTitle{min-height:51px;flex-shrink:0;padding:0 14px;border-bottom:1px solid var(--line);color:#ff9c65}
+#pathPanel h2,#pathPanel h3{margin:0 auto 0 0;font-weight:620;color:#f6f7fa}
+#pathPanel h2{font-size:15px}
+#pathPanel h3{font-size:13px}
+#pathPanel .rpTitle button,#pathPanel .rpGroup h3~button{padding:0 6px;border:0;background:transparent;color:#cdd0dd}
+#pathPanel .rpGroup h3~button{padding:0 4px;min-height:25px;height:25px}
+#pathPanel .rpScroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+#pathPanel .rpGroup,#pathPanel .rpFoot,#rpConfirm{display:grid;gap:10px;padding:14px 16px}
+#pathPanel .rpGroup{border-bottom:1px solid var(--line)}
+#pathPanel select,#pathPanel input:not([type=range]){background:#111216;border:1px solid #373942;height:31px;border-radius:5px;padding:0 7px;min-width:0;width:100%;font-size:12px;color:#e8eaf3;user-select:text}
+#pathPanel select{flex:1;text-overflow:ellipsis;appearance:auto}
+#rpLegend{display:grid;grid-template-columns:37px repeat(3,1fr);justify-items:end;gap:7px;padding:0 12px;color:#a6abba;font-size:11px;margin-bottom:-6px}
+#rpLegend span:first-child{justify-self:start}
+#pathPanel input[type=number]{appearance:textfield;font-variant-numeric:tabular-nums}
+#pathPanel input::-webkit-inner-spin-button{appearance:none}
+#pathPanel input[type=range]{accent-color:#75e3d9;flex:1;cursor:pointer;margin:0;height:20px}
+#pathPanel .rpRow label{flex:1;min-width:0;white-space:nowrap;color:#c2c6d1;font-size:12px}
+#pathPanel .rpPlane label:first-child{flex:1.26}
+#pathPanel .rpTabs{background:#101115;border-radius:7px;gap:1px;padding:3px}
+#pathPanel .rpTabs button{flex:1;background:transparent;color:#b1b4c0;border:1px solid transparent}
+#pathPanel .rpTabs button[aria-pressed=true],#pathPanel #rpDraw[aria-pressed=true]{color:var(--teal);background:#193433;border:1px solid #366361}
+#rpDraw,#rpTeach,#rpHome,#rpRecord,#rpKeep,#rpDiscard{flex:1}
+#pathPanel p,#rpFields span{color:#a7abb9;font-size:12px;line-height:1.5;margin:0}
+#rpList{max-height:clamp(100px,21vh,212px);overflow:auto;border:1px solid var(--line);border-radius:6px;background:#16171b}
+#pathPanel #rpList button{width:100%;display:grid;grid-template-columns:37px repeat(3,1fr);justify-items:end;border:0;border-bottom:1px solid #ffffff0c;background:none;color:#cdd0dc;font-size:12px;height:31px;font-weight:470;border-radius:0;padding-inline:10px}
+#pathPanel #rpList button:hover{background:#303139}
+#rpList b,#rpWhich{justify-self:start;color:#80ddd2;font-weight:620}
+#pathPanel #rpList button[aria-pressed=true]{background:#fe924018;box-shadow:inset 2px 0 #ff964c;color:#ffe1cf}
+#rpList button[aria-pressed=true] b,#rpWhich{color:#ffa36b}
+#rpList p{padding:9px 10px}
+#rpFields .rpXYZ{margin-top:6px}
+#pathPanel .rpXYZ label{gap:4px;font-weight:600}
+#pathPanel .rpXYZ label:nth-child(1){color:#fc838c}
+#pathPanel .rpXYZ label:nth-child(2){color:#a4d68b}
+#pathPanel .rpXYZ label:nth-child(3){color:#88b9fc}
+#pathPanel .rpXYZ input{font-weight:450;padding-inline:4px}
+#pathPanel #rpJog{display:block}
+#rpJog summary{cursor:pointer;font-size:13px;font-weight:550}
+#rpAxes{margin:10px 0}
+#rpAxes label{margin:5px 0;font-size:12px;color:#acb2c2}
+#pathPanel #rpAxes input[type=number]{width:76px;height:26px}
+#pathPanel .rpNote{padding:12px 16px;color:#9da1af}
+#pathPanel .rpFoot{border-top:1px solid #41434b;flex-shrink:0;background:#212229}
+#pathPanel .rpStats{justify-content:space-between}
+#pathPanel #rpLength{color:#e1e4ee;font-weight:590}
+#pathPanel .rpStats label{flex:none}
+#pathPanel #rpSpeed{width:61px}
+#rpTime{min-width:53px;text-align:right;font-size:12px}
+#pathPanel #rpPlay{background:var(--teal);color:#0e2725}
+#rpStatus{font-size:12px;color:#88e1ce;min-height:17px}
+#rpStatus.rpWarn{color:#ffab8b}
+#pathPanel #rpSave{background:#ff904f;color:#221407;font-size:13px;flex:1;height:34px}
+#pathPanel #rpCancel{height:34px;flex:.6}
+#rpConfirm{position:absolute;inset:auto 0 0;background:#28292f;padding:28px 20px;box-shadow:0 -10px 30px #0004}
+#pathPanel>[inert]{opacity:.5}
+#pathPanel #rpConfirm p{font-size:14px;color:#eee}
+#pathPanel #rpDiscard{color:#ffae8b}
+@media(max-width:720px) and (orientation:portrait){
+ body.pathEditing main{flex-direction:column}
+ #pathPanel{width:100%;height:49%;min-height:235px;max-height:65%}
+ #pathPanel .rpTitle{min-height:38px}
+ #pathPanel .rpGroup,#pathPanel .rpFoot{padding:9px 12px;gap:6px}
+ #pathPanel .rpFoot{display:grid;grid-template-columns:1fr 1fr}
+ #pathPanel .rpFoot .rpRow{grid-column:span 2}
+ #pathPanel .rpFoot #rpStatus{grid-column:span 2}
+ #pathHud{top:7px;left:7px}
+}
+@media(max-height:520px){#pathPanel{width:300px}#pathPanel .rpGroup,#pathPanel .rpFoot{padding:6px 10px;gap:5px}#pathPanel .rpTitle{min-height:35px}}
