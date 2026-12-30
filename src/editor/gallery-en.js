@@ -4,6 +4,7 @@ export const galleryEnglish={
  'pet-outfeed':['Bottles at the outfeed','Look at label orientation and bottle spacing. Press Space to follow the conveyor.'],
  'robot-path':['Robot path','Switch between linear segments and a spline. Drag a waypoint, then preview the motion.'],
  'robot-path-blocked':['Gripper collision','Raise P04 to Z = 2.55 m, check the path and run it from the workflow.'],
+ 'replan-gpu-factory':['R03 detour with cuRobo','Compare the proposed detour with the original path. Accept it or keep the waypoints you taught.'],
  'robot-path-r03':['R03 path in Nova Cola','Follow a five-point curve with the unloading robot while production is paused.'],
  'ao-loads-on':['Ambient occlusion','Use AO to compare the shadows between cartons and under the pallets.'],
  'snap-objects':['Snap a lid to a tube','Pick a center or rim point. Preview the fit before applying the snap.'],

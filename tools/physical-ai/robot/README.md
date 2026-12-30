@@ -1,11 +1,31 @@
-# R03 motion planning
+# R03 and sample arm motion planning
 
 The worker loads [NVIDIA cuRobo v0.9.0](https://github.com/NVlabs/curobo/releases/tag/v0.9.0)
 on the local GPU. Planning uses no external service. The first run may take
 longer while NVIDIA Warp and NVRTC compile the installed solver's kernels.
 The worker keeps the planner in memory for subsequent requests.
 
-The supported scene is the Nova Cola R03 simulation, with the original FANUC
+## Detours from the path editor
+
+The editor uses the `replan` operation when a manual route is blocked. Run
+the [R03 example](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=blocked&play=0&lang=en)
+or the [sample arm](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=en).
+Choose **cuRobo · GPU → Replan**. Only the two bundled models and their
+calibrated tools are supported. Both assume an empty gripper.
+
+The request contains `model`, starting and ending joint angles `q` and
+`goalQ` in degrees, and up to 64 nearby boxes in robot-base metres. The
+worker uses cuRobo's joint-space planner. It checks limits and endpoints
+and computes the returned TCP and XYZW rotation from the URDF. Easy Twin
+independently checks joint samples against the scene, inserts editable
+waypoints and validates the interpolated motion before presenting a preview.
+Displayed playback time uses the editor speed and includes the approach.
+Rejection leaves the original path untouched. The workflow rechecks a
+saved path against the paused scene before executing it in simulation.
+
+## Carton pickup and placement
+
+The supported scene for the `plan` operation is Nova Cola with the original FANUC
 M-710iC/50E, the four or six suction cups (both use the six-cup collision envelope), the added wrist camera, the CV-03 belt
 and the empty pallet slot. The contact point is the centre of the carton's top
 face. Positions are metres in R03's base frame. Joint angles and yaw are in
@@ -44,9 +64,9 @@ actual NVIDIA GPU and exercises the complete planner with a fixture.
 ```powershell
 Push-Location tools/physical-ai
 try {
-    & ../../.r03/py312/Scripts/python.exe -X utf8 -m unittest -v robot.test_r03
+    & ../../.r03/py312/Scripts/python.exe -X utf8 -m unittest -v robot.test_r03 robot.test_replan
     $env:R03_CUDA_TEST = '1'
-    & ../../.r03/py312/Scripts/python.exe -X utf8 -m unittest -v robot.test_r03.R03.test_cuda
+    & ../../.r03/py312/Scripts/python.exe -X utf8 -m unittest -v robot.test_r03 robot.test_replan
 } finally {
     Remove-Item Env:R03_CUDA_TEST -ErrorAction SilentlyContinue
     Pop-Location

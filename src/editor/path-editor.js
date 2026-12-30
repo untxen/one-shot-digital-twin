@@ -5,6 +5,10 @@ import {samplePath,localPath,worldPath,maxPathPoints} from '../robots/robot-path
 import {pathMotion,inspectMotion,issueText,collisionText,maxDeviationDeg,maxDeviationMm} from '../robots/path-motion.js'
 import {createPathCollision} from '../robots/path-collision.js'
 import {createPathOverlay} from '../robots/path-overlay.js'
+import {proposeDetour} from '../robots/path-detour.js'
+import {calibratedModel,proposeCuRobo} from '../robots/path-curobo.js'
+import {createWebGPU,webCodex} from '../copilot/web-codex.js'
+import {localGPU} from '../physical/r03-ui.js'
 
 const V=Vector3,coords=['X','Y','Z']
 const clean=n=>+n.toFixed(5)
@@ -77,12 +81,31 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
     <div class="rpRow">${btn('Home','RotateCcw',t('Pose inicial','Start pose'))}${btn('Record','Crosshair',t('Capturar TCP','Record TCP'),current)}</div></details>
    <p class="rpNote">${t('El control por muestras incluye la aproximación y usa la escena en pausa. La orientación se expresa en ejes globales.','Sampled checks include the approach and use the paused scene. Tool angles use world axes.')}</p>
   </div>
+  <section id="rpReview" hidden aria-live="polite">
+   <div class="rpRow"><h3>${t('Desvío propuesto','Proposed detour')}</h3><span id="rpSource"></span></div>
+   <p id="rpSegment"></p>
+   <div class="rpCompare">
+    <span></span><span>${t('Distancia','Length')}</span><span>${t('Tiempo','Time')}</span>
+    <b>${t('Original','Original')}</b><span id="rpOldLength"></span><span id="rpOldTime"></span>
+    <b>${t('Propuesta','Proposed')}</b><span id="rpNewLength"></span><span id="rpNewTime"></span>
+   </div>
+   <div class="rpPass">${icon('ShieldCheck',18)}<span id="rpVerified"></span></div>
+   <p id="rpPlanInfo"></p>
+   <p>${t('Reproduce la propuesta o arrastra el control de tiempo. Al aceptarla podrás editar los puntos nuevos antes de guardar.','Press Play or drag the time slider to inspect the proposal. Accept it to edit the new waypoints before saving.')}</p>
+  </section>
   <div class="rpFoot">
    <div class="rpRow rpStats"><output id="rpLength"></output>${field('Speed',t('Vel. · m/s','Speed · m/s'),.25,.001,100)}</div>
    <div class="rpRow rpTransport">${btn('Start','SkipBack','',t('Volver al inicio','Rewind'))}${btn('Play','Play','',t('Reproducir','Play'))}
     <input id="rpSeek" type="range" min="0" max="10000" value="0" aria-label="${t('Recorrido','Progress')}"><output id="rpTime"></output></div>
    <div id="rpStatus" role="status"></div>
    <div class="rpRow rpChecks">${btn('Check','ShieldCheck',checkLabel,t('Comprobar colisiones y alcance','Check collisions and reach'))}<output id="rpCheckResult" aria-live="polite"></output></div>
+   <div class="rpRow rpPlanning">
+    <label title="${t('Proponer un desvío si la comprobación detecta una colisión','Propose a detour when Check path detects a collision')}"><input type="checkbox" id="rpAuto">${t('Recalcular auto.','Auto replan')}</label>
+    <select id="rpPlanner" aria-label="${t('Planificador','Motion planner')}"><option value="gpu">cuRobo · GPU</option><option value="browser">${t('Navegador','Browser')}</option></select>
+    ${btn('Replan','Route',t('Desvío','Replan'),t('Proponer desvío','Propose detour'))}
+   </div>
+   <div id="rpPlanError" role="alert" hidden><span></span> <a href="https://github.com/untxen/one-shot-digital-twin/blob/main/tools/physical-ai/README.md" target="_blank" rel="noopener noreferrer">${t('Configurar GPU','GPU setup')}</a></div>
+   <div id="rpDecision" class="rpRow" hidden>${btn('Reject','X',t('Rechazar','Reject'))}${btn('Accept','Check',t('Aceptar propuesta','Accept proposal'))}</div>
    <button id="rpWorkflow">${icon('Workflow',15)}${t('Guardar y abrir flujo','Save and open workflow')}</button>
    <div class="rpRow">${btn('Cancel','X',t('Cancelar','Cancel'))}${btn('Save','Check',t('Guardar trayectoria','Save path'))}</div>
   </div>
@@ -95,6 +118,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
  let rig,overlay,matrix,original,curve,points=[],selected=-1,mode='linear',speed=.25,progress=0,playing=false,drawOn=false,drag,dirty=false
  let actual,target,error=0,worst=0,history=[],future=[],onDiscard,closed=false
  let base,reference,orientations=[],rotation=null,detector,checking,report
+ let review,gpu
  const meters=p=>p.toArray().map(n=>clean(n*unit))
  const getState=()=>({mode,speed,points:points.map(p=>p.clone()),orientations:orientations.map(q=>q?.clone()||null),selected})
  const saveUndo=(state=getState())=>{history.push(state);if(history.length>80)history.shift();future=[];dirty=true}
@@ -136,9 +160,11 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
    (warning?t('Desvío TCP','TCP deviation'):t('Error TCP','TCP error'))+'  '+diff.toFixed(2)+' mm'+(max>1?'  ·  '+t('máx. ','max ')+max.toFixed(1)+' mm':'')
   if(target&&rotation)$('Status').textContent+=' · '+angle.toFixed(2)+'°'
   if(hit){
-   if(playing)setPlaying(false)
+   const stopped=playing
+   if(stopped)setPlaying(false)
    $('CheckResult').textContent=collisionText(hit)
    $('CheckResult').className='rpWarn'
+   if(stopped&&!checking)checkPath()
   }else if(!checking)displayReport()
   $('CheckResult').title=$('CheckResult').textContent
   if($('Jog').open)syncAxes()
@@ -197,6 +223,8 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
  const row=i=>'<b>'+atPoint(i)+(orientations[i]?' •':'')+'</b>'+meters(points[i]).map(n=>'<span>'+n.toFixed(3)+'</span>').join('')
  function updateGeometry(){
   report=null
+  $('PlanError').hidden=true
+  $('Replan').hidden=true
   curve=pathMotion({points,orientations,mode,speed,unit,rig})
   overlay.update({points,orientations,samples:curve.samples,selected,collision:null})
   const valid=curve.duration>1e-7&&points.length>=2
@@ -257,11 +285,13 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
  function play(){
   if($('Play').disabled)return
   if(playing)return setPlaying(false)
-  if(progress>=1||!target||progress===0)seek(0,true)
+  if(review){if(review.at>=1)previewAt(0)}
+  else if(progress>=1||!target||progress===0)seek(0,true)
   setPlaying(true)
  }
  function tick(dt){
   if(!playing)return
+  if(review)return previewAt(review.at+dt/review.checked.seconds)
   seek(progress+dt/curve.duration)
   if(progress>=1)setPlaying(false)
  }
@@ -280,6 +310,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   target=null;worst=error=progress=0;actual=rig.tcp();showPose()
  }
  function displayReport(){
+  $('Replan').hidden=!report?.issue?.collision
   const out=$('CheckResult')
   out.className=report?.issue?'rpWarn':report?'rpClear':''
   out.textContent=!report?t('Sin comprobar','Not checked'):report.issue?issueText(report.issue):
@@ -289,6 +320,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   if(checking)return checking.abort()
   setPlaying(false);drag=null
   const job=checking=new AbortController()
+  $('PlanError').hidden=true
   const previous=rig.snapshot()
   const fields=panel.querySelectorAll('.rpScroll,.rpTitle,.rpFoot>:not(.rpChecks)')
   for(const el of fields)el.inert=true
@@ -319,6 +351,123 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
     showPose();displayReport()
     if(failure)$('CheckResult').textContent=failure
     $('CheckResult').title=$('CheckResult').textContent
+   }
+  }
+  if(!closed&&!failure&&!job.signal.aborted&&report?.issue?.collision&&$('Auto').checked)replan()
+ }
+ function previewAt(at){
+  review.at=clamp(at,0,1)
+  const {frames,seconds}=review.checked,time=seconds*review.at
+  let lo=0,hi=frames.length
+  while(lo+1<hi){
+   const mid=(lo+hi)>>1
+   if(frames[mid].time<=time)lo=mid
+   else hi=mid
+  }
+  const frame=frames[lo]
+  rig.restore(frame.state)
+  overlay.update({actual:rig.tcp(),target:frame.target,rotation:frame.rotation})
+  $('Seek').value=Math.round(review.at*10000)
+  $('Time').textContent=time.toFixed(2)+' s'
+  if(at>=1)setPlaying(false)
+  view.invalidate()
+ }
+ function compare(candidate,motion,checked,previous){
+  const {inserted}=candidate,index=inserted[0]
+  const from=index?atPoint(index-1):t('Inicio','Start')
+  const start=rig.tcp().clone()
+  review={candidate,checked,previous,at:0}
+  panel.classList.add('reviewing')
+  $('Review').hidden=$('Decision').hidden=false
+  $('Source').textContent=candidate.gpu?'cuRobo':t('Navegador','Browser')
+  $('Segment').textContent=from+' → '+atPoint(index)+' · '+issueText(report.issue)
+  $('OldLength').textContent=((curve.length+start.distanceTo(points[0]))*unit).toFixed(3)+' m'
+  $('NewLength').textContent=((motion.length+start.distanceTo(candidate.points[0]))*unit).toFixed(3)+' m'
+  $('OldTime').textContent=report.seconds.toFixed(2)+' s'
+  $('NewTime').textContent=checked.seconds.toFixed(2)+' s'
+  $('Verified').textContent=t('Sin colisiones · ','No collisions · ')+checked.checks+t(' muestras',' samples')
+  $('PlanInfo').textContent='+'+inserted.length+t(' puntos · Error máx. ',' waypoints · Max error ')+checked.maxErrorMm.toFixed(2)+' mm / '+checked.maxAngleDeg.toFixed(2)+'°'+
+   (candidate.gpu?'\n'+candidate.gpu+' · '+candidate.samples+t(' muestras GPU',' GPU samples'):'')
+  overlay.update({comparison:[start,...curve.samples],samples:[start,...motion.samples],points,selected:-1,collision:report.issue.target})
+  previewAt((checked.approachSeconds+motion.fractions[inserted[Math.floor(inserted.length/2)]]*motion.duration)/checked.seconds)
+ }
+ function decide(accept){
+  if(!review)return
+  setPlaying(false)
+  const {candidate,previous,checked}=review
+  review=null
+  panel.classList.remove('reviewing')
+  $('Review').hidden=$('Decision').hidden=true
+  overlay.update({comparison:[]})
+  if(accept){
+   saveUndo()
+   ;({points,orientations,mode,speed}=candidate)
+   selected=candidate.inserted[0]
+   refresh(true)
+   report={...checked,frames:[]}
+   showPose()
+  }else{
+   rig.restore(previous)
+   overlay.update({points,samples:curve.samples,selected})
+   showPose();displayReport()
+  }
+ }
+ async function requestGPU(data,signal){
+  if(!webCodex)return localGPU('replan',data,signal)
+  gpu??=createWebGPU()
+  if(!gpu.linked){
+   $('CheckResult').textContent=t('Autoriza la GPU en Windows.','Allow GPU access in Windows.')
+   await gpu.connect(signal)
+  }
+  $('CheckResult').textContent=t('cuRobo está calculando…','Planning with cuRobo…')
+  return gpu.request('replan',data,signal)
+ }
+ async function replan(){
+  if(checking||closed||review||!report?.issue?.collision)return
+  const useGPU=$('Planner').value==='gpu'
+  const job=checking=new AbortController(),signal=job.signal
+  const previous=rig.snapshot(),fields=panel.querySelectorAll('.rpScroll,.rpTitle,.rpFoot>:not(.rpChecks)')
+  for(const field of fields)field.inert=true
+  setPlaying(false);drag=null;modeDraw(false)
+  $('PlanError').hidden=true
+  $('Check').textContent=t('Detener','Stop')
+  const status=$('CheckResult')
+  status.className=''
+  status.textContent=useGPU?t('cuRobo está calculando…','Planning with cuRobo…'):t('Buscando un desvío…','Finding a detour…')
+  const verifying=n=>status.textContent=t('Validando desvío · ','Checking detour · ')+n
+  try{
+   rig.reset()
+   const path={points,orientations,mode,speed,unit,rig,detector,report,signal}
+   const candidate=useGPU?await proposeCuRobo({...path,requestGPU,onProgress:verifying}):
+    await proposeDetour({...path,axis:doc.axis,onProgress:n=>status.textContent=t('Alternativa ','Candidate ')+n})
+   signal.throwIfAborted()
+   const motion=pathMotion({...candidate,unit,rig})
+   const checked=await inspectMotion({motion,rig,detector,unit,signal,retain:true,onProgress:verifying})
+   signal.throwIfAborted()
+   if(checked.issue)throw Error(issueText(checked.issue))
+   compare(candidate,motion,checked,previous)
+  }catch(e){
+   if(closed)return
+   rig.restore(previous)
+   if(!signal.aborted){
+    const errors={
+     R03_REPLAN_FAILED:t('cuRobo no encontró un desvío. Ajusta los puntos o prueba Navegador.','cuRobo found no detour. Adjust the waypoints or try Browser.'),
+     R03_SESSION_EXPIRED:t('Vuelve a conectar la GPU o elige Navegador.','Reconnect the GPU or choose Browser.'),
+     R03_GPU_BUSY:t('GPU ocupada. Inténtalo de nuevo.','GPU busy. Please retry.')
+    }
+    const setup=t('Actualiza el conector local de Easy Twin o elige Navegador.','Update the local Easy Twin connector or choose Browser.')
+    $('PlanError').querySelector('span').textContent=Object.hasOwn(errors,e.message)?errors[e.message]:
+     useGPU&&(e.message.startsWith('R03_')||e.name==='TypeError'||e.message==='GPU')?setup:e.message
+    $('PlanError').querySelector('a').hidden=!useGPU
+    $('PlanError').hidden=false
+   }
+  }finally{
+   checking=null
+   if(!closed){
+    for(const field of fields)field.inert=false
+    $('Check').innerHTML=icon('ShieldCheck',15)+checkLabel
+    if(review)$('Play').focus()
+    else{showPose();displayReport()}
    }
   }
  }
@@ -352,13 +501,13 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   return r.intersectPlane(new Plane(n,-h),new V())
  }
  function pick(e){
-  if(checking||!drawOn||playing||drag||!$('Confirm').hidden)return
+  if(checking||review||!drawOn||playing||drag||!$('Confirm').hidden)return
   const p=project(e)
   if(!p)return message(t('Gira la cámara, cambia de plano o pulsa sobre una superficie.','Orbit the camera, switch planes or click a surface.'))
   append(p)
  }
  function startDrag(i,e){
-  if(checking||drag||e.button!==0||!$('Confirm').hidden)return
+  if(review||checking||drag||e.button!==0||!$('Confirm').hidden)return
   e.preventDefault();e.stopPropagation()
   choose(i)
   const start=points[i].clone(),axis=new V().setComponent(normalIndex(),1)
@@ -419,6 +568,10 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   }
   detector?.dispose();rig?.stop();rig=nextRig;owner=next
   detector=createPathCollision({doc,map,view,owner,rig,hardware})
+  const supportsGPU=!!calibratedModel(rig,unit)
+  $('Planner').options[0].disabled=!supportsGPU
+  $('Planner').value=supportsGPU?'gpu':'browser'
+  $('Auto').checked=false
   $('Robot').value=owners.indexOf(owner)
   hud.querySelector('span').textContent=owner.label
   owner.object.updateWorldMatrix(true,false)
@@ -450,14 +603,14 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
  function dispose(){
   if(closed)return
   closed=true
-  checking?.abort();controller.abort();detector?.dispose();rig?.stop();overlay?.dispose()
+  checking?.abort();gpu?.disconnect();controller.abort();detector?.dispose();rig?.stop();overlay?.dispose()
   cursor.remove();hud.remove();panel.remove()
   canvas.classList.remove('pathDrawing')
   document.body.classList.remove('pathEditing')
   view.lock(false);view.invalidate()
  }
  function save(openWorkflow=false){
-  if($('Save').disabled||closed)return
+  if(review||checking||$('Save').disabled||closed)return
   const data=localPath({mode,speed,points,orientations},matrix,base)
   if(points.length&&!data)return message(t('Revisa las coordenadas y la velocidad.','Check the coordinates and speed.'))
   dispose();finish(owner,data,openWorkflow)
@@ -467,6 +620,12 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   if(closed)return
   const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
   if(checking){if(k==='escape')checking.abort();return}
+  if(review){
+   if(k==='escape')decide(false)
+   if(k===' '&&!e.target.closest('button,input')){e.preventDefault();play()}
+   if(ctrl&&k==='s')e.preventDefault()
+   return
+  }
   if(!$('Confirm').hidden){if(k==='escape')$('Keep').click();return}
   if(k==='escape'){e.preventDefault();cancel();return}
   if(ctrl&&k==='s'){e.preventDefault();document.activeElement.blur();save();return}
@@ -480,10 +639,10 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   Linear:()=>mode!=='linear'&&edit(()=>mode='linear'),Spline:()=>mode!=='spline'&&edit(()=>mode='spline'),
   Teach:()=>append(actual,rig.orientation()),Record:()=>append(actual,rig.orientation()),Home:()=>jog(null),
   All:()=>{const q=orientations[selected]||rig.orientation();edit(()=>orientations=points.map(()=>q.clone()))},
-  Workflow:()=>save(true),Check:checkPath,
+  Workflow:()=>save(true),Check:checkPath,Replan:replan,Reject:()=>decide(false),Accept:()=>decide(true),
   Draw:()=>{setPlaying(false);modeDraw(!drawOn)},Insert:insert,Up:()=>reorder(-1),Down:()=>reorder(1),Delete:remove,
-  Play:play,Start:()=>{setPlaying(false);seek(0,true)},Fit:fit,
-  Close:cancel,Cancel:cancel,Save:()=>save(),Undo:()=>restore(history,future),Redo:()=>restore(future,history),
+  Play:play,Start:()=>{setPlaying(false);review?previewAt(0):seek(0,true)},Fit:fit,
+  Close:()=>review?decide(false):cancel(),Cancel:cancel,Save:()=>save(),Undo:()=>restore(history,future),Redo:()=>restore(future,history),
   Keep:()=>confirmClose(false),Discard:()=>confirmClose(true)
  }
  function confirmClose(discard){
@@ -493,6 +652,8 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   onDiscard=null
  }
  for(const [id,fn] of Object.entries(actions))$(id).onclick=fn
+ $('Auto').onchange=()=>{if($('Auto').checked&&report?.issue?.collision)replan()}
+ $('Planner').onchange=()=>{$('PlanError').hidden=true}
  $('Fixed').onchange=e=>{const q=e.target.checked?rig.orientation():null;edit(()=>orientations[selected]=q)}
  for(const key of angles)$(key).onchange=changeAngles
  $('List').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.index,false)}
@@ -508,7 +669,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,check
   saveUndo();speed=e.target.valueAsNumber;updateGeometry();showPose()
  }
  for(let i=0;i<3;i++)$(coords[i]).onchange=()=>changeXYZ(i)
- $('Seek').oninput=e=>{setPlaying(false);seek(+e.target.value/10000,true)}
+ $('Seek').oninput=e=>{setPlaying(false);const at=+e.target.value/10000;review?previewAt(at):seek(at,true)}
  bind(document,'pointermove',dragPoint,true);bind(document,'pointerup',endDrag,true);bind(document,'pointercancel',endDrag,true)
  let down
  bind(canvas,'pointerdown',e=>{down=e.button===0?[e.clientX,e.clientY]:null})

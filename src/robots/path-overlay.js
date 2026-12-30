@@ -57,6 +57,7 @@ export function createPathOverlay(view,onPick){
   const line=svg('path',root,{'data-path':name,stroke:color,'stroke-width':width,...attributes})
   return d=>{halo.setAttribute('d',d);line.setAttribute('d',d)}
  }
+ const original=stroke('original','#ff9d59',3.4,{'stroke-dasharray':'7 6'})
  const route=stroke('route',mint,3.2),direction=stroke('direction','#eafffa',2.4)
  const error=stroke('error',red,2.4,{'stroke-dasharray':'5 5'})
  const axes=svg('g',root,{'data-path':'orientation',display:'none'})
@@ -89,7 +90,7 @@ export function createPathOverlay(view,onPick){
   return {g,hit,badge,label}
  }
  const matrix=new Matrix4(),next=new Matrix4()
- let points=[],samples=[],selected=-1,actual=null,target=null,handles=[],rotation,collision
+ let points=[],samples=[],comparison=[],selected=-1,actual=null,target=null,handles=[],rotation,collision
  let w,h,disposed=false
  function project(p){return new Vector4(p.x,p.y,p.z,1).applyMatrix4(matrix)}
  function screen(p){return new Vector2((1+p.x/p.w)*w/2,(1-p.y/p.w)*h/2)}
@@ -132,10 +133,10 @@ export function createPathOverlay(view,onPick){
    label.setAttribute('fill',active||endpoint?ink:'#fff')
   })
  }
- function drawRoute(){
+ function drawRoute(path,draw){
   const segments=[]
   let d='',length=0,previous,last
-  for(const point of samples){
+  for(const point of path){
    const end=project(point),span=previous&&clip(previous,end)
    previous=end
    if(!span||!span.every(v=>v.w>0))continue
@@ -145,7 +146,8 @@ export function createPathOverlay(view,onPick){
    d+='L'+xy(b);last=b
    segments.push([a,b,size]);length+=size
   }
-  route(d);direction(arrows(segments,length,handles))
+  draw(d)
+  if(draw===route)direction(arrows(segments,length,handles))
  }
  function drawTCP(){
   const p=position(actual),q=position(target)
@@ -184,12 +186,13 @@ export function createPathOverlay(view,onPick){
   next.multiplyMatrices(view.camera.projectionMatrix,view.camera.matrixWorldInverse)
   if(redraw||w!==width||h!==height||!matrix.equals(next)){
    w=width;h=height;matrix.copy(next)
-   drawHandles();drawRoute();move=true
+   drawHandles();drawRoute(comparison,original);drawRoute(samples,route);move=true
   }
   if(move)drawTCP()
  }
  function update(data){
-  const redraw='points' in data||'samples' in data||data.selected!==undefined&&data.selected!==selected
+  const redraw='comparison' in data||'points' in data||'samples' in data||data.selected!==undefined&&data.selected!==selected
+  if('comparison' in data)comparison=data.comparison
   if('points' in data)points=data.points
   if('samples' in data)samples=data.samples
   if('selected' in data)selected=data.selected

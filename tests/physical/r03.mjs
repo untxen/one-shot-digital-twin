@@ -34,5 +34,8 @@ test('R03 API · reject requests outside the local editor or invalid data',async
  assert.equal(await post('/api/r03/status','{}',{'x-easytwin':''}),403)
  assert.equal(await post('/api/r03/vision','{"image":42}'),400)
  assert.equal(await post('/api/r03/plan',' '.repeat(65537)),413)
+ assert.equal(await post('/api/r03/replan','{}',{origin:'https://example.org'}),403)
+ assert.equal(await post('/api/r03/replan','{}'),400)
+ assert.equal(await post('/api/r03/replan',' '.repeat(65537)),413)
  assert.equal(await post('/api/r03/run','{}'),404)
 })

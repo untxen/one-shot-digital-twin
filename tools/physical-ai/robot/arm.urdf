@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!-- Kinematics from src/robots/robot.js, in the Brazo_robotico frame.
+     The tool offset matches chooseTool in path-rig.js. Effort and speed
+     are simulation parameters. There is no physical controller. -->
+<robot name="EasyTwin_Arm">
+  <link name="base"/>
+  <link name="shoulder"/>
+  <link name="upper"/>
+  <link name="forearm"/>
+  <link name="wrist"/>
+  <link name="gripper"/>
+  <link name="tcp"/>
+  <joint name="Giro_base" type="revolute">
+    <parent link="base"/><child link="shoulder"/>
+    <origin xyz="-0.93 0 0.68"/><axis xyz="0 0 1"/>
+    <limit lower="-1.919862177" upper="1.919862177" velocity="1.8" effort="100"/>
+  </joint>
+  <joint name="Eje_hombro" type="revolute">
+    <parent link="shoulder"/><child link="upper"/>
+    <origin xyz="0 0 0.633"/><axis xyz="0 1 0"/>
+    <limit lower="-1.919862177" upper="1.919862177" velocity="1.8" effort="100"/>
+  </joint>
+  <joint name="Eje_codo" type="revolute">
+    <parent link="upper"/><child link="forearm"/>
+    <origin xyz="-0.98 0 2.517"/><axis xyz="0 1 0"/>
+    <limit lower="-1.919862177" upper="1.919862177" velocity="1.8" effort="100"/>
+  </joint>
+  <joint name="Eje_muneca" type="revolute">
+    <parent link="forearm"/><child link="wrist"/>
+    <origin xyz="3.052 0 -0.4"/><axis xyz="0 1 0"/>
+    <limit lower="-1.919862177" upper="1.919862177" velocity="2.5" effort="100"/>
+  </joint>
+  <joint name="Giro_pinza" type="revolute">
+    <parent link="wrist"/><child link="gripper"/>
+    <origin xyz="0.788 0 -1.04"/><axis xyz="0 0 1"/>
+    <limit lower="-1.919862177" upper="1.919862177" velocity="3" effort="100"/>
+  </joint>
+  <joint name="tool" type="fixed">
+    <parent link="gripper"/><child link="tcp"/>
+    <origin xyz="0 0 -0.87"/>
+  </joint>
+</robot>

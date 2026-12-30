@@ -86,6 +86,31 @@ body.pathEditing #view{isolation:isolate}
 #rpCheckResult{font-size:11.5px;line-height:1.35;color:#bcc4d3;overflow-wrap:anywhere;max-height:53px;overflow:auto}
 #rpCheckResult.rpClear{color:#82e7d0}
 #rpCheckResult.rpWarn{color:#ff9e82}
+#pathPanel .rpPlanning{flex-wrap:wrap}
+#pathPanel .rpPlanning label{flex:none;cursor:pointer;font-size:12px}
+#pathPanel #rpAuto{width:15px;height:15px;margin:0;accent-color:var(--teal)}
+#pathPanel #rpPlanner{min-width:100px;height:29px;font-size:12px}
+#pathPanel #rpReplan,#pathPanel #rpAccept{background:var(--teal);color:#112827;border-color:transparent;font-weight:650}
+#pathPanel #rpPlanError{font-size:12px;line-height:1.45;color:#ffaf95;overflow:auto;max-height:76px}
+#rpPlanError a{color:var(--teal);text-decoration:underline}
+#pathPanel.reviewing :is(.rpScroll,.rpChecks,.rpStats,.rpPlanning,#rpStatus,#rpWorkflow,#rpWorkflow+.rpRow,#rpUndo,#rpRedo){display:none}
+#rpReview{padding:18px 16px;flex:1;min-height:0;overflow:auto}
+#pathPanel #rpReview h3{font-size:15px}
+#rpSource{font-size:12px;font-weight:600;background:#183331;border:1px solid #39615f;color:var(--teal);border-radius:5px;padding:4px 8px}
+#pathPanel #rpSegment{color:#ffad82;margin:14px 0 12px}
+#rpReview .rpCompare{display:grid;grid-template-columns:1fr auto auto;gap:12px 16px;background:#131419;border:1px solid #33353e;border-radius:7px;padding:12px;text-align:right;font-size:12px}
+#rpReview .rpCompare span:nth-child(-n+3){color:#a7adbc;font-size:11px}
+#rpReview .rpCompare b{display:flex;align-items:center;gap:6px;color:var(--teal);font-weight:550}
+#rpReview .rpCompare b:before{content:'';width:23px;border-top:3px solid}
+#rpReview .rpCompare b:first-of-type{color:#ff9d59}
+#rpReview .rpCompare b:first-of-type:before{border-top-style:dashed}
+#rpReview .rpPass{display:flex;align-items:center;gap:6px;margin-top:18px;color:var(--teal);font-weight:580}
+#pathPanel #rpPlanInfo{margin:8px 0 16px;white-space:pre-line}
+#rpAccept{flex:1.5}
+#rpReject{flex:1}
+#pathPanel #rpDecision button{min-height:35px}
+#pathPanel .rpFoot{max-height:80%;overflow:auto}
+#pathPanel #rpPlanError{grid-column:1/-1}
 #pathRunHud{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:7;color:#9beadd;font-size:12px;border:1px solid #428d82;background:#0f2324f5;box-shadow:0 2px 6px #0006;padding:8px 12px;border-radius:6px;max-width:90%;width:max-content;pointer-events:none}
 #pathPanel #rpSave{background:#ff904f;color:#221407;font-size:13px;flex:1;height:34px}
 #pathPanel #rpCancel{height:34px;flex:.6}
@@ -103,4 +128,4 @@ body.pathEditing #view{isolation:isolate}
  #pathPanel .rpFoot #rpStatus{grid-column:span 2}
  #pathHud{top:7px;left:7px}
 }
-@media(max-height:590px){#pathPanel{width:300px;overflow:auto}#pathPanel .rpScroll{flex:none}#pathPanel .rpGroup,#pathPanel .rpFoot{padding:6px 10px;gap:5px}#pathPanel .rpTitle{min-height:35px}}
+@media(max-height:590px){#pathPanel{width:300px;overflow:auto}#pathPanel .rpScroll{flex:none}#pathPanel .rpGroup,#pathPanel .rpFoot{padding:6px 10px;gap:5px}#pathPanel .rpTitle{min-height:35px}#pathPanel #rpReview{flex:none}}

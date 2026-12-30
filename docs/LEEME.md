@@ -78,7 +78,7 @@ La aplicación necesita HTTP local o HTTPS con aislamiento de origen para usar e
 
 El idioma inicial es inglés. Elige **Español** en el pie del editor para guardar tu preferencia. Con **Código → Structured Text · ST** puedes escribir, probar e incorporar lógica a un flujo. Abre la [guía de programación](https://untxen.github.io/one-shot-digital-twin/?guide=programming&lang=es) para ver cómo funcionan los nodos, las ecuaciones FMI y el código de escena USDA.
 
-Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 37 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
+Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 38 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
 
 - Para explorar la fábrica, busca la barra de demos y la línea de tiempo al pie del visor. En la guía también verás cómo añadir modelos desde el catálogo y mover un robot.
 - Para revisar la instalación, busca **Análisis de seguridad**, **Cableado eléctrico** y **Operarios**. Puedes localizar hallazgos, seguir un conductor de la planta, ver el alcance de los robots y programar movimientos.
@@ -90,7 +90,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 75 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 76 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. En las fichas de **Cuerpos blandos** y **Mezcla 50**, pulsa **Pelota**, **Tope de goma** o **Añadir Panda** para trabajar en la escena actual. Las demás fichas tienen sus propios enlaces de apertura.
 
@@ -127,6 +127,17 @@ Abre el [brazo con cinco puntos](https://untxen.github.io/one-shot-digital-twin/
 El nodo lee la última trayectoria guardada y la comprueba antes de mover el brazo. Una colisión, un salto articular o un error superior a 1 mm o 1° impiden la ejecución. Puedes variar la velocidad de 0,1× a 4×. Ejecuta un paso y revisa la distancia, los tiempos, las muestras, los errores máximos y la pose final del TCP. La previsualización recupera la pose inicial al salir. El flujo deja el brazo en el destino.
 
 **Límites de la simulación.** La comprobación toma muestras en la escena en pausa cada 10 mm o 1,5° como máximo, con más muestras donde las articulaciones cambian deprisa. Usa mallas rígidas visibles y excluye eslabones contiguos, cables y mallas con esqueleto o instancias. Puede omitir contactos entre muestras y obstáculos en movimiento. No certifica la seguridad de un robot real.
+
+### Revisar un desvío con cuRobo
+
+Abre [R03 en Nova Cola con obstáculo](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=blocked&play=0&lang=es) o el [brazo con poste](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=es). Las dos trayectorias chocan entre P03 y P04.
+
+1. En tu escena pulsa **Comprobar**. Si el flujo se detiene por un choque, pulsa **Revisar colisión**.
+2. Elige **cuRobo · GPU** y pulsa **Desvío**. En GitHub Pages autoriza el [conector local](CODEX-WEB.md) cuando se solicite. Activa **Recalcular auto.** para que se calcule una propuesta cuando la comprobación encuentre una colisión. **Navegador** ofrece una búsqueda local limitada sin conector.
+3. Compara el trazado original naranja discontinuo con la propuesta turquesa. El círculo rojo indica el problema inicial. Arrastra el control de tiempo o pulsa ▶. **Rechazar** conserva el original. **Aceptar propuesta** añade puntos editables y conserva las poses enseñadas. Puedes deshacerlo.
+4. Pulsa **Guardar trayectoria** o **Guardar y abrir flujo**. El nodo comprueba el movimiento antes de ejecutarlo. La aceptación y la ejecución siempre son independientes.
+
+cuRobo usa el modelo del brazo de ejemplo o del FANUC R03 con la herramienta de serie y sin carga. Planifica entre dos configuraciones de los ejes con hasta 64 cajas próximas. El editor convierte las muestras en poses y valida la trayectoria completa en la escena en pausa. Si un punto obligatorio está en colisión tendrás que moverlo.
 
 ### Oclusión ambiental y cámaras de la planta
 
@@ -1031,7 +1042,7 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | `node tests/visits/testvoice.mjs --room` | Voz 3D con muestras sintéticas entre dos clientes locales, sin micrófono real. |
 | `node tests/visits/testpeer.mjs` y `node tests/visits/testhost.mjs` | Sala de dos visitantes con transporte simulado y control de un servidor local con un conector de prueba. Estas comprobaciones no abren un túnel público. |
 | `node tests/editor/testgallery.mjs` | Capturas del README, enlaces de detalle, tarjetas interactivas y ejemplos de comandos de modelos, personas y guía. |
-| `node tests/editor/testonboarding.mjs` | Los 37 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
+| `node tests/editor/testonboarding.mjs` | Los 38 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
 | `node tests/visits/testvisit.mjs` | Sala de visitas local, plazas, reloj, saludos, chat, reconexión, caducidad y separación respecto al editor. La prueba usa solo el equipo local. |
 | `node --disable-wasm-trap-handler tests/visits/testwalk.mjs` | Recorrido en primera persona, siete zonas de destino, movimientos y obstáculos fijos y móviles. |
 | `node tests/copilot/testwalkpilot.mjs` | Dictado y lectura simulados, alternativa escrita, selección de modelo, aislamiento de la consulta y cierre sin acceder al micrófono. |

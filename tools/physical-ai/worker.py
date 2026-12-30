@@ -28,6 +28,9 @@ def handle(op, data):
     if op == "plan":
         from robot import plan
         return plan(data)
+    if op == "replan":
+        from robot.replan import replan
+        return replan(data)
     if op == "status":
         try:
             from vision import status

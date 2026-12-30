@@ -16,6 +16,10 @@ const plan={
  q:[0,25.67,59.2,90,30,-90],pick:[1.62,.16,1.103],yaw:18,place:[.04,1.71,.223],placeYaw:0,
  obstacles:[{center:[1.6,0,.4],size:[.5,.4,.3],yaw:0}]
 }
+const replan={
+ model:'arm',q:[-31,-9,-13,22,59],goalQ:[-51,-21,3,18,63],
+ obstacles:[{center:[.85,-1.42,1.15],size:[.14,.14,2.3]}]
+}
 
 // Each test owns a loopback-only listener, a clock, consent and GPU doubles.
 // No device, Codex sign-in, Python process or native confirmation is used.
@@ -70,7 +74,7 @@ test('Web R03 · exact origin, host, CORS preflight and request marker',async t=
    assert.equal(res.headers['access-control-allow-origin'],undefined)
   }
  }
- for(const path of ['connect','r03/status','r03/vision','r03/plan','disconnect']){
+ for(const path of ['connect','r03/status','r03/vision','r03/plan','r03/replan','disconnect']){
   const {code,headers}=await send(path,{},null,{'X-Easy-Twin':'','Access-Control-Request-Method':'POST',
    'Access-Control-Request-Headers':'authorization,content-type,x-easy-twin'},'OPTIONS')
   assert.equal(code,204)
@@ -107,27 +111,27 @@ test('Web R03 · availability and explicit desktop approval are independent of C
  await connect()
 })
 
-test('Web R03 · one grant covers the three GPU operations and expires after inactivity',async t=>{
+test('Web R03 · one grant covers the four GPU operations and expires after inactivity',async t=>{
  const {send,connect,advance,prompts,calls}=await fixture(t)
  const key=await connect()
  assert.deepEqual(prompts,[['r03','en']])
  assert.equal((await send('r03/status')).code,401)
  assert.equal((await send('r03/status',{},'x'.repeat(43))).code,401)
- for(const path of ['r03/status','r03/vision','r03/plan','disconnect'])
+ for(const path of ['r03/status','r03/vision','r03/plan','r03/replan','disconnect'])
   assert.equal((await send(path,{},key,{'X-Easy-Twin':'wrong'})).code,403)
- for(const [op,data] of [['status',{}],['vision',capture],['plan',plan]]){
+ for(const [op,data] of [['status',{}],['vision',capture],['plan',plan],['replan',replan]]){
   advance(15*60000)
   const res=await send('r03/'+op,data,key)
   assert.equal(res.code,200)
   assert.equal(res.headers['cache-control'],'no-store')
   assert.equal(JSON.parse(res.text).ok,true)
  }
- assert.deepEqual(calls,[['status',{}],['vision',capture],['plan',plan]])
+ assert.deepEqual(calls,[['status',{}],['vision',capture],['plan',plan],['replan',replan]])
  advance(31*60000)
  const expired=await send('r03/status',{},key)
  assert.equal(expired.code,401)
  assert.equal(JSON.parse(expired.text).error,'R03_SESSION_EXPIRED')
- assert.equal(calls.length,3)
+ assert.equal(calls.length,4)
 })
 
 test('Web R03 · editor, Codex vision and GPU sessions do not share privileges',async t=>{
@@ -138,7 +142,7 @@ test('Web R03 · editor, Codex vision and GPU sessions do not share privileges',
  for(const scope of ['vision','editor']){
   const other=await connect(scope)
   assert.notEqual(key,other)
-  for(const op of ['status','vision','plan'])
+  for(const op of ['status','vision','plan','replan'])
    assert.equal((await send('r03/'+op,{},other)).code,403)
   assert.equal((await send('disconnect',{},other)).code,200)
  }
@@ -153,6 +157,9 @@ test('Web R03 · malformed or oversized requests never reach the worker',async t
  const key=await connect()
  const invalid={
   status:['{',null,[],{scope:'editor'}],
+  replan:[{}, {...replan,model:'other'},{...replan,model:'r03'},{...replan,q:[0]},
+   {...replan,goalQ:[0,0,0,0,111]},{...replan,obstacles:[]},{...replan,urdf:'arm.urdf'},
+   {...replan,obstacles:[{...replan.obstacles[0],mesh:'external'}]}],
   vision:[{}, {...capture,prompt:' '},{...capture,prompt:'a'.repeat(501)},{...capture,prompt:'<|image_pad|>'},
    {...capture,image:'https://example.org/image.jpg'},{...capture,image:'data:image/jpeg;base64,%%'},
    {...capture,model:'other'}],
@@ -162,7 +169,7 @@ test('Web R03 · malformed or oversized requests never reach the worker',async t
  }
  for(const [op,bodies] of Object.entries(invalid))for(const data of bodies)
   assert.equal((await send('r03/'+op,data,key)).code,400,op)
- for(const [op,limit] of [['status',2048],['plan',65536],['vision',4000000]])
+ for(const [op,limit] of [['status',2048],['plan',65536],['replan',65536],['vision',4000000]])
   assert.equal((await send('r03/'+op,' '.repeat(limit+1),key)).code,413,op)
  assert.equal(calls.length,0)
 })
@@ -192,14 +199,14 @@ test('Web R03 · local worker diagnostics stay on the PC',async t=>{
  const secret='private GPU details'
  const {send,connect}=await fixture(t,{gpu:async op=>{
   if(op==='vision')throw Error(secret)
-  if(op==='plan')return {ok:false,error:secret}
+  if(op==='plan'||op==='replan')return {ok:false,error:secret}
   return {ok:true,ms:42,data:{
    vision:{ok:true,gpu:'NVIDIA RTX',loaded:false,model:'Cosmos-Reason2-2B',path:secret,backend:'C:/private/weights'},
    planning:{available:false,error:secret}
   }}
  }})
  const key=await connect()
- for(const [op,data] of [['plan',plan],['vision',capture]]){
+ for(const [op,data] of [['plan',plan],['vision',capture],['replan',replan]]){
   const res=await send('r03/'+op,data,key)
   assert.equal(res.code,503)
   assert.deepEqual(JSON.parse(res.text),{ok:false,error:'R03_'+op.toUpperCase()+'_FAILED'})
