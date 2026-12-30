@@ -36,6 +36,7 @@ export function translate(text){
    .replace(/^Paso (\d+) · (.+)$/,(_,i,label)=>'Step '+i+' · '+direct(label))
    .replace(/^Siguiente · (.+)$/,(_,label)=>'Next · '+direct(label))
    .replace(/^Completado · (\d+) pasos$/,'Completed · $1 steps')
+   .replace(/^(R03 · (?:OK|STOP) · CV-03) · (\d+) pasos$/,'$1 · $2 steps')
    .replace(/^Paso (\d+) \/ (\d+)$/,'Step $1 / $2')
    .replace(/^Ir al paso. Paso actual /,'Jump to step. Current step ')
    .replace(/^(\d+)\. (.+)$/,(_,n,title)=>n+'. '+direct(title))

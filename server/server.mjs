@@ -1,5 +1,6 @@
 import {telemetry} from './industrial/telemetry.mjs'
 import {physicalAPI} from './physical-api.mjs'
+import {r03API,closeR03} from './r03.mjs'
 import {dictate} from './copilot/dictation.mjs'
 import {localDictation} from './copilot/whisper.mjs'
 import {bridge,pairCode} from './copilot/bridge.mjs'
@@ -15,6 +16,7 @@ const server=http.createServer((req,res)=>{
  const port=req.socket.localPort
  if(req.headers.host!=='127.0.0.1:'+port){res.writeHead(403);res.end();return}
  res.setHeader('X-Frame-Options','DENY')
+ if(req.url.startsWith('/api/r03/'))return r03API(req,res,port)
  if(req.url==='/api/physical'||req.url==='/api/physical/profiles')return physicalAPI(req,res,port)
  if(req.url==='/api/visits')return visits.handle(req,res,port)
  if(req.url==='/api/dictate')return dictate(req,res,port,localDictation)
@@ -28,6 +30,8 @@ const server=http.createServer((req,res)=>{
  fs.createReadStream(path.join(dir,f)).pipe(res)
 })
 server.on('close',()=>visits.shutdown())
+server.on('close',closeR03)
+process.once('exit',closeR03)
 server.listen(Number(process.env.PORT||4173),'127.0.0.1',()=>{
  console.log('Axis · http://127.0.0.1:'+server.address().port)
  if(process.env.AXIS_SITE_ORIGIN)pairCode()

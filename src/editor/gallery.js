@@ -1,4 +1,5 @@
 export const gallery=[
+ ['Physical AI','r03-local','R03 · Visión y movimiento local','En la Línea 07, gira la caja y sigue el recorrido hasta el palé. Para ejecutar Cosmos y cuRobo, abre el editor local con GPU NVIDIA.','?demo=factory&panel=r03&play=0'],
  ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','physical.html?demo=mezcla'],
  ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],
  ['Fábrica','paseo','Paseo en primera persona','Haz clic para mirar con el ratón, camina con WASD y visita siete zonas de la nave.','?walk=1'],

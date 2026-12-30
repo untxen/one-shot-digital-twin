@@ -4,6 +4,16 @@
 
 [![Abrir Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/)
 
+### [R03 · Physical AI en la Línea 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
+
+En Windows, abre **Iniciar R03 local.cmd** y pulsa **Ejecutar**. El FANUC de la escena principal fotografía la caja de CV-03. Cosmos Reason2 2B la localiza, la profundidad simulada permite medir el giro y cuRobo calcula una trayectoria para los seis ejes. Prueba con un giro de **+18°** o de **−18°**. La línea amarilla muestra el plan y la turquesa, el recorrido de la herramienta.
+
+[![Plan de recogida de la caja girada en R03](examples/r03-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
+
+Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. La web pública permite explorar el editor y la captura. La inferencia y la planificación funcionan en el [editor local con GPU NVIDIA](tools/physical-ai/README.md). La primera instalación descarga los componentes. Durante el ciclo, la foto se procesa en el PC. Solo simulación.
+
+Built on NVIDIA Cosmos.
+
 ### [Physical AI · Cámara y robot](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
 
 Abre **Demos → Physical AI** y pulsa **Ejecutar flujo**. En [**Mezcla 50**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla), el Franka Panda fotografía 50 piezas con la cámara de la muñeca. Busca el marco azul más cercano al centro de la foto, gira la pinza para alinearla con el marco y lo lleva a la bandeja.
@@ -86,7 +96,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 63 demos. Esta página incluye 86 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 64 demos. Esta página incluye 87 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 

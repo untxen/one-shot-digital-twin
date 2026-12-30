@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<!-- FANUC M-710iC/50E SimReady asset © NVIDIA Corporation, CC BY 4.0
+     https://huggingface.co/datasets/nvidia/isaacsim-assets/tree/c74182d26508a5dcc5fffe8c0915d95f01a19947/fanuc_m710ic_50e
+     https://creativecommons.org/licenses/by/4.0/
+     Adapted from Easy Twin assets/plant/plant.bin. Joint origins and limits
+     converted to URDF, USD frame signs folded into J3, J4 and J6. Added R03's
+     vacuum TCP. Speed and effort fields are simulation parameters only.
+     No inverse dynamics, hardware control or endorsement by NVIDIA. -->
+<robot name="R03_FANUC_M710iC_50E">
+  <link name="robot_base"/>
+  <link name="J1_link"/>
+  <link name="J2_link"/>
+  <link name="J3_link"/>
+  <link name="J4_link"/>
+  <link name="J5_link"/>
+  <link name="J6_link"/>
+  <link name="tcp"/>
+  <joint name="J1" type="revolute">
+    <parent link="robot_base"/><child link="J1_link"/>
+    <origin xyz="0 0 0.565"/><axis xyz="0 0 1"/>
+    <limit lower="-3.141592654" upper="3.141592654" velocity="1.8" effort="100"/>
+  </joint>
+  <joint name="J2" type="revolute">
+    <parent link="J1_link"/><child link="J2_link"/>
+    <origin xyz="0.15 0 0"/><axis xyz="0 1 0"/>
+    <limit lower="-1.570796327" upper="2.356194490" velocity="1.8" effort="100"/>
+  </joint>
+  <joint name="J3" type="revolute">
+    <parent link="J2_link"/><child link="J3_link"/>
+    <origin xyz="0 0 0.87"/><axis xyz="0 -1 0"/>
+    <limit lower="-1.404990048" upper="3.577924700" velocity="1.8" effort="100"/>
+  </joint>
+  <joint name="J4" type="revolute">
+    <parent link="J3_link"/><child link="J4_link"/>
+    <origin xyz="0 0 0.17"/><axis xyz="-1 0 0"/>
+    <limit lower="-6.283185307" upper="6.283185307" velocity="2.5" effort="100"/>
+  </joint>
+  <joint name="J5" type="revolute">
+    <parent link="J4_link"/><child link="J5_link"/>
+    <origin xyz="1.016 0 0"/><axis xyz="0 0 1"/>
+    <limit lower="-3.316125579" upper="3.316125579" velocity="2.5" effort="100"/>
+  </joint>
+  <joint name="J6" type="revolute">
+    <parent link="J5_link"/><child link="J6_link"/>
+    <origin xyz="0 0 0.16"/><axis xyz="-1 0 0"/>
+    <limit lower="-6.283185307" upper="6.283185307" velocity="3.0" effort="100"/>
+  </joint>
+  <joint name="tool" type="fixed">
+    <parent link="J6_link"/><child link="tcp"/>
+    <origin xyz="0.383 0 0"/>
+  </joint>
+</robot>

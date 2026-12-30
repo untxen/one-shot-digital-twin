@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "physical": "node server/start-physical.mjs",
+    "r03": "node server/start-r03.mjs",
+    "test:r03": "node tests/factory/testr03.mjs && node --test tests/physical/r03.mjs",
     "test:physical": "node --test \"tests/physical/*.mjs\"",
     "build": "node scripts/build.mjs",
     "start": "node server/server.mjs",
