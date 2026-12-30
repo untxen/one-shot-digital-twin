@@ -1,4 +1,5 @@
 export const gallery=[
+ ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','physical.html?demo=mezcla'],
  ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],
  ['Fábrica','paseo','Paseo en primera persona','Haz clic para mirar con el ratón, camina con WASD y visita siete zonas de la nave.','?walk=1'],
  ['Fábrica','guia-voz','Guía de voz con Copilot','Pulsa V durante el paseo individual para preguntar por la máquina que miras. En el editor local puedes usar Codex o Claude Code.','?walk=1&guide=1'],
@@ -65,6 +66,7 @@ export const gallery=[
 const plain=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const searchIndex=gallery.map(([group,id,title,note])=>plain([
  group,id,title,note,
+ id==='physical-ai'?'mixed 50 camera pick and place robot cosmos copilot vision nvidia':'',
  group==='Seguridad'?'safety riesgo normativa':'',
  group==='Programación'?'automation':'',
  ({'flujo-persona':'workflow humanoide',workflow:'workflow ST',alcance:'radio fanuc reach',transporte:'conveyor cinta',catalogo:'nvidia catálogo hugging face',agua:'líquido',protocolos:'comunicaciones OPCUA',visita:'multijugador compartir webrtc'})[id]||''

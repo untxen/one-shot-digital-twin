@@ -74,4 +74,5 @@ const result=await build({metafile:true,entryPoints:['src/editor/main.js','src/o
 for(const name of readdirSync('dist')){
  if(/^part-[A-Z0-9]{8}\.js$/.test(name)&&!Object.hasOwn(result.metafile.outputs,'dist/'+name))unlinkSync('dist/'+name)
 }
+await import('./build-physical.mjs')
 

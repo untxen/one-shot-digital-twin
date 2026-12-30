@@ -802,5 +802,7 @@ footer #viewportFPS.active{background:#60d7a211;border-color:#60d7a21f;color:#89
 footer #viewportFPS.active b{color:#dcfff0}
 footer #stats,footer #units{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 footer #engine,footer #gpu{flex:none;white-space:nowrap}
+footer #language{flex:none;width:auto;height:22px;border:1px solid #484950;background:#26272d;color:#e5e6e9;font-size:12px;padding:0 6px;border-radius:5px;cursor:pointer}
+@media(max-width:600px){footer #units{display:none}}
 @media(max-width:1280px){footer .hints{display:none}}
 @media(max-width:480px){footer{gap:6px;padding:0 8px}footer #engine{flex:0 1 auto;min-width:0;overflow:hidden}}

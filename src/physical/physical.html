@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physical AI · Easy Twin</title>
+<link rel="icon" href="axis.svg"><link rel="stylesheet" href="physical.css">
+</head>
+<body>
+<header>
+ <a href="./index.html" target="_blank" rel="noopener" title="Abrir el editor Easy Twin de esta copia"><img src="axis.svg" width="30" height="30" alt="">Easy Twin</a>
+ <span class="slash">/</span><h1>Physical AI</h1>
+ <nav aria-label="Elegir demo"><a id="color" href="./physical.html">Por color</a><a id="formas" href="./physical.html?demo=formas">Por forma</a><a id="mezcla" href="./physical.html?demo=mezcla">Mezcla 50</a></nav>
+ <div class="grow"></div>
+ <select id="lang" data-edit aria-label="Idioma / Language" title="Idioma / Language"><option value="es">Español</option><option value="en">English</option></select>
+ <button id="help" class="icon" title="Guía de la demo"><i data-icon="CircleHelp"></i></button>
+ <div class="rule"></div>
+ <button id="reset" title="Restablecer mesa y robot"><i data-icon="RotateCcw"></i><span>Reiniciar</span></button>
+ <button id="run" class="primary" disabled><i data-icon="Play"></i>Ejecutar flujo</button>
+</header>
+<main>
+ <section id="workspace">
+  <div id="viewport" aria-label="Simulación 3D del robot Franka Panda">
+   <div id="loading">Cargando la celda…</div>
+   <div class="overlay tl"><div class="eyebrow"><span class="dot"></span>SIMULACIÓN</div>
+    <div class="model">Franka Panda</div>
+   </div>
+   <div class="overlay tr cluster">
+    <select id="angle" aria-label="Vista 3D"><option value="general">Perspectiva</option><option value="top">Superior</option><option value="tool">Pinza</option></select>
+    <button id="home" class="icon" title="Encuadrar robot"><i data-icon="Scan"></i></button>
+    <button id="cone" class="icon" title="Mostrar campo de visión de la D405" aria-pressed="false"><i data-icon="ScanEye"></i></button>
+    <button id="expand" class="icon" title="Ampliar visor"><i data-icon="Maximize"></i></button>
+   </div>
+   <svg class="overlay bl" id="axes" viewBox="0 0 90 90" aria-label="Orientación de cámara"></svg>
+   <button id="shuffle" class="overlay br ghost" data-edit><i data-icon="Shuffle"></i>Mezclar piezas</button>
+   <div id="route" class="overlay" hidden></div>
+   <div id="toast" role="status" hidden></div>
+  </div>
+  <div class="readout"><i data-icon="Crosshair"></i><strong>TCP</strong><span id="xyz"></span><span class="grow"></span><i data-icon="PackageOpen"></i><span id="count">Bandeja 0/3</span></div>
+ </section>
+ <aside>
+  <section class="camera">
+   <div class="row heading"><i data-icon="Video"></i><h2>Cámara de muñeca</h2><div class="grow"></div>
+    <button id="settings" title="Configurar cámara" class="icon" data-edit><i data-icon="Settings2"></i></button>
+   </div>
+   <div class="monitor" id="monitor">
+    <canvas id="feed" width="640" height="480" aria-label="Imagen en directo de la D405"></canvas>
+    <img id="frame" hidden alt="Foto tomada por la D405">
+    <button id="live" class="badge" title="Alternar entre directo y última foto"><span class="dot"></span>EN VIVO</button>
+    <button id="zoom" class="icon" title="Ampliar imagen"><i data-icon="Maximize2"></i></button>
+    <span id="stamp">D405 &nbsp; 640 × 480</span>
+   </div>
+   <div class="row tools">
+    <button id="shoot" data-edit><i data-icon="Camera"></i>Tomar foto</button>
+    <button id="photos" title="Ver fotos de esta sesión"><i data-icon="Images"></i><span id="num">0</span></button>
+    <button id="save" class="icon" title="Descargar foto sin etiquetas" disabled><i data-icon="Download"></i></button>
+   </div>
+  </section>
+  <section class="copilot">
+   <div class="row heading"><i class="violet" data-icon="Sparkles"></i><h2>Copilot</h2><span class="grow"></span>
+    <select id="engine" title="Motor del nodo Copilot" aria-label="Motor del nodo Copilot" data-edit><option value="codex">Codex</option><option value="nvidia">NVIDIA</option><option value="remote">Otro servidor</option><option value="local">Visión local</option></select>
+    <button id="config" class="icon" title="Configurar modelo" data-edit><i data-icon="Settings2"></i></button>
+   </div>
+   <label for="prompt" id="promptLabel">Prompt del nodo</label>
+   <textarea id="prompt" maxlength="1600" rows="3" spellcheck="false" data-edit></textarea>
+   <div id="examples" class="row"></div>
+   <button id="analyze" class="wide" data-edit><i data-icon="Send"></i><span>Capturar y analizar</span></button>
+   <p id="privacy">Codex recibe la foto numerada y el prompt.</p>
+   <div id="answer" hidden aria-live="polite"></div>
+  </section>
+ </aside>
+ <section id="workflow">
+  <div class="row workhead">
+   <i data-icon="Workflow"></i><h2>Flujo</h2><span class="rule"></span>
+   <button id="add" data-edit><i data-icon="Plus"></i>Añadir nodo</button>
+   <button id="files" class="icon" title="Plantillas, importar y exportar" data-edit><i data-icon="FolderOpen"></i></button>
+   <input type="file" id="import" accept=".json" hidden>
+   <span class="grow"></span>
+   <span id="status" role="status">Preparado</span>
+   <select id="speed" title="Velocidad de movimiento" aria-label="Velocidad"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+   <button id="step" title="Ejecutar un solo nodo"><i data-icon="StepForward"></i><span>Paso a paso</span></button>
+   <button id="stop" class="icon" title="Detener ejecución" disabled><i data-icon="Square"></i></button>
+  </div>
+  <div id="track"><div id="nodes"></div></div>
+ </section>
+</main>
+<dialog id="modal"><div class="row"><h2 id="modalTitle"></h2><span class="grow"></span><button id="close" class="icon" title="Cerrar"><i data-icon="X"></i></button></div><div id="content"></div></dialog>
+<script type="module" src="physical.js"></script>
+</body></html>

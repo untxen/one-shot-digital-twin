@@ -126,8 +126,10 @@ export function findCli(name){
  return null
 }
 export class Codex {
- constructor(tools,call,emit,walk=false,safety=false){
+ constructor(tools,call,emit,walk=false,safety=false,isolatedTask=null){
   this.walk=walk;this.safety=safety
+  // Only trusted, tool-free callers can override the task, never an HTTP ask payload.
+  this.isolatedTask=safety?isolatedTask:null
   this.tools=tools;this.call=call;this.emit=emit
   this.seq=0;this.pending=new Map();this.models=[]
  }
@@ -204,12 +206,13 @@ export class Codex {
     const features={apps:false,plugins:false,multi_agent:false}
     if(this.safety)Object.assign(features,{shell_tool:false,hooks:false,memories:false,image_generation:false,browser_use:false})
     const r=await this.request('thread/start',{model,cwd:this.dir,environments:[],ephemeral:true,sandbox:'read-only',approvalPolicy:'never',
-     developerInstructions:roleInstructions(this.walk,this.safety),dynamicTools:this.safety?[]:this.tools.map(t=>({...t,type:'function'})),
+     developerInstructions:this.isolatedTask?.instructions??roleInstructions(this.walk,this.safety),dynamicTools:this.safety?[]:this.tools.map(t=>({...t,type:'function'})),
      ...(this.safety?{allowProviderModelFallback:false,selectedCapabilityRoots:[]}:{}),config:{web_search:'disabled',features,mcp_servers:{}}})
     this.thread=r.thread.id
    }
    if(this.stopping){this.running=false;this.emit({type:'done',stopped:true});return}
-   const r=await this.request('turn/start',{threadId:this.thread,model,effort:effort||choice.effort,environments:[],input})
+   const r=await this.request('turn/start',{threadId:this.thread,model,effort:effort||choice.effort,environments:[],input,
+    ...(this.isolatedTask?{outputSchema:this.isolatedTask.schema}:{})})
    if(this.running){this.turn=r.turn.id;if(this.stopping)await this.stop()}
   }catch(e){this.running=false;throw e}
  }

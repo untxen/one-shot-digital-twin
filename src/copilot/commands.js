@@ -117,6 +117,7 @@ command('timeline.set','Línea de tiempo',{rate:'num',frame:'num',end:'int',fps:
 command('render.live','Rayos en tiempo real',{enabled:'!bool'},{enabled:true},'Reflejos y contacto en espacio de pantalla con resolución adaptativa. Requiere WebGL 2.','ScanLine')
 command('render.start','Renderizar',{engine:'cpu|gpu',width:'int',quality:'draft|normal|fine'},{engine:'cpu',width:640,quality:'normal'},'CPU de 240 a 1920 px. GPU hasta 1280 px con límite por calidad. Para PNG usa ui.action savetrace y después exittrace.','Eclipse')
 command('camera.set','Cámara',{...pt,target:'vec',id:'text',projection:'perspective|ortho'},{position:[4,-4,3],target:[0,0,1]},'Usa id para una cámara de escena.','Video')
+command('camera.capture','Tomar foto',{id:'text',fov:'angle'}, {},'Usa id, la cámara seleccionada o la vista actual. fov ajusta el ángulo vertical de 1 a 90 grados. Guarda el resultado como foto para leer $foto.handle, $foto.camera o $foto.frame. Solo se conserva la última imagen en esta pestaña.','Camera')
 command('catalog.categories','Categorías SimReady',{category:'text'}, {},'Enumera las subcategorías de NVIDIA. Sin category devuelve las raíces.','Folders')
 command('catalog.search','Buscar en SimReady',{query:'text',category:'text',page:'int'},{query:'Brazo'},'Página desde 1. Usa el id obtenido de catalog.categories como category.','Search')
 command('catalog.add','Insertar SimReady',{index:'!int',position:'vec'},{index:1},'Índice devuelto por la última búsqueda desde 1.','Boxes')
@@ -137,6 +138,7 @@ const types={ids:x=>list(x,types.int),points:x=>list(x,types.vec),triangles:x=>l
 export function check(name,p,vars=false){
  if(!Object.hasOwn(catalog,name))throw Error('Comando desconocido · '+name)
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Usa un objeto JSON.')
+ if(name==='camera.capture'&&p.fov<1)throw Error('El ángulo vertical debe ser de 1 a 90 grados.')
  if(name==='light.studio')if(p.ceiling>3||p.ceilingK<2700||p.ceilingK>6500)throw Error('Luminarias de 0 a 3 y temperatura de 2700 a 6500 K.')
  const fields=catalog[name].fields
  for(const k of Object.keys(p))if(!Object.hasOwn(fields,k))throw Error('Parámetro desconocido · '+k)
