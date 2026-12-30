@@ -16,6 +16,7 @@ import {mountR03} from '../physical/r03-ui.js'
 import {mountStations} from '../physical/station-panel.js'
 import {mountPandas,pandaModes} from '../physical/panda-panel.js'
 import {mountTools} from '../physical/end-tools.js'
+import {lookupTool} from '../catalog/effectors.js'
 let endTools
 import {mountRecorder} from '../rendering/record-panel.js'
 import {compatibility,compatibilityPanel} from '../openusd/compatibility.js'
@@ -495,7 +496,7 @@ function inspector(){
  let html=`<div class="name">${objIcon(o)}<input id="objname" aria-label="Nombre del objeto" value="${esc(label(o))}"><span class="badge" title="${esc(kind(o))}">${esc(j?'Joint':kind(o))}</span></div>`
  html+=endTools?.info(o)||''
  if(u.pandaCell)html+=block('panda','Panda · Physical AI',
-  '<div class="info">D405 · 640 × 480</div>'+
+  '<div id="pandaToolState" translate="no" role="status"></div><div class="info">D405 · 640 × 480</div>'+
   '<canvas id="pandaFeed" aria-label="Cámara de muñeca del Panda" width="320" height="240" style="width:100%"></canvas>'+
   '<img id="pandaPhoto" alt="Cámara de muñeca del Panda" style="width:100%" hidden>'+
   act('openPanda','Abrir flujo Panda','Workflow','wide')+
@@ -615,7 +616,7 @@ async function openPanda(mode,tool,detail=tool==='flex'){
  try{
   await pandaUI.open(mode)
   toolState()
-  if(sel?.userData.pandaCell&&['flex','vacuum','hand-e'].includes(tool))await pandaUI.change(sel,tool)
+  if(sel?.userData.pandaCell&&(['flex','vacuum'].includes(tool)||lookupTool(tool)))await pandaUI.change(sel,tool)
   if(sel?.userData.pandaCell&&detail)pandaUI.followTool()
  }catch(e){error(e)}
 }
@@ -2328,7 +2329,7 @@ try{
  softUI=mountSoftBodies({...components,$,icon,esc,select,edit,prepare:prepareComponent})
  stationUI=mountStations({...components,objects:()=>map})
  pandaUI=mountPandas({...components,$,objects:()=>map,select,edit,flow:flowUI,prepare(){prepareComponent();softUI.close()}})
- endTools=mountTools({...components,objects:()=>map,select,dialog,modal,icon,esc,edit,panda:pandaUI,flow:flowUI,addPanda:choosePanda,activeR03:()=>r03UI?.active,reopen:()=>stationUI.ready().then(()=>r03UI.open())})
+ endTools=mountTools({...components,objects:()=>map,select,dialog,modal,icon,esc,edit,panda:pandaUI,station:stationUI,flow:flowUI,addPanda:choosePanda,activeR03:()=>r03UI?.active,reopen:()=>stationUI.ready().then(()=>r03UI.open())})
  endTools.refresh()
  if(sel)inspector()
  r03UI=mountR03({$,icon,esc,flow:flowUI,view,notice,tools:()=>endTools.open(),

@@ -1,7 +1,7 @@
 import {PXR} from '@openusd-wasm/pxr'
 import {extractUSDSceneData} from '@openusd-wasm/three-loader'
 import {boxFields,conveyorFields} from '../factory/logistics/conveyor.js'
-const root='/tmp/axis/'
+let toolRuntime,toolIndex=0
 // The Three loader expands triangles for per-corner attributes. Store the
 // original, indexed USD points once per key, never one copy per triangle.
 const liquidBudget=45*1024*1024
@@ -42,7 +42,17 @@ function readLiquid(pxr,obj,path,budget){
  }finally{points.delete()}
 }
 export async function processUSD({files,path,op,variants=[]}){
- const pxr=await new PXR().load()
+ const tool=op==='tool'
+ // OpenUSD WASM 0.0.17 obtains its native thread count directly from the
+ // worker navigator. Running several TBB tasks while expanding instances
+ // can crash the renderer on high-core-count hosts. Use one compute thread
+ // inside this dedicated tool worker only, never on the editor's navigator.
+ if(tool&&!toolRuntime&&typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)
+  Object.defineProperty(self.navigator,'hardwareConcurrency',{value:1,configurable:true})
+ const pxr=await (tool?(toolRuntime??=new PXR().load()):new PXR().load())
+ // Prevent a previously composed Sdf layer with the same filename from
+ // being reused in another tool. Virtual files are released after reading.
+ const root=tool?'/tmp/tool-'+(++toolIndex)+'/':'/tmp/axis/'
  pxr.FS.mkdirp(root)
  for(const [key,data] of Object.entries(files)){
   if(key.split('/').includes('..')||key.startsWith('/'))throw Error('Ruta inválida')
@@ -52,6 +62,22 @@ export async function processUSD({files,path,op,variants=[]}){
  }
  const s=pxr.Usd.Stage.Open(root+path)
  if(!s?.IsValid())throw Error('OpenUSD no pudo abrir '+path+'. Revisa la sintaxis y los archivos de referencia.')
+ if(op==='tool'){
+  // Traverse() treats instances as leaves. Expose their original descendants,
+  // including nested UsdPreviewSurface shaders, in this transient stage only.
+  // The downloaded USD layers are never saved or rewritten.
+  for(;;){
+   const prims=s.Traverse()
+   let expanded=false
+   try{
+    for(const p of prims)if(p.IsInstance()){
+     if(!p.SetMetadata('instanceable',false))throw Error('Cannot expand an OpenUSD instance.')
+     expanded=true
+    }
+   }finally{for(const p of prims)p.delete()}
+   if(!expanded)break
+  }
+ }
  if(op==='flat'||op==='binary'){
   const text=s.ExportToString(false).replaceAll('@'+root,'@./')
   if(op==='flat')return text
@@ -64,12 +90,22 @@ export async function processUSD({files,path,op,variants=[]}){
   if(p.IsValid())p.GetVariantSets().GetVariantSet(v.setName).SetVariantSelection(v.selection)
  }
  const data=extractUSDSceneData(pxr,s,{sourcePath:path,rootLayerIdentifier:path})
+ // SimReady materials can contain several surface shaders. Keep the actual
+ // universal terminal so the renderer does not select the MDL node by name.
+ if(op==='tool')for(const material of data.materials){
+  const key=new pxr.Sdf.Path(material.path)
+  const prim=s.GetPrimAtPath(key),surface=prim.GetAttribute('outputs:surface')
+  const links=surface.IsValid()?surface.GetConnections():[]
+  if(links.length)material.outputs={'outputs:surface.connect':links.map(p=>p.GetString())}
+  for(const p of links)p.delete()
+  surface.delete();prim.delete();key.delete()
+ }
  const pseudoRoot=s.GetPseudoRoot()
  data.unit=Number(pseudoRoot.GetMetadata('metersPerUnit'))||.01
  data.stageMetadata=Object.fromEntries(['defaultPrim','upAxis','metersPerUnit','startTimeCode','endTimeCode','timeCodesPerSecond','framesPerSecond']
   .filter(key=>pseudoRoot.HasAuthoredMetadata(key)).map(key=>[key,pseudoRoot.GetMetadata(key)]))
  pseudoRoot.delete()
- const layers=s.GetUsedLayers().filter(l=>!l.IsAnonymous())
+ const allLayers=s.GetUsedLayers(),layers=allLayers.filter(l=>!l.IsAnonymous())
  data.layers=layers.map(l=>l.GetIdentifier().replace(root,''))
  data.missing=[]
  for(const l of layers){
@@ -85,6 +121,17 @@ export async function processUSD({files,path,op,variants=[]}){
   if(obj.IsValid()){
    if(obj.HasAuthoredMetadata('displayName'))p.label=obj.GetMetadata('displayName')
    p.apis=obj.GetAppliedSchemas()
+   // Keep author-provided guides in the hierarchy for contact tests.
+   // USD collision guides are excluded from the visible product geometry.
+   if(tool){
+    const purpose=obj.GetAttribute('purpose')
+    try{
+     if(purpose.IsValid()){
+      const time=pxr.Usd.TimeCode.Default()
+      try{if(purpose.Get(time)==='guide')p.visibility='invisible'}finally{time.delete()}
+     }
+    }finally{purpose.delete()}
+   }
    if(p.typeName==='Mesh'){
     try{
      const clip=readLiquid(pxr,obj,p.path,remaining)
@@ -105,7 +152,7 @@ export async function processUSD({files,path,op,variants=[]}){
       if(!tag.IsValid())continue
       const value=tag.Get(pxr.Usd.TimeCode.Default())
       if(key==='fanucStation')p.aiStation=value===1
-      else if(typeof value==='string'&&value.length<=1024)p[key]=value
+      else if(typeof value==='string'&&value.length<=(key==='endTool'?2100:1024))p[key]=value
      }finally{tag.delete()}
     }
    }
@@ -116,6 +163,21 @@ export async function processUSD({files,path,op,variants=[]}){
    }
   }
   obj.delete()
+ }
+ if(tool){
+  for(const layer of allLayers)layer.delete()
+  s.delete()
+  const dirs=new Set()
+  for(const key of Object.keys(files)){
+   pxr.FS.deleteFile(root+key)
+   let dir=key
+   while(dir.includes('/')){
+    dir=dir.slice(0,dir.lastIndexOf('/'))
+    dirs.add(dir)
+   }
+  }
+  for(const dir of [...dirs].sort((a,b)=>b.length-a.length))pxr.FS.deleteDir(root+dir)
+  pxr.FS.deleteDir(root.slice(0,-1))
  }
  return data
 }

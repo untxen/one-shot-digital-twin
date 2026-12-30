@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {applyVacuum} from './vacuum-head.js'
+import {lookupTool} from '../catalog/effectors.js'
 
 const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
 const load=async()=>(await import('./station.js')).createStation()
@@ -65,7 +66,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
   if(!entry.anchor)return
   const tool=marker.userData.endTool||'pad4'
   if(entry.tool!==tool){
-   applyVacuum(entry.model.root.getObjectByName('R03_Descarga_FANUC_M710iC_50E'),tool)
+   applyVacuum(entry.model.root.getObjectByName('R03_Descarga_FANUC_M710iC_50E'),lookupTool(tool)?'empty':tool)
    entry.tool=tool
    view.invalidate()
   }
@@ -179,6 +180,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
   }
   const entry=entries.get(marker)
   if(!entry?.model)throw Error(entry?.failed?failed():loading())
+  if(lookupTool(marker.userData.endTool))throw Error(tr('R03 necesita el cabezal de ventosas calibrado para cuRobo.','R03 needs the suction head calibrated for cuRobo.'))
   sync(marker,entry)
   if(!entry.anchor.visible)throw Error(tr('Muestra la estación FANUC primero.','Show the FANUC station first.'))
   if(!metric(entry.anchor.matrix,doc().unit))throw Error(tr('Restablece la escala original de la estación FANUC y de sus grupos.','Restore the original scale of the FANUC station and its parent groups.'))
@@ -200,5 +202,6 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
   }
   return selected
  }
- return {insert,refresh,reset,tick,pick,ready,acquire,get active(){return active}}
+ const wrist=marker=>entries.get(marker)?.model?.root.getObjectByName('J6_link')
+ return {insert,refresh,reset,tick,pick,ready,acquire,wrist,get active(){return active}}
 }

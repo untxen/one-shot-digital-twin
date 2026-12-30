@@ -43,14 +43,24 @@ Pulsa **Ejecutar un paso** hasta llegar a **Panda · Calcular movimiento**. Revi
 
 ### [Catálogo de herramientas del robot](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
 
-Selecciona el robot y pulsa **Cambiar** en **Propiedades → Herramienta del robot**. Elige la herramienta compatible y pulsa **Montar herramienta**. También puedes abrir **Física → Herramientas del robot** y elegir el robot en la lista.
+Selecciona el robot y pulsa **Propiedades → Herramienta del robot → Cambiar**. Al abrir el catálogo, el editor consulta **SimReady Central**. Si aparece una pinza nueva, puedes buscarla por nombre o filtrar por publicador y pulsar **Montar herramienta**. El botón de actualizar repite la búsqueda sin salir de la escena. El proyecto conserva la revisión elegida.
 
-[![Catálogo del Panda con cuatro herramientas y la pinza flexible seleccionada](examples/herramientas-robot.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
+[![Catálogo de efectores de SimReady Central con la Robotiq 2F-140 seleccionada](examples/herramientas-robot.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
+
+El visor abre el **USD original a tamaño real**. La ficha enlaza la fuente y el paquete. El montaje y el agarre tienen requisitos distintos. Puedes colocar una herramienta nueva en la brida y orientar su punta. Para recoger piezas, el Panda comprueba que dispone de un controlador compatible, apertura suficiente y contacto con la pieza.
+
+**Prueba el reconocimiento automático.** Abre el [Panda con Franka Hand](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&detail=1&tool=simready:auto:0:frankarobotics/simready-assets/89b84c2e10b49f2ed5b056e08164ece2cfe0fb94/franka_hand/simready_usd/franka_hand.usda) y pulsa **Ejecutar**. El editor descarga la pinza del publicador, detecta las dos correderas opuestas en el USD y comprueba su recorrido. También puedes buscar **OnRobot 2FG7** en la bandeja de formas. En la bandeja de mezcla, esa pinza no llega a cerrar sobre piezas de 17 mm.
+
+[![Franka Hand reconocida por sus articulaciones y recogiendo un marco en el Panda](examples/franka-hand.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&detail=1&tool=simready:auto:0:frankarobotics/simready-assets/89b84c2e10b49f2ed5b056e08164ece2cfe0fb94/franka_hand/simready_usd/franka_hand.usda)
+
+| [**Robotiq 2F-85 · Recogida**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=2f-85&detail=1) | [**OnRobot RG2 · Montaje desde SimReady Central**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog) |
+| --- | --- |
+| [![Panda con una Robotiq 2F-85 levantando un marco](examples/robotiq-2f-85.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=2f-85&detail=1) | [![OnRobot RG2 descargada del catálogo y montada en la muñeca del Panda](examples/onrobot-rg2.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog) |
 
 | [**Pinza flexible**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1) | [**Robotiq Hand-E**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1) |
 | --- | --- |
 | [![Dedos flexibles cerrados sobre un anillo](examples/pinza-flexible.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1) | [![Hand-E de NVIDIA SimReady levantando un marco](examples/robotiq-hand-e.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1) |
-| Los dedos se ajustan a la superficie de la pieza al cerrar. | Malla adaptada del [paquete de NVIDIA](assets/nvidia/NOTICE.md#robotiq-hand-e), con dos correderas móviles. |
+| Los dedos de la pinza de Easy Twin se ajustan al contorno al cerrar. | El [paquete original de NVIDIA](assets/nvidia/NOTICE.md#efectores-finales-de-simready-central) tiene una apertura de 50 mm. Para los cubos de 54 mm, elige una 2F. |
 
 Pulsa **Ejecutar** y usa **Seguir la pinza** para alternar entre el conjunto y un primer plano. El Panda también admite la pinza paralela y la ventosa doble. En R03 puedes alternar entre cuatro y seis ventosas. Para automatizar un cambio del Panda, inserta **Panda · Cambiar herramienta** antes de la foto. Consulta los [límites de la simulación](docs/LEEME.md#herramientas-del-robot).
 
@@ -134,7 +144,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 68 demos. Esta página incluye 94 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 68 demos. Esta página incluye 97 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 

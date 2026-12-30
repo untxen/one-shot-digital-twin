@@ -5,6 +5,7 @@ import {writeLight} from '../rendering/lighting.js'
 import {previewMaps} from '../rendering/surfaces.js'
 import {isaacBelt} from './isaac-belts.js'
 import {zipSync,strToU8} from 'fflate'
+import {isTool} from '../catalog/effectors.js'
 const num=n=>Number.isFinite(n)?Number(n.toPrecision(8)):0
 const tuple=a=>'('+a.map(num).join(', ')+')'
 const str=s=>JSON.stringify(s)
@@ -305,7 +306,7 @@ export function* stageParts(doc,overlay=!!doc.source||!!doc.packages?.size,textu
   // Store editable settings only. Unchanged markers inherit from the source
   // layer, and an explicit block prevents a removed marker from reappearing.
   if(u.endTool||u.originalEndTool){
-   const tool=['parallel','flex','vacuum','hand-e','pad4','pad6'].includes(u.endTool)?u.endTool:undefined
+   const tool=isTool(u.endTool)?u.endTool:undefined
    if(tool!==(orig?u.originalEndTool:undefined))attributes.push('custom string easyTwin:endTool = '+(tool?str(tool):'None'))
   }
   if(u.softBody||u.aiStation||u.pandaCell||u.softOriginal||u.stationOriginal||u.pandaOriginal){

@@ -6,6 +6,7 @@ const src=[
  'src/editor/main.js',
  'src/physical/r03-ui.js',
  'src/physical/end-tools.js',
+ 'src/physical/effector-picker.js',
  'src/physics/soft/panel.js',
  'src/automation/flows/flow-results.js',
  'src/rendering/record-panel.js',

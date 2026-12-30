@@ -14,11 +14,15 @@ Se extrajo la carcasa `left__wrist_camera_link/d405/d405` y se cambió su sistem
 
 El nodo `d405` conserva como metadatos los parámetros del [sensor RGB original](https://huggingface.co/datasets/frankarobotics/simready-assets/blob/cdef063bb9babe2c430c84a0611a5e7b011f56e2/fr3_duo_vision_manipulation_kit/simready_usd/payloads/sensors.usda). La resolución es 640 × 480 y la relación entre apertura vertical y distancia focal da un campo de visión vertical de 62,689°. El visor genera la imagen RGB mediante una cámara virtual. El GLB no reproduce la electrónica, la profundidad estéreo ni la calibración de una cámara física concreta.
 
-## Robotiq Hand-E
+## Efectores finales de SimReady Central
 
-La [Hand-E de Robotiq, publicada por NVIDIA en Isaac Sim Assets](https://huggingface.co/datasets/nvidia/isaacsim-assets/tree/c74182d26508a5dcc5fffe8c0915d95f01a19947/robotiq_hand_e_robotiq_hand_e_base), procede del paquete SimReady 1.0.1 bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `hand-e.glb` es una adaptación de visualización con materiales simplificados y dos correderas móviles. El editor ajusta el montaje y la apertura a la escena. No reproduce los límites de una Hand-E física. Para reconstruirla, ejecuta `python convert_hand_e.py RUTA_DEL_PAQUETE` en esta carpeta con las dependencias indicadas debajo.
+El catálogo usa los USD originales. El [inventario de NVIDIA](effectors/README.md) enumera los autores, las revisiones, las licencias y el procedimiento de verificación. Los paquetes obtenidos en directo en SimReady Central conservan la revisión del publicador. Cada tarjeta incluye un enlace a su fuente. Consulta la licencia de ese paquete antes de redistribuirlo.
 
-## Reproducir la conversión
+La aplicación compone las capas con OpenUSD y representa las mallas en Three.js. La iluminación y los materiales que se ven en el navegador dependen del soporte de los sombreadores. El movimiento de la pinza es cinemático. Los controladores web se ejecutan fuera del USD y no modifican los archivos originales.
+
+La [Hand-E de Robotiq](https://huggingface.co/datasets/nvidia/isaacsim-assets/tree/c74182d26508a5dcc5fffe8c0915d95f01a19947/robotiq_hand_e_robotiq_hand_e_base) se distribuye bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). En esta revisión, la pose inicial deja unos 50 mm entre las mordazas y los ejes locales de las juntas apuntan hacia fuera. El controlador interpreta los 25 mm de recorrido de cada corredera como cierre desde esa pose. Las 2F usan los pivotes y límites de las articulaciones del paquete.
+
+## Reproducir la conversión del brazo y la cámara
 
 La demo carga los dos archivos GLB directamente. Solo se necesita Python para regenerarlos. Se utilizó Python 3.12 con NumPy y `usd-core==25.11`. Descarga las dos carpetas de los paquetes enlazados, incluidas las dependencias de sus USD. Coloca `frankarobotics_frankapanda_franka` y `fr3_duo_vision_manipulation_kit` juntas en una carpeta de origen y ejecuta desde aquí el siguiente comando.
 

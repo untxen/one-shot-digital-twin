@@ -123,6 +123,8 @@ export function createR03Rig({doc,view,yawDeg=0,sensorFactory=makeSensor}){
  const robot=find('R03_Descarga_FANUC_M710iC_50E'),carton=find('Paquete_R03_Descarga_1')
  const pallet=find('Carga_R03'),belt=find('Cinta_paquetes')
  const wrist=robot?.getObjectByName('J6_link'),tcp=wrist?.getObjectByName('TCP')
+ if(wrist&&wrist.getObjectByName('Pad4')?.visible===false&&wrist.getObjectByName('Pad6')?.visible===false)
+  throw Error(t('Para usar cuRobo en R03, monta un cabezal de ventosas calibrado.','Mount a calibrated suction head to use cuRobo on R03.'))
  if(!doc.factory||!tcp||!carton||!pallet||!belt?.userData.conveyor||doc.unit!==1||doc.axis!=='Z')
   throw Error(t('Abre la Línea 07 con la estación R03.','Open Line 07 with the R03 station.'))
  if(leases.has(robot))throw Error(t('R03 está ocupado.','R03 is busy.'))

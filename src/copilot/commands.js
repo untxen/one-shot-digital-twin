@@ -1,3 +1,4 @@
+import {lookupTool} from '../catalog/effectors.js'
 const ref={id:'text'},pt={position:'vec'},pos={...pt,rotation:'vec',scale:'vec'}
 const joint={type:'revolute|prismatic|fixed|spherical',axis:'X|Y|Z',a:'text',b:'text',min:'num',max:'num',drive:'bool',enabled:'bool',target:'num',contact:'bool',pos0:'vec',pos1:'vec',align:'bool'}
 const light={color:'color',intensity:'pos',exposure:'ev',kelvin:'bool',temperature:'kelvin',shadow:'bool',angle:'angle',softness:'ratio',width:'size',height:'size',radius:'size',aim:'vec'}
@@ -134,7 +135,7 @@ for(const [k,n] of Object.entries({open:'Abrir editor',run:'Ejecutar flujo',step
 command('flow.wait','Esperar',{seconds:'!seconds'},{seconds:1},'Espera sin bloquear el visor.','Timer')
 command('station.add','Robot con IA (FANUC)',{}, {},'Añade una estación FANUC con cámara, caja y palé en el documento actual.','Bot')
 command('camera.analyze','Analizar foto con IA',{handle:'text',prompt:'!text',model:'cosmos|codex'},{prompt:'¿Qué ves en la imagen?',model:'cosmos'},'Analiza la última foto del editor con el modelo autorizado. La respuesta se guarda en response.','ScanEye')
-command('panda.tool','Panda · Cambiar herramienta',{tool:'!parallel|flex|vacuum|hand-e'},{tool:'flex'},'Cambia la herramienta antes de tomar la foto. La pinza debe estar vacía.','Grab')
+command('panda.tool','Panda · Cambiar herramienta',{tool:'!text'},{tool:'flex'},'Cambia la herramienta antes de tomar la foto. La pinza debe estar vacía.','Grab')
 command('panda.observe','Panda · Observar',{}, {},'Coloca el Panda en la pose de observación.','Bot')
 command('panda.capture','Panda · Tomar foto',{}, {},'Captura la imagen de la cámara de muñeca.','Camera')
 command('panda.analyze','Panda · Analizar con IA',{engine:'local|codex',prompt:'!text'},{engine:'local',prompt:'Localiza los marcos azules y elige primero el más cercano al centro.'},'Selecciona piezas según la foto y la instrucción.','ScanEye')
@@ -167,6 +168,7 @@ export function check(name,p,vars=false){
   const x=p[k],type=f.replace(/^!/,'')
   if(x===undefined&&!f.startsWith('!'))continue
   if(vars&&(typeof x==='string'&&x.startsWith('$')||type==='vec'&&Array.isArray(x)&&x.some(s=>typeof s==='string'&&s.startsWith('$'))))continue
+  if(name==='panda.tool'&&!['parallel','flex','vacuum'].includes(x)&&!lookupTool(x))throw Error('Panda · Herramienta no válida')
   if(!(type.includes('|')?type.split('|').includes(x):types[type](x)))throw Error(name+' · '+k+' requiere '+type)
  }
 }

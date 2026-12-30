@@ -1,0 +1,88 @@
+{
+  "hand-e": {
+    "folder": "robotiq_hand_e_robotiq_hand_e_base",
+    "root": "Robotiq_Hand_E_base.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "874b9cee87a603aa4c89978474d502527a96fdf0686deadbaff99e554c5120c0"
+  },
+  "2f-85": {
+    "folder": "robotiq_2f_85",
+    "root": "2F_85.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "f96fcb58f76e7d6bf9f07dba6f4cc945d8233af621a9ca57eb339144e2b6736f"
+  },
+  "2f-140": {
+    "folder": "robotiq_2f_140",
+    "root": "2F_140.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "e78ea335aa43f61b72a4d80e97bad07f4c2d297f5735a6b5c83f58ce76317862"
+  },
+  "egk-25": {
+    "folder": "schunk_egk_25_schunk_egk_25",
+    "root": "schunk_egk_25.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "38c634633adf0ed39a88f66364f3a185322028e229eeaa91ee037602593bfdd0"
+  },
+  "egu-50": {
+    "folder": "schunk_egu_50_schunk_egu_50",
+    "root": "schunk_egu_50.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "b9bd1dece364b658a2a7f0f81c5fb6f256e2a31e16ee45b362911810ed64ace9"
+  },
+  "ezu-35": {
+    "folder": "schunk_ezu_35_schunk_ezu_35",
+    "root": "schunk_ezu_35.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "cbfe47e9b5a5ae3f1404b4d3c6b74e63cff8d445c0a0d2203f5d71a83255b139"
+  },
+  "inspire-rh56": {
+    "folder": "inspirerobots_inspire_hand_rh56dfx_right_inspire_hand",
+    "root": "inspire_hand.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "e8a991790156b868e9eed12d1fb55dd71e69ee2953f7028ac55b93223a431645"
+  },
+  "ability-left-large": {
+    "folder": "psyonic_ability_hand_left_large",
+    "root": "ability_hand_left_large.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "e2b4010f7f3d3b323db9011f48a429a2d09cf6ca805d5aaa54332fe8eec1a014"
+  },
+  "ability-left-small": {
+    "folder": "psyonic_ability_hand_left_small",
+    "root": "ability_hand_left_small.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "a19905ed7d4949b2054bc69f3c9fd64126013b2558761a9bbf212e1d2e56fb69"
+  },
+  "ability-right-large": {
+    "folder": "psyonic_ability_hand_right_large",
+    "root": "ability_hand_right_large.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "5d6cbdb07ee5c921c2af5a7e7c543a24206d79972f81c594a993d45c173fd9ee"
+  },
+  "ability-right-small": {
+    "folder": "psyonic_ability_hand_right_small",
+    "root": "ability_hand_right_small.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "fe24ecf298496ec94ac5a11bc48d8e247a439a45f54dc2571d5b4d6f5da883f2"
+  },
+  "allegro": {
+    "folder": "wonikrobotics_allegrohand_allegro",
+    "root": "allegro.usda",
+    "license": "BSD-2-Clause",
+    "sha256": "3f1e2e2a838f6f7c00950c278d681d2c1fbaa706a5971d89e72a34f09e17c46b"
+  },
+  "svh-left": {
+    "folder": "schunk_svh_flat_l_svh_flat_l_v2",
+    "root": "svh-flat-l_v2.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "c2506bdfc1ecb081d80306a9a5e4b223f79629b9b8d54a5fe0da714327860d9a",
+    "remote": true
+  },
+  "svh-right": {
+    "folder": "schunk_svh_flat_r_svh_flat_r_v2",
+    "root": "svh-flat-r_v2.usda",
+    "license": "CC-BY-4.0",
+    "sha256": "6dcefed0d4e803d57dcb203aa6d2cd0de13b4cf4f7d00e2b2e59e824951af910",
+    "remote": true
+  }
+}

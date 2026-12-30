@@ -47,7 +47,7 @@ export function drawVacuum(id,box,cyl){
 }
 
 export function applyVacuum(robot,id='pad4'){
- if(id!=='pad4'&&id!=='pad6')return false
+ if(id!=='pad4'&&id!=='pad6'&&id!=='empty')return false
  const wrist=robot?.getObjectByName('J6_link')
  const four=wrist?.children.find(o=>o.name==='Pad4')
  const six=wrist?.children.find(o=>o.name==='Pad6')
