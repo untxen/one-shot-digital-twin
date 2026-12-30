@@ -109,6 +109,18 @@ Click **Pin curve**, change the material and compare compression, contact force 
 
 When you reopen the USD, Easy Twin rebuilds the tests and robot stations from saved markers and settings. Other viewers need to understand these custom attributes to recreate them.
 
+### Ambient occlusion
+
+Look under the pallets and between the cartons. Both images show the same frame and camera in Nova Cola.
+
+| [AO off](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&ao=0&lang=en) | [AO on](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&ao=1&lang=en) |
+| --- | --- |
+| [![Pallets and cartons without ambient occlusion](examples/ao-loads-off.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&ao=0&lang=en) | [![Contact shadows under the pallets and along carton seams](examples/ao-loads-on.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&ao=1&lang=en) |
+
+Open **AO** next to **RT** in any scene. **Strength** controls how dark the shadows get. **Contact radius** sets how far nearby surfaces can cast them. **Reset** restores the defaults of 100% and 35 cm. The editor remembers your settings in this browser.
+
+The viewport uses visible depth, so objects outside the frame cannot cast these contact shadows. CPU image renders trace short rays into the scene. The GPU path tracer calculates indirect light directly. Wireframe mode and robot sensor images stay unchanged.
+
 ### Snap a lid to a tube
 
 [![A moving lid, a hollow tube and a preview of the fit](examples/snap-objects.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=snap&lang=en)
@@ -129,7 +141,7 @@ The editor opens in English. Use the footer selector to remember a different lan
 
 [![All tools grouped by task in the editor](examples/workspace-tools.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en)
 
-The **Quick guide** introduces the editor in 34 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
+The **Quick guide** introduces the editor in 35 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
 
 Click **Demos** next to **Factory** in the top bar and search by name or topic, such as `R02`. The **Safety** category groups reviews, findings and robot reach envelopes. Choose **Safety review** on the workspace toolbar to [locate a finding on the palletizer](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en) and download a preliminary report.
 
@@ -192,7 +204,7 @@ The plant gives 36 pallets, 159 cartons and 48 bottles individual placements tha
 
 During each **50-second simulation cycle**, four FANUC M-710iC/50E robots and one Addverb Syncro10 cobot coordinate 30 axes. Three MiR 100 robots travel through the plant. Production follows programmed routes. Rapier calculates contact between loose loads.
 
-[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 71 demos. This page includes 111 screenshots and an animated GIF, with links to the views and guides.
+[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 72 demos. This page includes 113 screenshots and an animated GIF, with links to the views and guides.
 
 The factory starts at **0.45×** speed. Open the **fps** menu on the timeline and choose 0.25×, 0.45×, 1× or 2×. The **¼×** button in a process panel slows the current speed by another factor of four. **Impact** has its own speed control.
 

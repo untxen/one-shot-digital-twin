@@ -2,6 +2,7 @@
 export const galleryEnglish={
  'shipping-loads':['Pallets at shipping','Compare pallet angles and find the carton hanging over the edge of a stack.'],
  'pet-outfeed':['Bottles at the outfeed','Look at label orientation and bottle spacing. Press Space to follow the conveyor.'],
+ 'ao-loads-on':['Ambient occlusion','Use AO to compare the shadows between cartons and under the pallets.'],
  'snap-objects':['Snap a lid to a tube','Pick a center or rim point. Preview the fit before applying the snap.'],
  'pinza-flexible':['Flexible gripper','Watch the fingers wrap around the ring. Swap the tool in Properties.'],
  'apilado-cajas':['Carton stack','Stack up to six cartons and measure the permanent crease in the bottom one.'],

@@ -10,6 +10,7 @@ import {dispatchPanel} from '../factory/logistics/dispatch.js'
 import {mountWalk} from '../visits/walk.js'
 import {onboarding,firstVisit} from './onboarding.js'
 import {mountWorkspace} from './workspace.js'
+import {mountAmbient} from './ambient-panel.js'
 import {snapPanel} from './snap-panel.js'
 import {lidAndTube} from './snap-parts.js'
 import {displayName as label,markSample,sampleFile} from './scene-names.js'
@@ -84,7 +85,7 @@ const arr=o=>{let a=[];o.traverse(c=>{if(c!==o)a.push(c)});return a}
 const vec=v=>new T.Vector3().fromArray(v)
 const pose=o=>({p:o.position.toArray(),q:o.quaternion.toArray(),s:o.scale.toArray()})
 function applyPose(o,a){o.position.fromArray(a.p);o.quaternion.fromArray(a.q);o.scale.fromArray(a.s)}
-let doc,sel,view,snapUI,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
+let doc,sel,view,snapUI,toggleAmbient,treeMode='tree',filter='',linked=false,stack=[],future=[],bookmark,revision=0,saved=0,counter=0,expanded=new Set(),sections=new Set(),frame=0,play=false,loop=true,sim=null,lib='swatches',mixer,playingClips=[],busy=false,trace=null
 let safetyUI,wiringUI,domes,recordUI,photoUI,r03UI,softUI,stationUI,pandaUI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
 let chosen=new Set(),rangeStart,robots,stationBefore
@@ -169,7 +170,7 @@ function menus(a){
  Archivo:[['new','Nueva escena','FilePlus2','Ctrl+N'],['open','Abrir archivos…','FolderOpen','Ctrl+O'],['folder','Abrir carpeta…','FolderTree'],['wiring','Cableado eléctrico · EPLAN…','Cable'],['compatibility','OpenUSD e Isaac Sim…','Layers'],['demo','Brazo de ejemplo','Bot'],['factory','Fábrica Nova Cola','Factory'],['physical','Physical AI · Cámara y robot','Bot'],null,['save','Guardar como…','Save','Ctrl+S'],['source','Editar código USDA','FileCode2'],['png','Captura PNG','Image']],
  Edición:[['objectSnap',t('Ajustar objetos','Snap objects'),'Magnet','⇧ S'],['undo','Deshacer','Undo2','Ctrl+Z',!stack.length],['redo','Rehacer','Redo2','Ctrl+Y',!future.length],null,['duplicate','Duplicar','Copy','Ctrl+D',!sel],['rename','Renombrar','Pencil','F2',!sel],['delete','Eliminar','Trash2','Supr',!sel]],
  Física:[['simulate',sim?'Detener simulación':'Simular física',sim?'Square':'Play','⇧ Espacio'],['freeSim','Simular sin control de ejes','Activity'],['behavior',t('Editar física…','Edit physics…'),'Settings2','',chosen.size!==1],['soft','Cuerpos blandos','Shapes'],['effectors','Herramientas del robot','Grab'],['physicalAI','Physical AI','ScanEye'],['joint','Añadir articulación…','Waypoints'],['conveyor','Cinta transportadora…','MoveHorizontal'],['beltDemo','Prueba de transporte','Package'],['clamp','Clamp · Anclaje…','Link2'],['safety','Revisión de seguridad…','ShieldCheck','Alt+S'],['gravity','Ajustes de simulación','Settings2'],...(doc.factory?[null,['wallTest','Impacto con tres muros','Zap'],['tankTest','Cuba de agua','Droplets'],['fillTest','Llenado de botellas','GlassWater'],['packTest','Encajonado y flejado','Package'],['strapTest','Detalle de flejadora','Box'], ['flexTest','Paso por cortina','Layers'],['flexSettings','Material de la cortina…','SlidersHorizontal']]:[])],
- Vista:[['reach','Alcance de robots…','Radar'],['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
+ Vista:[['reach','Alcance de robots…','Radar'],['lighting','Iluminación','Sun'],['focus','Enfocar selección','Scan','F'],['home','Encuadrar escena','ScanLine','Inicio'],['grid','Cuadrícula','Grid3X3','G'],['expand','Maximizar visor','Maximize','Tab'],['quality','Calidad del visor','Settings2'],['ambient',t('Oclusión ambiental','Ambient occlusion'),'Moon'],['rays',view.liveRays?'Desactivar rayos en vivo':'Rayos en vivo · pantalla','ScanLine'],['trace','Render CPU o GPU…','Eclipse'],['png','Captura PNG','Image']],
  Ayuda:[['quickguide','Guía rápida','Compass'],['gallery','Galería de demos','Images'],['help','Controles y atajos','Keyboard','?'],['about','Acerca de Axis','Info']],
  camera:[['takePhoto','Tomar foto','Camera'],['lastPhoto','Ver última foto','Image','',!photoUI?.available()],null,['perspective','Perspectiva','Box'],['ortho','Ortográfica','Square'],null,['front','Frontal','Square','1'],['side','Derecha','Square','3'],['top','Superior','Square','7'],['home','Vista inicial','Home'],...Array.from(map.values()).filter(o=>kind(o)==='Camera').map(o=>['cam-'+o.uuid,label(o),'Video'])],
  space:[['world','Global','Globe2'],['local','Local','Box']],
@@ -210,6 +211,7 @@ function setup(){
    treeContext(softUI?.pick(e)??pandaUI?.pick()??stationUI?.pick()??o,e)
   }
  })
+ toggleAmbient=mountAmbient(view,icon)
  recordUI=mountRecorder({view,download,notice,icon,scene:()=>doc,blocked:()=>!!trace||busy||visitMode})
  $('#axes').onclick=e=>{let a=e.target.closest('[data-axis]');if(a)view.orient(a.dataset.axis)}
  $('#filter').oninput=renderTree
@@ -1498,12 +1500,13 @@ async function conveyorDemo(playing=true){
  return conveyorList()
 }
 function route(a,b){
- if(snapUI?.active&&a!=='objectSnap'&&!a.startsWith('fold-')&&!['camera','focus','top','front','side','ortho','perspective','grid','panelL','home','wire','solid','material','png'].includes(a))snapUI.close()
+ if(snapUI?.active&&a!=='objectSnap'&&!a.startsWith('fold-')&&!['ambient','camera','focus','top','front','side','ortho','perspective','grid','panelL','home','wire','solid','material','png'].includes(a))snapUI.close()
  if(a==='ok')return
  if(a==='close')return modal.close()
  if(a==='cancelAsset'){assetAbort?.abort();return}
  if(busy)return
  if(trace){if(a==='exittrace'){trace.stop();trace=null;view.invalidate()}else if(a==='savetrace')trace.save();return}
+ if(a==='ambient')return toggleAmbient()
  if(a==='keep'){stopSim(true);return}
  if(a==='simMode'){setProduction(!sim?.line);return}
  if(a==='zero'){if(robot){target.position.copy(robot.reset());syncRig()}return}
@@ -1707,7 +1710,7 @@ function keyDown(e){
  if(e.key==='Escape'&&!cat.hidden&&!modal.open&&!sim&&!trace){openCatalog();return}
  if(e.key==='Escape'&&softUI?.active&&!modal.open&&!sim&&!trace){softUI.close();return}
  if(e.altKey&&e.key.toLowerCase()==='s'&&!e.repeat&&!modal.open){e.preventDefault();route('safety');return}
- if(e.target.closest('#pilot,#flow,#stLab,#mixer,#io,#models,#wiringPanel,#r03Panel,#r03Dock,#softPanel,#softDock')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
+ if(e.target.closest('#pilot,#flow,#stLab,#aoPanel,#mixer,#io,#models,#wiringPanel,#r03Panel,#r03Dock,#softPanel,#softDock')||modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.altKey)return
  if(r03UI?.active&&e.key==='Escape'){r03UI.close();return}
  let k=e.key.toLowerCase()
  if(k==='s'&&e.shiftKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();route('objectSnap');return}
