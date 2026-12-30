@@ -1,5 +1,6 @@
 import {CircleGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {visitorAvatar} from './avatar.js'
+import {visitLocale} from './language.js'
 
 // Keep the room protocol independent from the renderer. The room only carries
 // a predefined body and a height in centimetres, never assets or camera poses.
@@ -30,7 +31,7 @@ export function avatarEditor(dialog){
  const slider=dialog.querySelector('#visitHeight'),size=dialog.querySelector('#visitSize')
  const read=()=>appearance({avatar:choices.find(([,input])=>input.checked)?.[0],height:Number(slider.value)})
  function update(){
-  const metres=(Number(slider.value)/100).toFixed(2).replace('.',',')+' m'
+  const metres=(Number(slider.value)/100).toLocaleString(visitLocale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' m'
   size.hidden=read().avatar==='robot'
   dialog.querySelector('#visitMetres').textContent=metres
   slider.setAttribute('aria-valuetext',metres)

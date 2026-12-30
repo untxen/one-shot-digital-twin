@@ -1,630 +1,721 @@
 # One Shot Digital Twin
 
-**Easy Twin** es un editor 3D de OpenUSD para el navegador. Abre una fábrica en marcha, mueve los ejes de un robot y programa la línea con cajas y flechas. Puedes empezar sin instalar nada ni crear una cuenta.
+**Easy Twin** is a browser-based 3D editor for OpenUSD. Explore a running bottling plant, build a scene from scratch or teach a robot to inspect and pick a part. You can try the editor, physics and visual workflows without installing software or creating an account.
 
-[![Abrir Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/)
+[Start from scratch](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en) · [Explore Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) · [Try a robot workflow](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en) · [Learn to program](https://untxen.github.io/one-shot-digital-twin/?guide=programming&lang=en) · [Check system requirements](#setup)
 
-### Crea una simulación pieza a pieza
+[![Open Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/?lang=en)
 
-[Empieza con una escena vacía](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=es) · [Ábrela en inglés](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en) · [Añade objetos a Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0) · [Guía paso a paso](docs/LEEME.md#crear-una-simulación-desde-cero)
+### Build a simulation one object at a time
 
-Pulsa **+ Añadir** en el árbol de escena o haz clic derecho sobre un grupo. **Pelota** añade una sola esfera deformable. Cambia la altura en **Transformación → Posición → Z** y pulsa **Simular física**. Con **Detener** puedes volver a editar la posición inicial.
+[Start with an empty scene in English](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en) · [Open a blank scene in Spanish](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=es) · [Add objects to Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&lang=en) · [Step-by-step guide in Spanish](docs/LEEME.md#crear-una-simulación-desde-cero)
 
-| Añadir un objeto | Editar la pelota en Nova Cola |
+Choose **+ Add** in the scene tree or right-click a group. **Ball** adds a single deformable sphere. Set its starting height under **Transform → Position → Z**, then click **Simulate physics**. Watch it fall, compress on contact and bounce. **Stop** restores the starting pose so you can change the height and try again.
+
+| Add an object | Edit the ball in Nova Cola |
 |---|---|
-| [![Objetos disponibles al crear una escena](examples/author-empty.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty) | [![Pelota suelta en la planta con sus propiedades físicas](examples/author-factory.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0) |
+| [![Objects available in a new scene](examples/author-empty.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en) | [![A loose ball in the plant with its physics properties](examples/author-factory.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&lang=en) |
 
-En **Propiedades → Física → Comportamiento** elige **Rígido**, **Blando**, **Agua**, **Humo** o **Partículas**. Para unir dos piezas, selecciona la primera y pulsa **Ctrl + clic** o **⌘ + clic** en la segunda. **Crear articulación** rellena A y B y permite elegir entre fija, revoluta, prismática y esférica.
+Under **Properties → Physics → Behavior**, choose **Rigid**, **Soft**, **Water**, **Smoke** or **Particles**. To connect two parts, select the first and **Ctrl+click** or **⌘+click** the second. **Create joint** fills in bodies A and B. Choose a fixed, revolute, prismatic or spherical joint.
 
-| Seleccionar dos piezas | Definir el anclaje y los límites |
+For a soft object, stiffness controls how far the surface compresses. Damping controls how quickly the vibration dies away. Restitution controls the rebound. Rapier uses the resting collision shape and the surface responds to contact impulses. Try the same drop twice, changing only one setting.
+
+| Select two parts | Set the anchor and limits |
 |---|---|
-| ![Selección múltiple con acciones para el par](examples/author-pair.jpg) | ![Configuración manual de una articulación](examples/author-joint.jpg) |
+| ![Actions for two selected objects](examples/author-pair.jpg) | ![Joint type, bodies, anchor and limits](examples/author-joint.jpg) |
 
-Selecciona el robot y abre **Flujo del robot**. Usa **Nuevo flujo vacío** o parte de **Abrir flujo con IA**. **Vincular** guarda la plantilla en ese robot. Al editar, los cambios se vinculan automáticamente. Pulsa **Paso** para revisar cada resultado y **Guardar** para descargar la escena con el programa.
+Select a robot and open **Robot workflow**. Choose **New blank workflow** or start from **Open AI workflow**. **Link** saves the workflow with that robot. Further edits update the linked copy automatically. Use **Step** to inspect each result and **Save** to download the scene with its program.
 
-[![Brazo articulado con un programa de inspección, cámara y análisis de imagen](examples/author-arm.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty)
+[![Articulated arm with an inspection workflow, camera and image analysis](examples/author-arm.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en)
 
-En el [impacto de los tres MiR a cámara lenta](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1) las **36 cajas** se deforman al recibir golpes. Compara la compresión máxima y las caídas por muro. Pulsa sobre un muro para verlo de cerca y usa la flecha circular para repetir desde cero.
+In the [slow-motion collision test](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1&lang=en), three MiR robots hit walls of cartons. All **36 cartons** can deform. Compare peak compression and the number of fallen cartons in each lane. Click a wall for a closer look. The circular arrow resets the test and clears the creases.
 
-[![Comparación de la deformación de las cajas de 1, 5 y 35 kg en el impacto](examples/author-impact.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1)
+[![Impact deformation in walls of 1, 5 and 35 kg cartons](examples/author-impact.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1&lang=en)
 
-### [R03 · Physical AI en la Línea 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
+### [R03 · Physical AI on Line 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en)
 
-Abre R03 desde el enlace de arriba. En la barra inferior pulsa **Conectar GPU**. Si el navegador o Windows piden permiso, acepta únicamente la conexión de Easy Twin para R03 que acabas de solicitar. Pulsa **Ejecutar**. La primera vez en Windows, [prepara el motor y registra el conector](tools/physical-ai/README.md). En el uso diario puedes trabajar desde GitHub Pages sin abrir una consola ni el editor local.
+Open R03 from the link above. On Windows, [install the local engine and register the connector](tools/physical-ai/README.md) once. Then click **Connect GPU** in the bottom bar. If your browser or Windows asks for permission, approve only the Easy Twin R03 connection you just requested. Click **Run**. After setup you can run the demo from GitHub Pages without opening a terminal or a local editor.
 
-El FANUC de la escena principal fotografía la caja de CV-03. Cosmos Reason2 2B la localiza, la profundidad simulada permite medir el giro y cuRobo calcula la trayectoria de los seis ejes. Ambos se ejecutan en tu GPU NVIDIA sin iniciar sesión ni gastar créditos de Codex. Prueba con **+18°** o **−18°**. La línea amarilla muestra el plan y la turquesa, el recorrido de la herramienta.
+The FANUC robot photographs a carton on conveyor CV-03. Cosmos Reason2 2B locates the carton, simulated depth reveals its angle and cuRobo plans the motion of all six axes. Both run locally on your NVIDIA GPU without a Codex account or credits. Set the carton angle to **+18°** or **−18°**. The yellow line shows the plan and the turquoise line traces the tool's actual path.
 
-[![Plan de recogida de la caja girada en R03](examples/r03-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
+[![R03 plans a grasp on a rotated carton](examples/r03-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en)
 
-Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. Tras el depósito, **Reanudar línea** devuelve el control a la fábrica.
+Open **Line 07** to edit the workflow, **Robot** to step through it or **Monitor** to see the camera feed over the scene. After the robot places the carton, **Resume line** returns control to the factory.
 
-**En tu propia escena**, elige **Añadir → FANUC · AI**. Easy Twin busca espacio cerca del centro de la vista e inserta la estación con cámara, cinta, caja y palé. [Prueba la estación junto al brazo de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0). Selecciona la estación y abre **Física → Physical AI → Flujo** para ajustar el programa. El planificador trabaja con los obstáculos previstos en la estación. Solo simulación.
+To try this in your own scene, choose **Add → FANUC · AI**. Easy Twin looks for space near the center of the view and inserts a station with a camera, conveyor, carton and pallet. [Try the station beside the sample arm](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0&lang=en). Select the station and open **Physics → Physical AI → Workflow** to edit its program. The planner considers the station's predefined obstacles. Use this setup for simulation only.
 
-En **Flujo**, pulsa **Ejecutar un paso** para ver la foto que tomó la cámara. Avanza al análisis y verás la instrucción enviada, el modelo, la respuesta y el tiempo empleado. Puedes volver a la foto con la flecha izquierda sin ejecutar de nuevo el robot.
+In **Workflow**, choose **Run one step** to inspect the camera image. Advance to the analysis step to see the prompt, model, reply and elapsed time. The left arrow returns to the image without moving the robot again.
 
-[![Resultado del nodo de visión de Cosmos en un FANUC añadido desde el editor](examples/r03-analisis.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0)
+[![Cosmos vision result for a FANUC station added in the editor](examples/r03-analisis.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0&lang=en)
 
 Built on NVIDIA Cosmos.
 
-### [Physical AI · Cámara y robot](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla)
+### [Physical AI · Camera and robot](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en)
 
-En **Añadir → Panda**, elige **Mezcla de 50 piezas** y pulsa **Añadir Panda**. El robot y el flujo se abren dentro del editor. En [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla), la cámara de muñeca fotografía las piezas. El objetivo inicial es recoger el marco azul más cercano al centro de la imagen.
+Choose **Add → Panda**, select **50 mixed parts** and click **Add Panda**. The robot and workflow open in the editor. In [Mixed 50](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en), the wrist camera photographs a pile of parts. The first task is to pick the blue frame closest to the center of the image.
 
-[![Imagen de la cámara, prompt y detección del marco azul en el editor](examples/physical-ai.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla)
+[![Wrist camera image, prompt and detected blue frame in the editor](examples/physical-ai.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en)
 
-Pulsa **Ejecutar un paso** hasta llegar a **Panda · Calcular movimiento**. Revisa la trayectoria y el giro de la pinza antes de recoger la pieza. En **Resultados**, las flechas permiten comparar la imagen con la respuesta. También puedes pulsar el ojo de cualquier nodo completado. Con el Panda seleccionado, prueba **Mezclar piezas** en **Propiedades** y repite el flujo.
+Click **Run one step** until you reach **Panda · Plan motion**. Check the planned path and gripper angle before picking. Use the arrows in **Results** to compare the photo and reply, or click the eye on any completed node. Select the Panda, click **Shuffle parts** in **Properties** and try the same program with a different layout.
 
-| [**Por color**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color) | [**Por forma**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas) |
+| [**By color**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color&lang=en) | [**By shape**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&lang=en) |
 | --- | --- |
-| [![El Panda identifica los cubos azules en la foto](examples/physical-ai-color.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color) | [![El visor traza la trayectoria hasta un anillo entre veinte piezas del mismo color](examples/physical-ai-formas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas) |
-| Localiza los dos cubos azules entre cinco y recoge el de la izquierda. | Identifica anillos entre veinte piezas del mismo color o cambia la instrucción para buscar cruces. |
+| [![Panda identifies both blue cubes in the photo](examples/physical-ai-color.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color&lang=en) | [![Planned path to a ring among twenty parts of the same color](examples/physical-ai-formas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&lang=en) |
+| Find the two blue cubes among five and pick the one on the left. | Identify rings among twenty same-colored parts, then change the prompt to look for crosses. |
 
-**Panda** empieza con análisis de píxeles en el navegador, sin cuenta. Si quieres usar tu Codex, cambia `engine` a `codex` en **Panda · Analizar con IA**, aplica el cambio y pulsa **Conectar Codex**. La foto y la instrucción se envían a Codex con tu cuenta. [Configura el conector de Windows una vez](docs/CODEX-WEB.md).
+By default, the Panda analyzes pixels in your browser without an account. To use your own Codex account, set `engine` to `codex` in **Panda · Analyze with AI**, apply the change and click **Connect Codex**. This sends the photo and prompt to Codex using your account. [Set up the Windows connector once](docs/CODEX-WEB.md).
 
-**Para analizar cualquier vista**, abre **Flujos → … → Cámara y visión**. Elige Cosmos en tu GPU o Codex en el nodo de análisis. El ojo del nodo muestra la instrucción, la respuesta con Markdown, el modelo y los milisegundos de análisis. La [guía del editor](docs/LEEME.md#cámara-y-visión) explica cómo usar la respuesta en otro paso.
+To analyze any view, open **Workflows → … → Camera and vision**. Choose Cosmos on your GPU or Codex in the analysis node. Click the eye to see the prompt, Markdown reply, model and analysis time in milliseconds. Use a node's output variable in the next step to act on the reply. The [editor guide](docs/LEEME.md#cámara-y-visión) includes an example.
 
-[Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de Physical AI en inglés](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en)
+[Watch the Codex test](examples/physical-ai-mixed-50.mp4) · [Physical AI guide](docs/PHYSICAL-AI.md) · [Open Mixed 50 in English](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en)
 
-### [Catálogo de herramientas del robot](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
+### [Robot end effector catalog](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog&lang=en)
 
-Selecciona el robot y pulsa **Propiedades → Herramienta del robot → Cambiar**. Al abrir el catálogo, el editor consulta **SimReady Central**. Si aparece una pinza nueva, puedes buscarla por nombre o filtrar por publicador y pulsar **Montar herramienta**. El botón de actualizar repite la búsqueda sin salir de la escena. El proyecto conserva la revisión elegida.
+Select a robot and choose **Properties → End effector → Change**. Opening the catalog queries **SimReady Central**. Search by name or filter by publisher, then choose **Mount tool**. Refresh to look for newly published grippers without leaving the scene. The project saves the revision you chose.
 
-[![Catálogo de efectores de SimReady Central con la Robotiq 2F-140 seleccionada](examples/herramientas-robot.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog)
+[![SimReady Central end effector catalog with the Robotiq 2F-140 selected](examples/herramientas-robot.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog&lang=en)
 
-El visor abre el **USD original a tamaño real**. La ficha enlaza la fuente y el paquete. El montaje y el agarre tienen requisitos distintos. Puedes colocar una herramienta nueva en la brida y orientar su punta. Para recoger piezas, el Panda comprueba que dispone de un controlador compatible, apertura suficiente y contacto con la pieza.
+The viewer loads the **original USD at its physical size**. The details link to the source and package. You can mount a new tool on the flange and orient its tip. Before picking, the Panda checks for a compatible controller, enough jaw travel and contact with the part.
 
-**Prueba el reconocimiento automático.** Abre el [Panda con Franka Hand](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&detail=1&tool=simready:auto:0:frankarobotics/simready-assets/89b84c2e10b49f2ed5b056e08164ece2cfe0fb94/franka_hand/simready_usd/franka_hand.usda) y pulsa **Ejecutar**. El editor descarga la pinza del publicador, detecta las dos correderas opuestas en el USD y comprueba su recorrido. También puedes buscar **OnRobot 2FG7** en la bandeja de formas. En la bandeja de mezcla, esa pinza no llega a cerrar sobre piezas de 17 mm.
+**Try automatic recognition.** Open [Panda with Franka Hand](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&detail=1&tool=simready:auto:0:frankarobotics/simready-assets/89b84c2e10b49f2ed5b056e08164ece2cfe0fb94/franka_hand/simready_usd/franka_hand.usda&lang=en) and click **Run**. The editor downloads the publisher's gripper, identifies the two opposing prismatic joints in the USD and checks their travel. You can also try **OnRobot 2FG7** in the shape tray. That gripper cannot close far enough to hold the 17 mm parts in the mixed tray.
 
-[![Franka Hand reconocida por sus articulaciones y recogiendo un marco en el Panda](examples/franka-hand.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&detail=1&tool=simready:auto:0:frankarobotics/simready-assets/89b84c2e10b49f2ed5b056e08164ece2cfe0fb94/franka_hand/simready_usd/franka_hand.usda)
+[![Panda uses the detected Franka Hand joints to pick up a frame](examples/franka-hand.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&detail=1&tool=simready:auto:0:frankarobotics/simready-assets/89b84c2e10b49f2ed5b056e08164ece2cfe0fb94/franka_hand/simready_usd/franka_hand.usda&lang=en)
 
-| [**Robotiq 2F-85 · Recogida**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=2f-85&detail=1) | [**OnRobot RG2 · Montaje desde SimReady Central**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog) |
+| [**Robotiq 2F-85 · Pick**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=2f-85&detail=1&lang=en) | [**OnRobot RG2 · Mount from SimReady Central**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog&lang=en) |
 | --- | --- |
-| [![Panda con una Robotiq 2F-85 levantando un marco](examples/robotiq-2f-85.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=2f-85&detail=1) | [![OnRobot RG2 descargada del catálogo y montada en la muñeca del Panda](examples/onrobot-rg2.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog) |
+| [![Panda lifting a frame with a Robotiq 2F-85](examples/robotiq-2f-85.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=2f-85&detail=1&lang=en) | [![OnRobot RG2 from the catalog mounted on the Panda wrist](examples/onrobot-rg2.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog&lang=en) |
 
-| [**Pinza flexible**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1) | [**Robotiq Hand-E**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1) |
+| [**Flexible gripper**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1&lang=en) | [**Robotiq Hand-E**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1&lang=en) |
 | --- | --- |
-| [![Dedos flexibles cerrados sobre un anillo](examples/pinza-flexible.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1) | [![Hand-E de NVIDIA SimReady levantando un marco](examples/robotiq-hand-e.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1) |
-| Los dedos de la pinza de Easy Twin se ajustan al contorno al cerrar. | El [paquete original de NVIDIA](assets/nvidia/NOTICE.md#efectores-finales-de-simready-central) tiene una apertura de 50 mm. Para los cubos de 54 mm, elige una 2F. |
+| [![Flexible fingers closed around a ring](examples/pinza-flexible.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&tool=flex&detail=1&lang=en) | [![NVIDIA SimReady Hand-E lifting a frame](examples/robotiq-hand-e.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=hand-e&detail=1&lang=en) |
+| Easy Twin's flexible fingers follow the part's outline as they close. | The [original NVIDIA package](assets/nvidia/NOTICE.md#efectores-finales-de-simready-central) has a 50 mm opening. Use a 2F gripper for the 54 mm cubes. |
 
-Pulsa **Ejecutar** y usa **Seguir la pinza** para alternar entre el conjunto y un primer plano. El Panda también admite la pinza paralela y la ventosa doble. En R03 puedes alternar entre cuatro y seis ventosas. Para automatizar un cambio del Panda, inserta **Panda · Cambiar herramienta** antes de la foto. Consulta los [límites de la simulación](docs/LEEME.md#herramientas-del-robot).
+Click **Run** and use **Follow gripper** to switch between the full scene and a close-up. The Panda also supports a parallel gripper and twin suction cups. R03 can use four or six cups. To automate a tool change, insert **Panda · Change tool** before the camera step. See the [simulation limits](docs/LEEME.md#herramientas-del-robot).
 
-### [Cuerpos blandos](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball)
+### [Soft bodies](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en)
 
-| [**Apilado de cajas**](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) | [**Amortiguadores**](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation) |
+| [**Carton stack**](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack&lang=en) | [**Vibration mounts**](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation&lang=en) |
 | --- | --- |
-| [![Deformación de la caja inferior con dos curvas de carga](examples/apilado-cajas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) | [![Motor con cuatro apoyos y dos curvas de vibración](examples/amortiguadores.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation) |
-| Pulsa **Apilar**. Compara tres y cuatro cajas de 10 kg y mide la deformación permanente de la inferior. | Pulsa **Arrancar**. A 630 r/min, fija la curva y pasa de 80 a 20 kN/m por apoyo. La animación amplía el desplazamiento ×20. |
+| [![Bottom carton deformation with two load curves](examples/apilado-cajas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack&lang=en) | [![Motor on four mounts with two vibration curves](examples/amortiguadores.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation&lang=en) |
+| Click **Stack**. Compare three and four 10 kg cartons and measure permanent set in the bottom carton. | Click **Start**. At 630 rpm, pin the curve and change the stiffness of each mount from 80 to 20 kN/m. The viewer exaggerates displacement by 20×. The chart uses actual units. |
 
-En una instalación abierta, usa **Añadir → Ensayos completos → Apilado de cajas** o **Amortiguadores**. Pulsa **Fijar curva** antes de modificar parámetros. Los resultados se pueden exportar como CSV o consultar desde **Flujos → … → Ensayo de cuerpos blandos**.
+To add a complete test to an open installation, choose **Add → Complete experiments → Carton stack** or **Vibration mounts**. Click **Pin curve** before changing a parameter. Export the results as CSV or read them in **Workflows → … → Soft body test**.
 
-Prueba la [pelota deformable](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o el [tope de goma](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Para incorporar estos ensayos a una escena abierta, usa **Añadir → Ensayos completos**. En **Física → Cuerpos blandos**, ajusta la altura y la masa en caída, la rigidez y la amortiguación. Pulsa **Soltar** y activa **Deformación**.
+Try the [deformable ball](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en) or [rubber bumper](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper&lang=en) test. To add either test to an open scene, choose **Add → Complete experiments**. In **Physics → Soft bodies**, adjust the drop height, falling mass, stiffness and damping. Click **Drop** and turn on **Strain**.
 
-[![Ensayo de impacto con el cuerpo deformable y la gráfica en el editor](examples/cuerpos-blandos.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball)
+[![Impact test with a deformable body and its response curve](examples/cuerpos-blandos.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en)
 
-Pulsa **Fijar curva**, cambia de material y compara la compresión, la fuerza de contacto o la energía disipada. Puedes recorrer los tres segundos del ensayo, exportar los datos en CSV y [programar la prueba en Flujos](docs/LEEME.md#cuerpos-blandos). Es un modelo de impacto axial sobre un plano local con parámetros orientativos.
+Click **Pin curve**, change the material and compare compression, contact force or dissipated energy. Scrub through the three-second test, export the data as CSV or [automate the test in Workflows](docs/LEEME.md#cuerpos-blandos). The model uses axial impact on a local plane. Material values are illustrative.
 
-Al volver a abrir el USD, Easy Twin reconstruye los cuerpos blandos y las estaciones de robots a partir de marcadores y ajustes. Otros visores USD necesitan conocer esos atributos para reconstruirlos.
+When you reopen the USD, Easy Twin rebuilds the tests and robot stations from saved markers and settings. Other viewers need to understand these custom attributes to recreate them.
 
-### Explorar el editor
+### Snap a lid to a tube
 
-[**Guía rápida**](https://untxen.github.io/one-shot-digital-twin/?guide=1) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Caminar](https://untxen.github.io/one-shot-digital-twin/?walk=1) · [Recorrido por la línea](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1) · [Modo CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) · [Descargar la aplicación actual en ZIP](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip) · [Fábrica en USDZ](examples/Nova_Cola_07.usdz) · [Guía de uso](docs/LEEME.md)
+[![A moving lid, a hollow tube and a preview of the fit](examples/snap-objects.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=snap&lang=en)
 
-El ZIP incluye el estado de la rama `main` en el momento de la descarga. La versión histórica **v1.0.0** conserva la primera publicación. Para probar las funciones de esta guía, abre la web o descarga el ZIP actual.
+[Try the lid and tube](https://untxen.github.io/one-shot-digital-twin/?demo=snap&lang=en) or add them to your current scene with **Objects → Lid and tube**. The orange outline marks selected parts. Click **Snap** or press **Shift+S**. Select the moving part A, then the target B, in the viewport or the scene tree.
 
-La primera vez que abras Easy Twin, la **Guía rápida** te mostrará las herramientas del editor en 18 pasos. Puedes saltar a un tema o repetirla desde **Ayuda → Guía rápida**.
+Choose **Bottom center** for the lid and **Top center** for the tube. For a different fit, click a circular face and select the center, one of the four rim points or the point on the rim closest to your click. **Opposite face** reaches the hidden underside. **Align faces** rotates the part so the normals oppose each other. Check the cyan preview and click **Apply snap**. Use **Esc** to cancel or **Ctrl+Z** to undo.
 
-En la barra superior, pulsa **Demos** junto a **Fábrica** y busca por nombre o tema, por ejemplo `cúpulas R02`. La categoría **Seguridad** reúne el análisis, la localización de hallazgos y las cúpulas de alcance. Con **Análisis de seguridad**, junto a **Flujos**, puedes [localizar un hallazgo en el paletizador](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2) y descargar un informe preliminar.
+**Keep attached** makes part A follow part B. For a movable physical connection use **Create joint**. The existing **S** shortcut still toggles movement increments. Large meshes support a smaller selection of contact points.
 
-[![Editor Easy Twin con la línea de embotellado Nova Cola, el árbol de escena y el panel de propiedades](examples/planta.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1)
+### Explore the editor
 
-[Agua y cortina](#agua-y-cortina) · [Fábrica](#f%C3%A1brica-nova-cola) · [Editor 3D](#editor-3d) · [Alcance](#alcance-de-los-robots) · [Operarios](#personas-en-la-f%C3%A1brica) · [Copilot](#se%C3%B1ales-copilot-y-mcp) · [EPLAN](#cableado-el%C3%A9ctrico) · [Seguridad](#revisi%C3%B3n-de-seguridad) · [Modelos FMI](#modelos-fmi) · [Programación y señales](#programaci%C3%B3n-y-se%C3%B1ales) · [Instalación](#qu%C3%A9-necesitas) · [Mapa del repositorio](#mapa-del-repositorio)
+[**Quick guide**](https://untxen.github.io/one-shot-digital-twin/?guide=1&lang=en) · [Gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) · [Walk mode](https://untxen.github.io/one-shot-digital-twin/?walk=1&lang=en) · [Line tour](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1&lang=en) · [CPU mode](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu&lang=en) · [Download the current project ZIP](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip) · [Factory USDZ](examples/Nova_Cola_07.usdz) · [User guide in Spanish](docs/LEEME.md)
 
-## Agua y cortina
+The ZIP contains the latest version of the `main` branch at download time. The historical **v1.0.0** release preserves the first published version. Use the live site or the current ZIP for the features described here.
 
-### 62 litros de agua en un robot móvil
+The editor opens in English. Use the footer selector to remember a different language. **All tools** or **Ctrl+K** searches across scene creation, physics, robotics, programming, plant connections, experiments and learning resources. Try searching for `function block`, `joint` or `Cosmos`.
 
-[![El MiR frena y el agua se desplaza dentro de la cuba de 62 L](examples/tanque-mir.gif)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank)
+[![All tools grouped by task in the editor](examples/workspace-tools.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en)
 
-[Abre el giro del MiR a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&detail=1&slow=1). Pausa con **Espacio** y alterna **Refracción** en el panel. Para reproducir las dos capturas con la misma cámara, escribe `87` en el campo de fotograma. Fíjate en las líneas del fondo vistas a través del agua.
+The **Quick guide** introduces the editor in 34 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
 
-| [Refracción desactivada](examples/agua-base.jpg) | [Refracción activada](examples/agua-refraccion.jpg) |
+Click **Demos** next to **Factory** in the top bar and search by name or topic, such as `R02`. The **Safety** category groups reviews, findings and robot reach envelopes. Choose **Safety review** on the workspace toolbar to [locate a finding on the palletizer](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en) and download a preliminary report.
+
+[![Easy Twin showing the Nova Cola bottling line, scene tree and properties panel](examples/planta.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en)
+
+[Water and curtain](#water-and-curtain) · [Factory](#nova-cola-factory) · [3D editor](#3d-editor) · [Robot reach](#robot-reach) · [Operators](#operators-in-the-factory) · [Copilot](#signals-copilot-and-mcp) · [EPLAN](#electrical-wiring) · [Safety](#safety-review) · [FMI models](#fmi-models) · [Programming and signals](#programming-and-signals) · [Setup](#setup) · [Repository map](#repository-map)
+
+## Water and curtain
+
+### A mobile robot carrying 62 liters of water
+
+[![Water sloshing in the 62 L tank as the MiR brakes](examples/tanque-mir.gif)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&lang=en)
+
+[Watch the MiR turn at quarter speed](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&detail=1&slow=1&lang=en). Press **Space** to pause and toggle **Refraction** in the panel. Set the frame to `87` to recreate both screenshots from the same camera. Compare the background lines visible through the water.
+
+| [Refraction off](examples/agua-base.jpg) | [Refraction on](examples/agua-refraccion.jpg) |
 | --- | --- |
-| ![Cuba en el giro con el fondo sin desviar](examples/agua-base.jpg) | ![La misma ola con el fondo desviado por la superficie del agua](examples/agua-refraccion.jpg) |
+| ![Tank during a turn with straight background lines](examples/agua-base.jpg) | ![The same wave refracting the background](examples/agua-refraccion.jpg) |
 
-Al acelerar, girar y frenar, el agua forma olas que rebotan en la pared. Compara la superficie con la marca naranja de 62 L en la escala de la cuba. El termómetro con capilar marca **20 °C** como referencia fija. La demostración mantiene el volumen constante y no simula cambios de temperatura ni el vaciado por la válvula inferior.
+Watch the waves reflect from the tank walls as the robot accelerates, turns and brakes. Compare the surface with the orange 62 L mark. The capillary thermometer shows a fixed **20 °C** reference. The demo holds the volume constant and does not model temperature changes or draining through the bottom valve.
 
-**Detalle** acerca la cámara a las crestas, la espuma, las gotas y las burbujas. **MiR** recupera el plano del vehículo. La [refracción del visor](docs/LEEME.md#refracci%C3%B3n-del-agua) requiere WebGL 2 y funciona con **RT** apagado.
+**Detail** zooms in on wave crests, foam, droplets and bubbles. **MiR** returns to the vehicle view. [Refraction](docs/LEEME.md#refracci%C3%B3n-del-agua) requires WebGL 2 with **RT** off.
 
-### Agua en las botellas PET
+### Water in PET bottles
 
-[Abre la llenadora a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1). Pausa en el fotograma 24 y alterna **Refracción**. Observa el fondo a través de la parte llena del envase y busca las burbujas bajo cada boquilla.
+[Open the filler at quarter speed](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1&lang=en). Pause at frame 24 and toggle **Refraction**. Look through the filled part of the bottles at the background, then look for bubbles under each nozzle.
 
-[![Tres envases de PET en la llenadora con ondas, burbujas y refracción del agua](examples/llenado-optica.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1)
+[![Waves, bubbles and refraction in three PET bottles at the filler](examples/llenado-optica.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1&lang=en)
 
-### Paso por una cortina de tiras
+### Driving through a strip curtain
 
-[Observa el contacto a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain&slow=1). El chasis y la carga apartan las tiras de PVC. El panel cuenta las tiras en contacto y mide el desvío máximo.
+[Watch the contact at quarter speed](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain&slow=1&lang=en). The vehicle and its load push the PVC strips aside. The panel counts the strips in contact and reports peak deflection.
 
-| [Antes del contacto · fotograma 79](examples/cortina-antes.jpg) | [Cinco tiras en contacto · fotograma 94](examples/cortina.jpg) |
+| [Before contact · frame 79](examples/cortina-antes.jpg) | [Five strips in contact · frame 94](examples/cortina.jpg) |
 | --- | --- |
-| ![El MiR se acerca a las nueve tiras sin tocarlas](examples/cortina-antes.jpg) | ![Cinco tiras se apartan al paso de la carga con un desvío máximo de 49,8 cm](examples/cortina.jpg) |
+| ![MiR approaching the nine strips before contact](examples/cortina-antes.jpg) | ![Five strips deflected by the load with 49.8 cm peak displacement](examples/cortina.jpg) |
 
-En la segunda captura el desvío máximo es de **49,8 cm**. Pulsa **Material…**, cambia a **Tejido** y elige **Aplicar y probar** para comparar la recuperación.
+Peak deflection reaches **49.8 cm** in the second screenshot. Choose **Material…**, switch to **Fabric** and click **Apply and test** to compare how quickly the curtain recovers.
 
 <details>
-<summary><strong>Comparar materiales y automatizar la prueba</strong></summary>
+<summary><strong>Compare materials and automate the test</strong></summary>
 
-| [Paso del MiR por PVC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain) | [Ajustes de PVC y tejido](docs/LEEME.md#cortina-de-tiras) |
+| [MiR driving through PVC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=curtain&lang=en) | [PVC and fabric settings](docs/LEEME.md#cortina-de-tiras) |
 | --- | --- |
-| ![Tiras flexibles alrededor de la carga del vehículo](examples/PVC.png) | ![Parámetros de material y respuesta de la cortina](examples/tela.jpg) |
+| ![Flexible strips wrapping around the load](examples/PVC.png) | ![Curtain material and response settings](examples/tela.jpg) |
 
-Desde **Física → Material de la cortina…** puedes cambiar espesor, rigidez, elasticidad, amortiguación, opacidad y color. Este modelo está preparado para la cortina de la fábrica. Las tiras reaccionan al vehículo, que mantiene su trayectoria programada.
+Use **Physics → Curtain material…** to adjust thickness, stiffness, elasticity, damping, opacity and color. The model applies to the factory curtain. The strips react to the vehicle as it follows its programmed route.
 
-Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [flujo de la cortina](docs/LINEA.md#ensayo-de-la-cortina) mide el desvío y lo convierte a centímetros.
+Try `/factory.curtain {"material":"fabric","play":true}` in **Copilot**. The [curtain workflow](docs/LINEA.md#ensayo-de-la-cortina) measures deflection and converts it to centimeters.
 
 </details>
 
-## Fábrica Nova Cola
+## Nova Cola factory
 
-En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
-
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 68 demos. Esta página incluye 103 capturas y un GIF con enlaces a las vistas y sus guías.
-
-La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
-
-El contador **FPS** junto a **WebGL** o **CPU** mide los fotogramas que dibuja el visor por segundo. En reposo muestra un guion. La frecuencia de la línea de tiempo se ajusta por separado.
-
-**Simular en Nova Cola** pone la línea en marcha con la física de Rapier. Para intervenir en un robot, pulsa **Control de ejes**. El ciclo se pausa en el fotograma actual y puedes mover las articulaciones o usar la cinemática inversa. **Reanudar línea** recupera la trayectoria programada en ese fotograma. **Detener** termina la simulación. Consulta los [controles y comandos](docs/LEEME.md#simular-en-nova-cola).
-
-| [Arrancar la fábrica con Simular](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0) | [Mover un robot y reanudar la línea](docs/LEEME.md#simular-en-nova-cola) |
+| [Pallets and cartons at shipping](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&lang=en) | [Bottles at the outfeed](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=bottles&play=0&lang=en) |
 | --- | --- |
-| ![Línea de embotellado en simulación con el botón Control de ejes](examples/simular.jpg) | ![Controles del robot en la fábrica y opción Reanudar línea](examples/control-ejes.jpg) |
+| ![Shipping pallets with different angles and one top carton projecting toward the aisle](examples/shipping-loads.jpg) | ![Individual bottle orientations and varying gaps before pickup](examples/pet-outfeed.jpg) |
 
-**Grabar el visor 3D.** Abre [el panel de grabación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1) o pulsa **Grabar** junto a **Simular**. Elige un formato disponible y 24, 30 o 60 FPS. Pulsa **Iniciar grabación** y pon la línea en marcha cuando quieras. Se guarda solo el vídeo del lienzo 3D, sin audio ni paneles del editor.
+The plant gives 36 pallets, 159 cartons and 48 bottles individual placements that repeat on each run. Look for the top carton that projects over the aisle. Its center stays above the supporting carton. Press **Space** in the outfeed view to follow the labels and spacing as bottles move. Guides center the bottles at processing stations. Robot transfer points, R03 clearance obstacles and the impact test layouts retain their calibrated positions.
 
-[![Panel de grabación de vídeo del visor 3D con selección de formato y fotogramas por segundo](examples/grabar.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1)
+During each **50-second simulation cycle**, four FANUC M-710iC/50E robots and one Addverb Syncro10 cobot coordinate 30 axes. Three MiR 100 robots travel through the plant. Production follows programmed routes. Rapier calculates contact between loose loads.
 
-[Ver el vídeo grabado en Easy Twin](examples/Nova-Cola-recorrido.mp4) · MP4 de 24 segundos a 1600 × 806 píxeles. El recorrido pasa por la llenadora, la cuba móvil, el CNC y el paletizador.
+[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 71 demos. This page includes 111 screenshots and an animated GIF, with links to the views and guides.
 
-Usa **Pausar grabación** y **Continuar grabación** para omitir un tramo. **Finalizar y descargar** guarda el vídeo en MP4 o WebM según el navegador. Para revisarlo, pulsa **Grabar → Ver último vídeo**. También puedes [controlar la grabación desde Copilot o MCP](docs/LEEME.md#visor-y-animaci%C3%B3n).
+The factory starts at **0.45×** speed. Open the **fps** menu on the timeline and choose 0.25×, 0.45×, 1× or 2×. The **¼×** button in a process panel slows the current speed by another factor of four. **Impact** has its own speed control.
 
-| [Caminar en primera persona](https://untxen.github.io/one-shot-digital-twin/?walk=1) | [Invitar a otra persona](https://untxen.github.io/one-shot-digital-twin/?share=1) |
+The **FPS** counter next to **WebGL** or **CPU** shows how many frames the viewport renders each second. It displays a dash when idle. You can set the timeline frame rate independently.
+
+**Simulate** starts Nova Cola with Rapier physics. Choose **Axis control** to pause the cycle at the current frame and move a robot's joints directly or through inverse kinematics. **Resume line** returns to the programmed path at that frame. **Stop** ends the simulation. See [controls and commands](docs/LEEME.md#simular-en-nova-cola).
+
+| [Start the factory with Simulate](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&lang=en) | [Move a robot and resume the line](docs/LEEME.md#simular-en-nova-cola) |
 | --- | --- |
-| ![Vista desde la pasarela peatonal en el interior de la nave](examples/paseo.jpg) | ![Visita compartida en primera persona por la fábrica](examples/visita.jpg) |
+| ![Running bottling line with the Axis control button](examples/simular.jpg) | ![Robot controls and Resume line in the factory](examples/control-ejes.jpg) |
 
-**Caminar y mirar.** Haz clic izquierdo en el visor o pulsa **Capturar ratón** para mirar sin arrastrar. **W** avanza en la dirección horizontal de la mirada, **S** retrocede y **A** y **D** te desplazan de lado. Mantén **Mayús** para correr y pulsa **M** para ver el plano. Ajusta la sensibilidad de **0,25×** a **3×** con los botones **−** y **+** o con la rueda durante la captura. Si el navegador bloquea la captura, acerca el cursor al borde para girar. El giro se detiene al volver al interior o perder el foco. También puedes arrastrar con el ratón o el dedo.
+**Record the 3D viewport.** Open [the recording panel](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1&lang=en) or click **Record** next to **Simulate**. Choose an available format and 24, 30 or 60 fps. Click **Start recording**, then start the line when ready. The video contains only the 3D canvas, with no audio or editor panels.
 
-**Usar los botones mientras caminas.** Haz otro clic en la escena o pulsa **Tab** para recuperar el cursor. También sirven **Esc** y el clic derecho. La barra inferior ofrece **V · Copilot** en el [paseo individual](docs/PASEO.md), **T · Chat** en la sala y **L · Luces** en ambos. Esos atajos liberan el ratón al abrir cada panel. Haz clic en la escena para volver a mirar. Con los paneles cerrados y el cursor libre, **Esc** o **Salir** termina el recorrido.
+[![Video recording panel with format and frame rate controls](examples/grabar.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0&record=1&lang=en)
 
-Usa **Pantalla completa** para ampliar la vista. En el paseo individual puedes saltar entre siete zonas y detener la línea con **Espacio**.
+[Watch a recording made in Easy Twin](examples/Nova-Cola-recorrido.mp4). This 24-second MP4 at 1600 × 806 covers the filler, mobile tank, CNC and palletizer.
 
-**[Visita compartida](docs/VISITAS.md).** En la barra inferior de la fábrica, junto a **Caminar**, pulsa **Compartir → Crear visita**. Mantén abierta la pestaña del anfitrión, elige **Copiar invitación** y envía el enlace en privado. La otra persona entra desde su navegador. Podéis recorrer juntos la misma fábrica en marcha, en modo de solo lectura y sin instalar nada si la red permite WebRTC.
+Use **Pause recording** and **Resume recording** to skip a section. **Finish and download** saves an MP4 or WebM depending on your browser. Open **Record → View last video** to review it. You can also [control recording from Copilot or MCP](docs/LEEME.md#visor-y-animaci%C3%B3n).
 
-Pulsa el lápiz junto a tu nombre, elige **Robot**, **Hombre** o **Mujer** y guarda tu perfil. Los avatares humanos admiten alturas de **1,40 a 2,15 m**. El otro visitante verá tu nombre sobre el avatar. Pulsa **H** para saludar y **T** para abrir el chat. Envía con **Intro** y vuelve al paseo con **Esc**. La conversación es temporal. Podéis activar la voz 3D para oíros según la posición y la distancia. El micrófono empieza apagado y requiere permiso.
-
-[![Dos visitantes usan el chat de texto en la misma sala de Nova Cola](examples/chat-paseo.jpg)](docs/VISITAS.md#escribir-en-el-chat)
-
-### Preguntar a Copilot durante el paseo
-
-| [Guía de voz · acceso al editor local](https://untxen.github.io/one-shot-digital-twin/?walk=1&guide=1) | [Máquinas centrales · de la tubería a las boquillas](https://untxen.github.io/one-shot-digital-twin/?machines=1) |
+| [Walk through the plant](https://untxen.github.io/one-shot-digital-twin/?walk=1&lang=en) | [Invite someone](https://untxen.github.io/one-shot-digital-twin/?share=1&lang=en) |
 | --- | --- |
-| ![Panel de Copilot para preguntar por la fábrica durante el paseo](examples/guia-voz.jpg) | ![Estaciones centrales con resguardos, sensores y conducciones de la llenadora](examples/estaciones.jpg) |
+| ![View from the pedestrian walkway inside the plant](examples/paseo.jpg) | ![Two visitors exploring the factory in first person](examples/visita.jpg) |
 
-En el [paseo individual del editor local](docs/PASEO.md#gu%C3%ADa-de-voz-con-copilot), mira una máquina, pulsa **V**, elige **Codex** o **Claude Code** y conecta con un modelo. Pulsa **Hablar**, concede permiso y pregunta «¿Qué está haciendo esta máquina?». Haz una pausa de unos 1,66 segundos o pulsa **Finalizar**. Puedes dictar hasta 30 segundos. Revisa el borrador y envíalo con **Intro**.
+**Walk and look around.** Click the viewport or choose **Capture mouse** to look around without dragging. **W** moves forward, **S** moves back and **A** and **D** move sideways. Hold **Shift** to run or press **M** for the map. Adjust sensitivity from **0.25×** to **3×** using **−** and **+** or the mouse wheel during capture. If the browser blocks capture, move the cursor to an edge to turn. Turning stops when the cursor moves back inside or the window loses focus. You can also drag with a mouse or finger.
 
-Para una pregunta sin escribir, marca **Enviar al terminar de hablar** con el campo vacío. Para seguir preguntando al caminar, pulsa **Conversación continua** y haz clic en la fábrica para ocultar el panel. El micrófono sigue abierto y cada pausa envía la frase reconocida al asistente. Puedes interrumpir una respuesta hablando. Pulsa **Mayús + V** o el indicador de micrófono para dejar de escuchar.
+**Use the controls while walking.** Click the scene again, press **Tab** or **Esc**, or right-click to release the pointer. The bottom bar offers **V · Copilot** on a [solo walk](docs/PASEO.md), **T · Chat** in a shared room and **L · Lights** in both. Opening a panel releases the pointer. Click the scene to look around again. With panels closed and the cursor free, press **Esc** or choose **Exit** to end the walk.
 
-El [dictado local](docs/LEEME.md#dictado-local) procesa el audio en tu PC. Cada pregunta incluye datos de la simulación y, por defecto, [una imagen del visor](docs/LEEME.md#enviar-vista-3d). Desmarca **Enviar vista 3D** para preguntar solo con texto y datos. El paseo individual permite consultar la escena. La web pública indica cómo abrir el editor local y las salas compartidas quedan aisladas del asistente.
+Use **Full screen** for a larger view. During a solo walk you can jump between seven areas and pause the line with **Space**.
 
-### Depósitos y estaciones de embotellado
+**[Shared visit](docs/VISITAS.md).** On the bottom bar beside **Walk**, choose **Share → Create visit**. Leave the host tab open, choose **Copy invitation** and share the link privately. The other visitor joins in a browser. If your network permits WebRTC, you can explore the same running factory together in read-only mode without installing anything.
 
-Abre una captura para ver el equipo desde arriba. En los depósitos T01–T04, busca los motorreductores azules de los agitadores, las tapas con volante y el retorno desde el fondo cónico. En la sopladora, sigue la tubería desde el depósito de aire hasta las seis electroválvulas.
+Click the pencil next to your name, choose **Robot**, **Man** or **Woman** and save your profile. Human avatars can be **1.40 to 2.15 m** tall. Other visitors see your name above your avatar. Press **H** to wave or **T** to chat. Send with **Enter** and return with **Esc**. Chat is temporary. Enable spatial voice to hear each other according to position and distance. The microphone starts off and requires permission.
 
-| [T01–T04 · Depósitos de proceso](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks) | [BLOW · Soplado PET](https://untxen.github.io/one-shot-digital-twin/?detailView=blow) |
+[![Two visitors exchanging messages in one Nova Cola room](examples/chat-paseo.jpg)](docs/VISITAS.md#escribir-en-el-chat)
+
+### Ask Copilot during a walk
+
+| [Voice guide in the local editor](https://untxen.github.io/one-shot-digital-twin/?walk=1&guide=1&lang=en) | [Central machines from pipework to nozzles](https://untxen.github.io/one-shot-digital-twin/?machines=1&lang=en) |
 | --- | --- |
-| [![Depósitos de acero con agitadores y tapas de inspección](examples/tanques.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks) | [![Depósito horizontal de aire con manómetro y bloque de válvulas](examples/blow.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=blow) |
+| ![Copilot panel for questions during a walk](examples/guia-voz.jpg) | ![Guards, sensors and filler pipework at the central stations](examples/estaciones.jpg) |
 
-| [RINSE · Enjuague](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse) | [FILL · Llenado](https://untxen.github.io/one-shot-digital-twin/?detailView=fill) |
+During a [solo walk in the local editor](docs/PASEO.md#gu%C3%ADa-de-voz-con-copilot), face a machine, press **V**, choose **Codex** or **Claude Code** and connect a model. Click **Speak**, allow microphone access and ask “What is this machine doing?” Pause for about 1.66 seconds or click **Finish**. Dictation lasts up to 30 seconds. Review the draft and press **Enter** to send it.
+
+To ask a question hands-free, enable **Send when I finish speaking** with the text field empty. For follow-up questions as you walk, choose **Continuous conversation** and click the factory to hide the panel. The microphone stays on and each pause sends the recognized speech to the assistant. Speak to interrupt a reply. Press **Shift+V** or click the microphone indicator to stop listening.
+
+[Local dictation](docs/LEEME.md#dictado-local) processes audio on your PC. Each question includes simulation data and, by default, [an image of the viewport](docs/LEEME.md#enviar-vista-3d). Clear **Send 3D view** to send only text and data. Solo walks support questions about the scene. The public site explains how to open the local editor. Shared rooms keep the assistant disconnected.
+
+### Tanks and bottling stations
+
+Open a screenshot for an overhead view. At T01–T04, look for the blue agitator gearmotors, handwheel covers and return pipes from the conical bottoms. At the blow molder, follow the pipe from the air receiver to the six solenoid valves.
+
+| [T01–T04 · Process tanks](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks&lang=en) | [BLOW · PET blow molding](https://untxen.github.io/one-shot-digital-twin/?detailView=blow&lang=en) |
 | --- | --- |
-| [![Motor y filtro del circuito de enjuague](examples/rinse.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse) | [![Colector de llenado con retorno y tres tubos de pilotaje](examples/fill.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=fill) |
+| [![Steel tanks with agitators and inspection covers](examples/tanques.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=tanks&lang=en) | [![Horizontal air receiver with pressure gauge and valve block](examples/blow.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=blow&lang=en) |
 
-| [CAP · Taponado](https://untxen.github.io/one-shot-digital-twin/?detailView=cap) | [LABEL · Etiquetado](https://untxen.github.io/one-shot-digital-twin/?detailView=label) |
+| [RINSE · Rinsing](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse&lang=en) | [FILL · Filling](https://untxen.github.io/one-shot-digital-twin/?detailView=fill&lang=en) |
 | --- | --- |
-| [![Tapones rojos en la rampa en espiral y el canal de salida](examples/cap.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=cap) | [![Banda de etiquetas entre la bobina de suministro, los rodillos y el rebobinador](examples/label.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=label) |
+| [![Motor and filter in the rinse circuit](examples/rinse.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=rinse&lang=en) | [![Filler manifold with return pipe and three pilot lines](examples/fill.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=fill&lang=en) |
 
-Los indicadores de los depósitos y las piezas sobre las cinco máquinas son detalles fijos. Para ver el proceso en marcha, abre la [dosificación de las botellas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1). La [guía de cámaras](docs/LEEME.md#c%C3%A1maras-de-detalle) incluye los índices para abrir cada vista desde Copilot o MCP.
-
-### Entrada PET y expedición
-
-| [Entrada PET · rodillos A05](https://untxen.github.io/one-shot-digital-twin/?petin=1) | [Acceso de seguridad A01](https://untxen.github.io/one-shot-digital-twin/?guard=1&play=0) |
+| [CAP · Capping](https://untxen.github.io/one-shot-digital-twin/?detailView=cap&lang=en) | [LABEL · Labeling](https://untxen.github.io/one-shot-digital-twin/?detailView=label&lang=en) |
 | --- | --- |
-| ![Entrada de preformas PET con rodillos y guías de transporte](examples/pet-in.jpg) | ![Detalle de la puerta de malla y los herrajes del paletizador](examples/resguardo.jpg) |
+| [![Red caps on the spiral ramp and exit chute](examples/cap.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=cap&lang=en) | [![Label web between the supply reel, rollers and rewinder](examples/label.jpg)](https://untxen.github.io/one-shot-digital-twin/?detailView=label&lang=en) |
 
-| [Reserva de palés de R03](https://untxen.github.io/one-shot-digital-twin/?pallet=1&play=0) | [Apilador A01](https://untxen.github.io/one-shot-digital-twin/?forklift=1&play=0) |
+The tank gauges and fittings on the five machines are static details. Open [bottle dosing](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1&lang=en) to see the process in motion. The [camera guide](docs/LEEME.md#c%C3%A1maras-de-detalle) lists the indices for opening each view from Copilot or MCP.
+
+### PET infeed and shipping
+
+| [PET infeed · A05 rollers](https://untxen.github.io/one-shot-digital-twin/?petin=1&lang=en) | [A01 safety gate](https://untxen.github.io/one-shot-digital-twin/?guard=1&play=0&lang=en) |
 | --- | --- |
-| ![Vetas de la madera y clavos de los palés de reserva](examples/madera.jpg) | ![Apilador de expedición con mástil y horquillas](examples/apilador.jpg) |
+| ![PET preforms entering on rollers between guides](examples/pet-in.jpg) | ![Mesh gate and palletizer hardware](examples/resguardo.jpg) |
 
-En la entrada de PET, sigue el paso de las preformas sobre los rodillos. Las otras tres vistas se abren en pausa para examinar los herrajes y el acabado de los materiales. Pulsa **Espacio** para reanudar el ciclo.
-
-### Pantallas, muestreo y trazabilidad
-
-| [HMI de dosificación](https://untxen.github.io/one-shot-digital-twin/?hmi=1) | [Pupitre del CNC](https://untxen.github.io/one-shot-digital-twin/?hmi=cnc) |
+| [R03 pallet reserve](https://untxen.github.io/one-shot-digital-twin/?pallet=1&play=0&lang=en) | [A01 stacker](https://untxen.github.io/one-shot-digital-twin/?forklift=1&play=0&lang=en) |
 | --- | --- |
-| ![Pantalla industrial con curva de llenado y volumen por boquilla](examples/hmi.jpg) | ![Consola del CNC con teclado, posiciones de los ejes y revoluciones del husillo](examples/pupitre.jpg) |
+| ![Wood grain and nails on reserve pallets](examples/madera.jpg) | ![Shipping stacker mast and forks](examples/apilador.jpg) |
 
-En WebGL, selecciona **Materiales** y acércate de frente a menos de seis metros. Las curvas de las pantallas siguen la dosificación y el husillo durante la simulación. Tanto el visor CPU como el USDZ muestran una gráfica vectorial de referencia. Los pulsadores y el teclado son detalles visuales de los equipos.
+Follow the preforms over the rollers at the PET infeed. The other three views open paused so you can examine the hardware and finishes. Press **Space** to resume.
 
-| [Control de calidad · QA 07](https://untxen.github.io/one-shot-digital-twin/?qa=1) | [Seguir una caja por su etiqueta](https://untxen.github.io/one-shot-digital-twin/?label=1) |
+### Displays, sampling and traceability
+
+| [Dosing HMI](https://untxen.github.io/one-shot-digital-twin/?hmi=1&lang=en) | [CNC console](https://untxen.github.io/one-shot-digital-twin/?hmi=cnc&lang=en) |
 | --- | --- |
-| ![Mesa de muestreo con balanza, patrones de masa y caja de botellas](examples/muestreo.jpg) | ![Etiqueta logística Code 128 situada entre los dos flejes de la caja](examples/trazabilidad.jpg) |
+| ![Industrial display showing the filling curve and volume per nozzle](examples/hmi.jpg) | ![CNC keyboard, axis positions and spindle speed](examples/pupitre.jpg) |
 
-Busca los cuatro patrones de masa en la mesa de muestreo. Después localiza la referencia `07010101` en la caja y pulsa **Espacio** para seguirla hasta R03. La fábrica web reúne 204 etiquetas Code 128 C, incluidas las 12 del palé de reserva `EXP 08` en W07. La prueba de impacto añade 36 etiquetas con la masa de cada bulto. Consulta [cómo se conserva el código al pasar por el acumulador](docs/GEOMETRIA.md#etiquetas-y-trazabilidad).
+In WebGL, select **Materials** and move within six meters of the front of a display. During simulation, the charts track dosing and spindle speed. The CPU viewer and USDZ use a reference chart. The buttons and keyboard are visual details.
 
-### Procesos de la fábrica
+| [Quality control · QA 07](https://untxen.github.io/one-shot-digital-twin/?qa=1&lang=en) | [Track a carton by its label](https://untxen.github.io/one-shot-digital-twin/?label=1&lang=en) |
+| --- | --- |
+| ![Sampling bench with a scale, calibration weights and a carton of bottles](examples/muestreo.jpg) | ![Code 128 shipping label between the carton straps](examples/trazabilidad.jpg) |
+
+Find the four calibration weights on the sampling bench. Then locate carton `07010101` and press **Space** to follow it to R03. The web factory has 204 Code 128 C labels, including 12 on reserve pallet `EXP 08` at W07. The impact test adds 36 labels with the mass of each carton. See [how the accumulator preserves the code](docs/GEOMETRIA.md#etiquetas-y-trazabilidad).
+
+### Factory processes
 
 <details>
-<summary><strong>De las preformas a las 48 botellas llenas</strong></summary>
+<summary><strong>From preforms to 48 filled bottles</strong></summary>
 
-| [R04 · Alimentar la línea](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms) | [Sopladora PET](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source) |
+| [R04 · Feed the line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=preforms&lang=en) | [PET blow molder](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=source&lang=en) |
 | --- | --- |
-| ![El FANUC R04 recoge un lote de preformas](examples/preformas.jpg) | ![Salida de los envases vacíos hacia la cinta de enjuague](examples/sopladora.jpg) |
+| ![FANUC R04 picking a batch of preforms](examples/preformas.jpg) | ![Empty bottles leaving the enclosure for the rinsing conveyor](examples/sopladora.jpg) |
 
-R04 lleva las preformas hasta la sopladora. Los envases vacíos salen del recinto, pasan al enjuague y avanzan por pasos hasta los tres cabezales. Cada ciclo llena 16 lotes de tres botellas. Después se colocan tapones y etiquetas. Acércate a la [mesa de calidad](docs/GEOMETRIA.md#mesa-de-muestreo) para ver las estrías de los tapones y la impresión sobre la etiqueta curva.
+R04 carries the preforms to the blow molder. Empty bottles leave the enclosure, pass through rinsing and advance in steps to the three filling heads. Each cycle fills 16 batches of three bottles. Capping and labeling follow. Zoom in on the [quality bench](docs/GEOMETRIA.md#mesa-de-muestreo) to see the ridges on the caps and printing on the curved labels.
 
-| [Seguir la cuba del MiR](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&slow=1) | [Examinar la dosificación](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1) |
+| [Follow the MiR tank](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=tank&slow=1&lang=en) | [Inspect dosing](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=fill&slow=1&lang=en) |
 | --- | --- |
-| ![Superficie del agua durante la maniobra del MiR](examples/MiR-Agua.png) | ![Tres chorros dosifican agua en botellas PET](examples/Dosificacion.png) |
+| ![Water surface during a MiR maneuver](examples/MiR-Agua.png) | ![Three jets metering water into PET bottles](examples/Dosificacion.png) |
 
-En la cuba, el [modelo de agua](docs/LEEME.md#agua-en-movimiento) calcula ondas de superficie a partir de la aceleración de la ruta. En la llenadora, el caudal de cada válvula determina el nivel. La cuba y las botellas comparten el cálculo de reflejos y absorción. La refracción en cada envase tiene en cuenta su forma cilíndrica y la altura del agua. La simulación aproxima las salpicaduras y omite los derrames, la dinámica de fluidos completa en 3D y las fuerzas del agua sobre el MiR.
-
-</details>
-
-<details>
-<summary><strong>Encajonado, cierre y doble flejado</strong></summary>
-
-| [R01 · Alimentar la formadora](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton) | [Encajonar en dos filas de tres](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=pack&slow=1) |
-| --- | --- |
-| ![El FANUC R01 entrega las planchas de cartón a la formadora](examples/carton.jpg) | ![La pinza del pórtico carga las botellas en una caja abierta](examples/Encajonado.png) |
-
-Abre **Física → Encajonado y flejado**. R01 entrega el cartón. La pinza deposita primero tres botellas y luego otras tres. La cámara sigue la caja desde la carga hasta la salida de la flejadora.
-
-| [Cerrar las cuatro solapas](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=close&slow=1) | [Tensar y cortar los dos flejes](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=strap&slow=1) |
-| --- | --- |
-| ![Los plegadores cierran primero las solapas cortas y después las largas](examples/solapas.jpg) | ![Dos bandas de PET rodean la caja bajo el arco de flejado](examples/Flejadora.png) |
-
-La zapata sujeta la caja mientras se tensan, sueldan y cortan dos bandas de PET de 14 mm. El [pulmón de acumulación](docs/LEEME.md#encajonado-y-flejado) admite seis cajas y cuenta las entradas y salidas sin seguir cada caja en su interior.
-
-</details>
-
-<details>
-<summary><strong>Paletizado, retirada y reposición de palés</strong></summary>
-
-| [FANUC R02 · Transferencia por vacío](docs/LEEME.md#relevo-de-pal%C3%A9s) | [Seguir el relevo de palés](https://untxen.github.io/one-shot-digital-twin/?demo=factory&pallets=1) |
-| --- | --- |
-| ![Un FANUC deposita una caja en el palé](examples/FANUC-R02.png) | ![Carretillas en la zona de expedición y reserva de palés](examples/palets.jpg) |
-
-Los palés de R02 y R03 parten con nueve cajas cada uno. Al completar las doce, los brazos se retiran y se abren los resguardos. En el paletizador trabajan dos apiladores, AP02 y AP03. En cada puesto, el mismo apilador entrega la carga en el muelle y vuelve con el palé superior de una pila de cinco. El panel [**Palés**](docs/PALETS.md) muestra la fase de cada maniobra. Desde el muelle, el [operario del almacén](https://untxen.github.io/one-shot-digital-twin/?operator=warehouse) recoge la carga completa y la lleva hasta la estantería R05. Atiende a D02 en el primer turno y a D03 en el siguiente.
-
-| [Transportador de cajas A05](https://untxen.github.io/one-shot-digital-twin/?conveyor=1) | [AGIBOT G2 al timón del AP03](https://untxen.github.io/one-shot-digital-twin/?g2=1) |
-| --- | --- |
-| ![Tres módulos con los rodillos de salida hacia paletizado](examples/rodillos.jpg) | ![El G2 OmniPicker mantiene ambas pinzas en el timón del apilador](examples/agibot.jpg) |
-
-La salida de cajas reúne tres módulos del [transportador A05 de NVIDIA](docs/GEOMETRIA.md#transportadores). Sus 87 rodillos giran por zonas al paso de las cajas. Un [AGIBOT G2 OmniPicker](docs/GEOMETRIA.md#otros-modelos-integrados) guía cada apilador por el timón. Observa sus cuatro ruedas orientables durante [el giro del G2](docs/PALETS.md#c%C3%B3mo-conduce-el-g2). Abre [Clamp · Anclaje](https://untxen.github.io/one-shot-digital-twin/?panel=clamp) para consultar las uniones con los dos timones. El agarre se ha calculado por cinemática inversa. La demostración mantiene la postura de los brazos sin control independiente de sus ejes.
-
-Busca los rodillos de alta resolución del A05_01 en otros ocho tramos de la planta. Hay cuatro en el embalaje, dos en el taller CNC y uno en cada alimentador de preformas PET y de cartón. En la zona de paletizado se ven la puerta de malla con sus herrajes, las botoneras, los protectores de esquina y los anclajes de las estanterías.
+The tank's [water model](docs/LEEME.md#agua-en-movimiento) calculates surface waves from acceleration along the route. At the filler, each valve's flow rate sets the water level. Both use the same reflection and absorption calculations. Bottle refraction accounts for the cylindrical wall and water level. The simulation approximates splashes and omits spills, full 3D fluid dynamics and forces from the water on the MiR.
 
 </details>
 
 <details>
-<summary><strong>Fresado de aluminio y cambio de pieza con el Syncro10</strong></summary>
+<summary><strong>Case packing, closing and double strapping</strong></summary>
 
-| [Fresar el bloque en tres ejes](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=cut) | [Cambiar la pieza mecanizada](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=exchange) |
+| [R01 · Feed the case erector](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=carton&lang=en) | [Pack two rows of three bottles](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=pack&slow=1&lang=en) |
 | --- | --- |
-| ![Detalle de la herramienta y los canales de la pieza de aluminio](examples/fresado.jpg) | ![El Syncro10 retira el bloque de la mordaza](examples/CNC-Syncro.png) |
+| ![FANUC R01 handing carton blanks to the case erector](examples/carton.jpg) | ![Gantry gripper loading bottles into an open carton](examples/Encajonado.png) |
 
-En el [ciclo CNC completo](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=auto), la máquina abre tres canales en seis pasadas con la puerta cerrada. El cobot retira la pieza y carga un nuevo bloque. Un [operario recoge la pieza fresada](docs/LEEME.md#tareas-de-los-operarios) a la salida del transportador. El panel indica posición XYZ, rpm, avance y estado de puerta y mordaza. El corte y los enclavamientos están programados. Se omiten fuerzas de mecanizado y desgaste.
+Open **Physics → Packing and strapping**. R01 delivers the carton blank. The gripper sets down three bottles, then another three. The camera follows the carton from loading to the exit of the strapping machine.
 
-</details>
-
-## Editor 3D
-
-Abre una escena desde **Archivo** o arrástrala al visor. Usa **Archivo → Nueva escena** para empezar de cero. **Ctrl+S** guarda una copia. Descarga los cambios antes de recargar o cerrar la pestaña.
-
-### Personas en la fábrica
-
-| [Supervisión de la llenadora](https://untxen.github.io/one-shot-digital-twin/?operator=production) | [Pesaje de botellas](https://untxen.github.io/one-shot-digital-twin/?operator=quality) |
+| [Close all four flaps](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=close&slow=1&lang=en) | [Tension and cut both straps](https://untxen.github.io/one-shot-digital-twin/?demo=factory&process=strap&slow=1&lang=en) |
 | --- | --- |
-| ![La operaria comprueba los datos del panel de dosificación](examples/operaria-linea.jpg) | ![Una operaria pesa una botella de muestra en la mesa de control](examples/operario-calidad.jpg) |
+| ![Folders closing the short flaps before the long ones](examples/solapas.jpg) | ![Two PET straps around the carton under the strapping arch](examples/Flejadora.png) |
 
-| [Salida de piezas CNC](https://untxen.github.io/one-shot-digital-twin/?operator=cnc) | [Carga de la estantería](https://untxen.github.io/one-shot-digital-twin/?operator=warehouse) |
-| --- | --- |
-| ![El operario lleva la pieza fresada hacia el carro de expedición](examples/operario-cnc.jpg) | ![El operario dirige el apilador A01 junto a la estantería R05](examples/operario-almacen.jpg) |
-
-En la fábrica y en el paseo, los cuatro operarios siguen sus tareas desde el inicio. En el editor puedes [consultar cada puesto y pausar o reanudar su tarea automática](docs/LEEME.md#tareas-de-los-operarios) desde **Propiedades**, Copilot o MCP con `person.status` y `person.task`.
-
-| [Operarios](https://untxen.github.io/one-shot-digital-twin/?people=1) | [Configurar altura y movimiento](docs/LEEME.md#personas-en-la-escena) |
-| --- | --- |
-| ![Una operaria saluda junto a un operario en el pasillo de la fábrica](examples/personas.jpg) | ![Vista previa de una operaria de 193 cm con la animación Caminar](examples/editor-personas.jpg) |
-
-Prueba la [demo de operarios](https://untxen.github.io/one-shot-digital-twin/?people=1) o usa **Añadir → Persona…**. Elige un hombre o una mujer con ropa de trabajo, ajusta su altura con casco entre 140 y 215 cm y reproduce una de las seis animaciones. En el [manual de personas](docs/LEEME.md#personas-en-la-escena) puedes consultar los controles de velocidad y distancia de marcha. El USD guarda la postura visible.
-
-[![Flujo de Ana desde la creación de la operaria hasta el saludo](examples/flujo-persona.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&program=operario)
-
-**[Programa una inspección](https://untxen.github.io/one-shot-digital-twin/?demo=factory&program=operario).** Abre **Flujos → Operaria** y pulsa **Ejecutar**. El [flujo de ejemplo](examples/operario.axisflow.json) crea a Ana en la pasarela. Camina dos metros, inspecciona el entorno, saluda y se detiene. Prueba a cambiar la distancia en el bloque **Caminar**.
-
-**[Ancla una pieza a una mano](docs/LEEME.md#anclar-un-objeto-a-una-mano).** En **Física → Clamp · Anclaje…**, elige qué objeto debe seguir a una mano o a un robot. Puedes fijar su posición y giro, mantener su orientación o usar **Con ruedas** para que conserve la altura. Pulsa **Soltar** para dejarlo en la última posición.
-
-### OpenUSD y SimReady Central
-
-| [Abrir, editar y exportar OpenUSD](docs/LEEME.md#archivos-openusd) | [Abrir SimReady Central](https://untxen.github.io/one-shot-digital-twin/?panel=catalog) |
-| --- | --- |
-| ![Panel de capas para inspeccionar la composición de una escena USD](examples/capas.jpg) | ![Catálogo inferior redimensionable con su árbol de categorías a la izquierda](examples/catalogo.jpg) |
-
-- **Archivos.** Abre USD, USDA, USDC y USDZ, incluidas carpetas con dependencias. Revisa capas y variantes, modifica el texto USDA y exporta la escena. Si el origen lo permite, guarda solo la capa de edición.
-- **[Catálogo](docs/LEEME.md#simready-central).** Amplía el panel inferior desde su borde superior. Elige una categoría del árbol, busca `roller conveyor` o `pallet rack` y arrastra una ficha a la escena. Las consultas al catálogo de NVIDIA en Hugging Face requieren conexión a internet.
-- **Intercambio.** La [fábrica en USDZ](examples/Nova_Cola_07.usdz) conserva 30 cámaras, las pistas de los brazos, la deformación de las mangueras y las tiras, y 21 mallas animadas de líquido. El sombreador de refracción es propio del visor. Los flujos y las conexiones se guardan por separado.
-- **Proyecto para Isaac Sim.** Entra en [**Archivo → OpenUSD e Isaac Sim…**](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0) y pulsa **Guardar proyecto…**. En **Guardar como**, elige **Isaac Sim · Proyecto con capas (.zip)**. Descomprime el paquete y abre `EasyTwin.usda` en Isaac Sim. Si ese nombre ya existía, busca `EasyTwin_1.usda` o el siguiente sufijo libre.
-
-[![Panel de compatibilidad OpenUSD e Isaac Sim con los ejes, los actuadores y los avisos de la fábrica](examples/isaac.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0)
-
-En Nova Cola, el proyecto ZIP incluye cinco brazos con 30 ejes accionados, palés con huecos para las horquillas y ocho cintas con velocidad de superficie PhysX. La cinta PET guarda las 16 paradas de llenado. El USDZ de demostración conserva las trayectorias cinemáticas. Consulta el [informe de OpenUSD del ZIP exportado desde el navegador](examples/Comprobacion-OpenUSD.json) y la [guía de comprobación en Isaac Sim](docs/ISAAC.md). Quedan pendientes las pruebas de dinámica en Isaac Sim.
-
-<details>
-<summary><strong>Modelar, animar y editar materiales</strong></summary>
-
-| [Editar una malla](docs/LEEME.md#objetos-y-mallas) | [Ajustar el acabado de una pieza](docs/LEEME.md#materiales-y-luces) |
-| --- | --- |
-| ![Controles de geometría para editar vértices y extruir caras](examples/mallas.jpg) | ![Inspector de color, metalicidad y rugosidad de un material](examples/material.jpg) |
-
-Crea primitivas, grupos y cámaras. Mueve, gira y escala en ejes locales o globales, ajusta a la cuadrícula, duplica y deshaz cambios. Con **Alt + clic** elige una submalla. En **Geometría** puedes mover vértices y extruir una región coplanaria de una malla estática de un material.
-
-Aplica una muestra de la biblioteca y modifica color, metalicidad y rugosidad. Alterna perspectiva, vista ortográfica y alámbrico. En la [línea de tiempo](docs/LEEME.md#visor-y-animaci%C3%B3n), pulsa **I** para insertar claves de transformación y ajusta la velocidad y el bucle.
+A pressure pad holds the carton while the machine tensions, welds and cuts two 14 mm PET straps. The [accumulation buffer](docs/LEEME.md#encajonado-y-flejado) holds six cartons. It counts arrivals and departures without tracking individual cartons inside.
 
 </details>
 
 <details>
-<summary><strong>Configurar cuerpos, articulaciones y cinemática inversa</strong></summary>
+<summary><strong>Palletizing, dispatch and pallet replacement</strong></summary>
 
-| [Mover el brazo de aprendizaje](https://untxen.github.io/one-shot-digital-twin/?demo=arm) | [Inspeccionar el cableado de un FANUC](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1) |
+| [FANUC R02 · Vacuum transfer](docs/LEEME.md#relevo-de-pal%C3%A9s) | [Follow a pallet change](https://untxen.github.io/one-shot-digital-twin/?demo=factory&pallets=1&lang=en) |
 | --- | --- |
-| ![Controles de los ejes y del punto de herramienta del robot](examples/robot.jpg) | ![Manguera trenzada y latiguillo neumático anclados al brazo](examples/cables.jpg) |
+| ![FANUC placing a carton on a pallet](examples/FANUC-R02.png) | ![Stackers in the shipping and pallet reserve area](examples/palets.jpg) |
 
-- **Física.** Elige cuerpos estáticos, dinámicos o cinemáticos. Configura gravedad, masa, colisionadores, fricción y rebote. Define juntas fijas, revolutas, prismáticas o esféricas, con anclajes y motores según el tipo.
-- **[Control de ejes](docs/LEEME.md#robots-y-f%C3%ADsica).** En el brazo de aprendizaje o en un USD articulado, pulsa **Simular**. En Nova Cola, pulsa además **Control de ejes**. Selecciona el efector y arrastra la herramienta o escribe un objetivo XYZ. La cinemática inversa de posición usa las juntas existentes y sus límites. Si el modelo solo contiene geometría, añade las juntas primero. Ajusta el punto de herramienta, comprueba el error y pulsa **Aplicar pose**.
-- **[Cableado](docs/LEEME.md#cableado-de-los-brazos).** Los cinco brazos de la fábrica llevan dos conducciones sujetas a sus eslabones. Los tramos libres responden a la gravedad, la inercia y los contactos aproximados con el brazo. El movimiento de los cables no ejerce fuerzas sobre el robot.
+The R02 and R03 pallets start with nine cartons each. When they reach twelve, the arms withdraw and the guards open. Stackers AP02 and AP03 each deliver a load to the dock and return with the top pallet from a stack of five. The [**Pallets**](docs/PALETS.md) panel shows each maneuver. A [warehouse operator](https://untxen.github.io/one-shot-digital-twin/?operator=warehouse&lang=en) takes the full load from the dock to rack R05, serving D02 on one turn and D03 on the next.
+
+| [A05 carton conveyor](https://untxen.github.io/one-shot-digital-twin/?conveyor=1&lang=en) | [AGIBOT G2 steering AP03](https://untxen.github.io/one-shot-digital-twin/?g2=1&lang=en) |
+| --- | --- |
+| ![Three powered roller sections feeding the palletizer](examples/rodillos.jpg) | ![G2 OmniPicker holding the stacker tiller with both grippers](examples/agibot.jpg) |
+
+Three sections of the [NVIDIA A05 conveyor](docs/GEOMETRIA.md#transportadores) carry cartons out. Its 87 rollers turn in zones as cartons pass. An [AGIBOT G2 OmniPicker](docs/GEOMETRIA.md#otros-modelos-integrados) steers each stacker by the tiller. Watch the four steerable wheels during [the G2 turn](docs/PALETS.md#c%C3%B3mo-conduce-el-g2). Open [Clamp · Attachment](https://untxen.github.io/one-shot-digital-twin/?panel=clamp&lang=en) to inspect the two tiller connections. Inverse kinematics sets the grasp. The demo holds the arms in that pose throughout the maneuver.
+
+Look for the detailed A05_01 rollers in eight other sections of the plant. Four are in packaging, two in the CNC shop and one each in the PET preform and cardboard feeders. The palletizing area also includes a mesh gate, control stations, corner protectors and rack anchors.
 
 </details>
 
 <details>
-<summary><strong>Iluminar la escena y renderizar en CPU o GPU</strong></summary>
+<summary><strong>Aluminum milling and part exchange with the Syncro10</strong></summary>
 
-| [Configurar luces y entorno](docs/LEEME.md#materiales-y-luces) | [Elegir el motor de render](docs/LEEME.md#render-y-rendimiento) |
+| [Mill the block on three axes](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=cut&lang=en) | [Exchange the finished part](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=exchange&lang=en) |
 | --- | --- |
-| ![Panel de iluminación para editar emisores, sombras y entorno](examples/luces.jpg) | ![Opciones de render para calcular una imagen fija de la escena](examples/render.jpg) |
+| ![Cutting tool and grooves in the aluminum workpiece](examples/fresado.jpg) | ![Syncro10 removing the block from the vise](examples/CNC-Syncro.png) |
 
-**Vista → Iluminación** permite gestionar siete tipos de luz con esquemas UsdLux. Ajusta intensidad, dirección, dimensiones, color, temperatura, exposición y sombras. Carga un HDRI o utiliza un preajuste de estudio. **Solo escena** retira las luces de apoyo para examinar las del archivo.
-
-Pulsa **L** y elige **Nave** para combinar la luz solar con cuatro luces de techo de 4250 a 5200 K y reducir el relleno. Para ver los marcos de las ventanas proyectados sobre la planta, usa WebGL en calidad normal, activa **Sombras** y deja **RT** apagado. La CPU y el modo **Rendimiento** simplifican las sombras. El suelo y las paredes usan texturas PBR locales de Poly Haven (CC0).
-
-La fábrica incluye 20 mapas de textura PBR en JPEG. Los palés A07, los apiladores y la transpaleta A01 conservan las coordenadas UV de sus modelos de origen. Las vetas, las variaciones de tono, la suciedad y el desgaste se desplazan con cada pieza.
-
-En el paseo y en la sala, **L** abre los [ajustes de iluminación](docs/LEEME.md#iluminaci%C3%B3n-de-la-nave) solo para tu vista. La potencia del techo va de 0 a 3× y la temperatura de 2700 a 6500 K. **Guardar como inicio** conserva la preferencia en este navegador para la próxima carga de la fábrica. **Restablecer** recupera los valores iniciales. Estos ajustes del visor dejan intacto el USD.
-
-[![Ajustes de luz de la nave durante el paseo en primera persona](examples/luz-paseo.jpg)](https://untxen.github.io/one-shot-digital-twin/?walk=1)
-
-| Para qué | Cómo hacerlo |
-| --- | --- |
-| Editar en un equipo modesto | Selecciona **Vista → Calidad del visor → Rendimiento** o abre el [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu). Este último usa sombreado simplificado y carga la fábrica en pausa. |
-| Ver reflejos durante la reproducción | En WebGL 2, **RT** estima reflejos y oclusión de contacto con resolución adaptativa. Solo dispone de lo visible en pantalla. El editor carece de acceso directo a los núcleos RT de una GPU RTX. |
-| Calcular una imagen fija | Pausa la escena y abre **Vista → Render CPU o GPU**. La CPU trabaja en segundo plano. La GPU ofrece trazado progresivo, pausa y reducción de ruido en equipos compatibles. Ambos motores calculan refracción en el agua de la fábrica independientemente de la casilla del visor. |
-| Guardar una imagen | Usa **Vista → Captura PNG** para guardar el visor o descarga el PNG calculado por el trazador. [Ejemplo de render de una versión anterior](examples/FANUC-Nova-Cola.png). |
+In the [full CNC cycle](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cnc=auto&lang=en), the machine cuts three grooves in six passes with the door closed. The cobot removes the finished part and loads a fresh blank. An [operator collects the milled part](docs/LEEME.md#tareas-de-los-operarios) at the conveyor exit. The panel reports XYZ position, rpm, feed rate and door and vise states. Cutting and interlocks follow a program. The model omits cutting forces and tool wear.
 
 </details>
 
-## Programación y señales
+## 3D editor
 
-### Línea 07 e impactos
+Open a scene from **File** or drag it into the viewport. Choose **File → New scene** to start from scratch. **Ctrl+S** saves a copy. Download your changes before reloading or closing the tab.
 
-| [Ejecutar el flujo de Línea 07](https://untxen.github.io/one-shot-digital-twin/?program=line) | [Comparar tres muros a ¼×](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1&slow=1) |
+### Open a small USDA scene
+
+Save this as `carton.usda` and drag it into the editor. The scene uses meters with Z up. The center of the 40 cm cube starts 1.2 m above the origin.
+
+```usda
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def Cube "Carton"
+    {
+        double size = 0.4
+        double3 xformOp:translate = (0, 0, 1.2)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}
+```
+
+Change the last translation value from `1.2` to `2` and reopen the file to check the height. To see the cube fall, give it a dynamic rigid body and enable the ground before starting physics.
+
+### Operators in the factory
+
+| [Monitor the filler](https://untxen.github.io/one-shot-digital-twin/?operator=production&lang=en) | [Weigh bottles](https://untxen.github.io/one-shot-digital-twin/?operator=quality&lang=en) |
 | --- | --- |
-| ![Flujo de producción con nodos, conexiones y una decisión por impacto](examples/workflow.jpg) | ![Carriles de ensayo con cajas de 1, 5 y 35 kg](examples/impacto.jpg) |
+| ![Operator checking the dosing display](examples/operaria-linea.jpg) | ![Operator weighing a sample bottle at the quality bench](examples/operario-calidad.jpg) |
 
-En **Flujos**, pulsa **Ejecutar**. El [programa de 27 pasos](docs/LINEA.md) lee un contador, calcula una receta, mueve el robot y decide si debe detener la simulación por contacto. Edita el grafo con variables, esperas, condiciones, bucles y un subconjunto de **Structured Text**. Puedes avanzar nodo a nodo y guardar el [flujo en JSON](examples/linea.axisflow.json).
-
-En el [ensayo a velocidad normal](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1), cada MiR de 67 kg parte a 1,50 m/s frente a doce cajas. Los carriles usan cajas de **1 kg, 5 kg y 35 kg**. Selecciona un carril para comparar las [caídas y el desplazamiento medio](docs/LEEME.md#comparaci%C3%B3n-de-impactos). El ciclo habitual de la fábrica mantiene una colisión independiente con seis bultos.
-
-### Modelos FMI
-
-[![Diagrama FMI con una entrada conectada en paralelo a un filtro de paso bajo y otro de paso alto](examples/bloques-fmi.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks)
-
-Abre [**Filtros en paralelo**](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks) en **Modelos FMI → Bloques**. Mueve los bloques y conecta sus puertos con dos clics o arrastrando. Pulsa **Probar**. El **Monitor** muestra las dos salidas en la misma escala. La curva `baja` sube hacia 1 y `alta` cae hacia 0. Cambia la frecuencia de corte y repite la prueba. En **Ecuaciones** puedes consultar el cálculo de las dos ramas.
-
-La [guía del diagrama](docs/FMI.md#filtros-en-paralelo) explica cómo editar las conexiones y recuperar el diseño desde un JSON o una FMU de Easy Twin. Abrir la demo conserva el modelo guardado en el navegador hasta que edites el ejemplo.
-
-Descarga [Filtros.model.json](examples/Filtros.model.json) o [Filtros.fmu](examples/Filtros.fmu). La FMU pasó la validación de FMPy y se comprobó su código C compilado a WebAssembly. Puedes [comparar los valores de ambas curvas](docs/FMI.md#comprobar-las-curvas) a los 0,5 s y 1 s.
-
-| [Probar el depósito](https://untxen.github.io/one-shot-digital-twin/?model=tank) | [Inspeccionar la interfaz del motor](https://untxen.github.io/one-shot-digital-twin/?model=motor&interface=1) |
+| [CNC outfeed](https://untxen.github.io/one-shot-digital-twin/?operator=cnc&lang=en) | [Load the rack](https://untxen.github.io/one-shot-digital-twin/?operator=warehouse&lang=en) |
 | --- | --- |
-| ![Ecuaciones de llenado y monitor de nivel](examples/modelos.jpg) | ![Variables, unidades y referencias de la interfaz FMI](examples/fmu.jpg) |
+| ![Operator carrying a milled part to a cart](examples/operario-cnc.jpg) | ![Operator steering the A01 stacker beside rack R05](examples/operario-almacen.jpg) |
 
-En **Modelos FMI** crea ecuaciones, observa las curvas y descarga datos en CSV. Puedes vincular señales a las entradas y usar los resultados para mover un eje o regular una luz. Prueba también el [motor de la cinta](https://untxen.github.io/one-shot-digital-twin/?model=motor).
+The four operators start their tasks automatically in the factory and during walks. In the editor, [inspect a station and pause or resume a task](docs/LEEME.md#tareas-de-los-operarios) from **Properties**, or use `person.status` and `person.task` through Copilot or MCP.
 
-Los archivos propios se guardan en JSON o en una **FMU de código fuente FMI 2.0 Co-Simulation**. La [guía FMI](docs/FMI.md) incluye los ejemplos descargables de depósito y motor y su comprobación externa con FMPy. Para las FMU externas de FMI 2.0 y 3.x, el editor inspecciona la interfaz sin cargar DLL ni descompilar los modelos.
-
-| [Ejecutar el control de nivel](https://untxen.github.io/one-shot-digital-twin/?program=deposit) | [Abrir perfiles de comunicación](https://untxen.github.io/one-shot-digital-twin/?panel=signals) |
+| [Operators](https://untxen.github.io/one-shot-digital-twin/?people=1&lang=en) | [Set height and motion](docs/LEEME.md#personas-en-la-escena) |
 | --- | --- |
-| ![Flujo de control del depósito con una decisión en Structured Text](examples/lazo.jpg) | ![Configuración de un perfil de lectura OPC UA](examples/protocolos.jpg) |
+| ![One operator waving beside another in a factory aisle](examples/personas.jpg) | ![Preview of a 193 cm operator walking](examples/editor-personas.jpg) |
 
-En el [ejemplo de control](docs/FMI.md#cerrar-el-lazo-de-control), pulsa **Ejecutar**. Cada medio segundo simulado, un nodo de Structured Text cierra o abre la válvula según el nivel. A los 10 s, el depósito alcanza el 40,33 % con el control activo y el 48,76 % con caudal constante. El [flujo descargable](examples/deposito.axisflow.json) utiliza las ecuaciones del depósito sin necesidad de conectar un PLC.
+Try the [operator demo](https://untxen.github.io/one-shot-digital-twin/?people=1&lang=en) or choose **Add → Person…**. Select a man or woman in workwear, set the height including the helmet from 140 to 215 cm and play one of six animations. The [operator guide](docs/LEEME.md#personas-en-la-escena) covers walking speed and distance. The USD saves the visible pose.
 
-**Crear un modelo con Copilot.** En el editor local, **Copilot → Crear modelo FMI** prepara una petición editable. Al enviarla, el asistente puede usar MCP para crear un depósito de 200 litros y simularlo. En la prueba de la captura con Codex, a los 60 segundos había **110,84475 L** en el depósito, el **55,42238 %** de su capacidad.
+[![Ana's workflow from creation to greeting](examples/flujo-persona.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&program=operario&lang=en)
 
-[![Modelo de depósito creado por Copilot mediante MCP y resultado del ensayo de 60 segundos](examples/modelo-copilot.jpg)](docs/FMI.md)
+**[Program an inspection](https://untxen.github.io/one-shot-digital-twin/?demo=factory&program=operario&lang=en).** Open **Workflows → Worker** and click **Run**. The [sample workflow](examples/operario.axisflow.json) creates Ana on the walkway. She walks two meters, looks around, waves and stops. Try changing the distance in the **Walk** block.
 
-### Señales, Copilot y MCP
+**[Attach a part to a hand](docs/LEEME.md#anclar-un-objeto-a-una-mano).** In **Physics → Clamp · Attachment…**, choose an object to follow a hand or robot. Lock its position and rotation, preserve its orientation or choose **Wheeled** to keep it at the same height. Click **Release** to leave it at its last position.
 
-| [Vincular una señal a un eje](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=signals) | [Controlar la escena con Copilot](https://untxen.github.io/one-shot-digital-twin/?panel=copilot) |
+### OpenUSD and SimReady Central
+
+| [Open, edit and export OpenUSD](docs/LEEME.md#archivos-openusd) | [Open SimReady Central](https://untxen.github.io/one-shot-digital-twin/?panel=catalog&lang=en) |
 | --- | --- |
-| ![Explorador de señales y asignación a variables de escena](examples/senales.jpg) | ![Panel derecho de Copilot para consultar y modificar la escena](examples/copilot.jpg) |
+| ![Layers panel for inspecting USD composition](examples/capas.jpg) | ![Resizable catalog with a category tree on the left](examples/catalogo.jpg) |
 
-**[Prueba sin equipos](docs/SENALES.md#prueba-un-eje-en-el-navegador).** Abre el [brazo](https://untxen.github.io/one-shot-digital-twin/?demo=arm), entra en **Señales → Banco de pruebas** y asigna `Robot.J1` al giro de la base. Pulsa **Simular** para mover el eje. Otras variables pueden modificar posición, rotación, visibilidad e intensidad de luz o alimentar un flujo.
+- **Files.** Open USD, USDA, USDC and USDZ files or folders containing their dependencies. Inspect layers and variants, edit USDA text and export the scene. When the source supports it, you can save just the edit layer.
+- **[Catalog](docs/LEEME.md#simready-central).** Drag the top edge of the bottom panel to resize it. Choose a category, search for `roller conveyor` or `pallet rack` and drag a result into the scene. Queries to NVIDIA's catalog on Hugging Face require internet access.
+- **Exchange.** The [factory USDZ](examples/Nova_Cola_07.usdz) includes 30 cameras, robot motion tracks, deforming hoses and curtain strips, and 21 animated liquid meshes. The live refraction shader runs in the viewer. Easy Twin saves linked robot workflows on their objects and exports standalone workflow files separately.
+- **Isaac Sim project.** Open [**File → OpenUSD and Isaac Sim…**](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0&lang=en) and choose **Save project…**. In **Save as**, select **Isaac Sim · Layered project (.zip)**. Unzip the package and open `EasyTwin.usda` in Isaac Sim. If that filename was taken, look for `EasyTwin_1.usda` or the next available suffix.
 
-**[Perfiles industriales](docs/SENALES.md).** Explora los nodos de OPC UA, descubre temas de MQTT y consulta Modbus TCP, EtherNet/IP de Logix o variables de EtherCAT expuestas por TwinCAT ADS. También puedes recibir WebSocket JSON. Las conexiones con equipos industriales son de solo lectura.
+[![OpenUSD and Isaac Sim compatibility panel showing factory axes, drives and warnings](examples/isaac.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=isaac&play=0&lang=en)
 
-**[Señales → Modelo remoto](docs/MODELO-REMOTO.md).** Conecta con una simulación independiente, por defecto en `http://127.0.0.1:4197`, y vincula una de sus variables a la escena. Si el servidor se inicia con `--allow-inputs`, el botón **Enviar al modelo** permite cambiar una entrada de esa simulación.
+The Nova Cola project ZIP includes five arms with 30 driven axes, pallets with fork openings and eight conveyors with PhysX surface velocities. The PET conveyor stores the 16 filling stops. The sample USDZ retains kinematic motion paths. See the [OpenUSD report for the browser export](examples/Comprobacion-OpenUSD.json) and [Isaac Sim verification guide](docs/ISAAC.md). Dynamic behavior in Isaac Sim still needs testing.
 
-[![Lectura del nivel y las variables de un depósito de 62 litros desde otro proceso](examples/modelo-remoto.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=signals&remote=1)
+<details>
+<summary><strong>Model, animate and edit materials</strong></summary>
 
-**Copilot.** Prueba `/scene.info {}` en el panel derecho. Los [comandos manuales](docs/LEEME.md#comandos-directos) funcionan sin IA. En local puedes [elegir Codex o Claude Code](docs/LEEME.md#elegir-proveedor-y-modelo), seleccionar un modelo y pedirle que edite geometría, cambie luces o prepare una simulación. El paseo en primera persona ofrece la misma elección de proveedor y solo permite hacer consultas.
-
-En el editor local, pulsa el **micrófono** de Copilot para dictar un cambio. Revisa el texto y pulsa **Intro**. Si activas **Conversación continua**, las frases se envían automáticamente y pueden modificar la escena. Para parar, pulsa **Mayús + V**. [Cómo controlar el micrófono](docs/LEEME.md#conversaci%C3%B3n-continua).
-
-**Enviar vista 3D** viene activado en el editor y en el paseo individual. Con un modelo que admite imágenes, cada mensaje escrito o dictado para la IA adjunta un JPEG de hasta 960 × 720 píxeles del lienzo 3D y una descripción del objetivo. Verás la miniatura junto a tu mensaje. Desmarca la casilla para omitir la captura. Las órdenes directas con `/`, la revisión de seguridad y las visitas compartidas quedan fuera de este envío.
-
-En la prueba con Codex, la pregunta fue «¿Qué estoy viendo? Identifica la máquina, su color y lo que está haciendo aquí, en dos frases». Con la imagen y la identificación del objetivo, Copilot reconoció el **FANUC M-710iC/50E amarillo de R02** y explicó cómo paletiza cajas con ventosas.
-
-[![Copilot identifica el FANUC amarillo de R02 junto a la miniatura de la vista 3D](examples/vision.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=copilot&play=0)
-
-**[MCP](docs/LEEME.md#cliente-mcp-externo).** El Copilot usa el servidor MCP integrado. En la copia local puedes conectar otro cliente a la misma pestaña. `axis_inspect` consulta la escena, `axis_commands` enumera las acciones y `axis_run` ejecuta una orden. El acceso externo requiere una clave temporal y se puede revocar. La apertura de archivos y la autorización de conexiones quedan en manos del usuario.
-
-### Alcance de los robots
-
-[![Cúpulas azules de alcance estimado de 2,433 m sobre los robots R02 y R03 del paletizador](examples/alcance.jpg)](https://untxen.github.io/one-shot-digital-twin/?reach=1)
-
-[Compara las cúpulas de los cinco brazos de la fábrica](https://untxen.github.io/one-shot-digital-twin/?reach=1) o usa **Vista → Alcance de robots…**. Selecciona un brazo o un eslabón y activa **Propiedades → Alcance del robot → Mostrar cúpula**. El [radio estimado](docs/LEEME.md#alcance-de-los-robots) incluye la herramienta. Cada postura depende de los límites de los ejes y los obstáculos. La cúpula no define una distancia de seguridad.
-
-### Cintas transportadoras
-
-[![Una caja cae sobre la cinta de rodillos y otra avanza por contacto](examples/transporte.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=conveyor)
-
-En la [prueba de transporte](https://untxen.github.io/one-shot-digital-twin/?demo=conveyor), una caja ya descansa en la cinta y otra cae sobre ella. Compara cómo arrancan al tocar los rodillos, invierte el sentido o reduce la fricción desde **Física → Cinta transportadora…**. Puedes [configurar tu propia cinta](docs/LEEME.md#cintas-transportadoras) y cambiar el avance desde Copilot o MCP.
-
-La demostración usa tres módulos A05 de SimReady con 87 rodillos. En la fábrica, las cargas sueltas responden al contacto. Las cajas de la línea siguen el ciclo programado de los robots y las botellas viajan en guías hasta el punto de recogida.
-
-### Cableado eléctrico
-
-| [Ver solo los cables](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1) | [Seguir el circuito de llenado](docs/LEEME.md#cableado-el%C3%A9ctrico) |
+| [Edit a mesh](docs/LEEME.md#objetos-y-mallas) | [Adjust the finish of a part](docs/LEEME.md#materiales-y-luces) |
 | --- | --- |
-| [![Lista de conexiones y rutas de los cables sin la geometría de la nave](examples/eplan.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1) | [![Detalle de un conductor entre el armario del PLC y el panel de llenado](examples/eplan-circuito.jpg)](docs/LEEME.md#cableado-el%C3%A9ctrico) |
+| ![Geometry controls for moving vertices and extruding faces](examples/mallas.jpg) | ![Inspector for material color, metalness and roughness](examples/material.jpg) |
 
-Abre [el ejemplo de conexiones de Nova Cola](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1) o usa **Archivo → Cableado eléctrico · EPLAN…**. El [CSV de demostración](examples/Nova_Cola_07_EPLAN.csv) reúne 147 conductores en 40 cables y enlaza 41 objetos de la planta. Activa **Solo cables**, selecciona `W-FILL-01` y sigue el conductor `NC07-FILL-01-1` desde el armario del PLC hasta la pantalla de llenado. Puedes asociar los extremos a objetos 3D y guardar el resultado en JSON.
+Create primitives, groups and cameras. Move, rotate and scale along local or world axes. Snap to the grid, duplicate objects and undo changes. **Alt+click** selects a submesh. In **Geometry**, move vertices or extrude a coplanar region of a static mesh with one material.
 
-El editor lee listas en CSV, TXT, TSV o XLSX. Las rutas sin coordenadas XYZ son orientativas. La [guía de importación](docs/LEEME.md#cableado-el%C3%A9ctrico) explica cómo preparar una exportación de EPLAN. Los proyectos nativos `.elk` y `.zw1` quedan fuera de esta importación.
+Apply a library swatch and adjust color, metalness and roughness. Switch between perspective, orthographic and wireframe views. On the [timeline](docs/LEEME.md#visor-y-animaci%C3%B3n), press **I** to insert transform keyframes and adjust playback speed and looping.
 
-### Revisión de seguridad
+</details>
 
-| [Informe de los nueve perfiles sin IA](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1) | [Revisión de los nueve perfiles con Codex](docs/LEEME.md#revisi%C3%B3n-de-seguridad) |
+<details>
+<summary><strong>Set up bodies, joints and inverse kinematics</strong></summary>
+
+| [Move the sample arm](https://untxen.github.io/one-shot-digital-twin/?demo=arm&lang=en) | [Inspect a FANUC cable assembly](https://untxen.github.io/one-shot-digital-twin/?demo=factory&cables=1&lang=en) |
 | --- | --- |
-| [![Informe conjunto calculado en el navegador sin IA](examples/seguridad-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1) | [![Selector Con IA · Copilot y resultado de la revisión con Codex en la aplicación local](examples/seguridad-ia.jpg)](docs/LEEME.md#revisi%C3%B3n-de-seguridad) |
+| ![Robot axis and tool center point controls](examples/robot.jpg) | ![Braided hose and pneumatic line attached to the arm](examples/cables.jpg) |
 
-| [Paso 10 de la guía rápida](https://untxen.github.io/one-shot-digital-twin/?guide=safety) | [Demos de seguridad](https://untxen.github.io/one-shot-digital-twin/?gallery=safety) |
+- **Physics.** Choose fixed, dynamic or kinematic bodies. Set gravity, mass, colliders, friction and restitution. Define fixed, revolute, prismatic or spherical joints with anchors and drives where supported.
+- **[Axis control](docs/LEEME.md#robots-y-f%C3%ADsica).** On the sample arm or an articulated USD, click **Simulate**. In Nova Cola, also click **Axis control**. Select the end effector and drag the tool or enter an XYZ target. Position inverse kinematics uses the joints and their limits. Add joints first if the model contains only geometry. Adjust the tool center point, check the error and choose **Apply pose**.
+- **[Cables](docs/LEEME.md#cableado-de-los-brazos).** Each factory arm carries two lines attached to its links. Free sections respond to gravity, inertia and approximate contact with the arm. Cable motion exerts no force on the robot.
+
+</details>
+
+<details>
+<summary><strong>Light a scene and render on the CPU or GPU</strong></summary>
+
+| [Set up lights and environment](docs/LEEME.md#materiales-y-luces) | [Choose a renderer](docs/LEEME.md#render-y-rendimiento) |
 | --- | --- |
-| [![La guía destaca el escudo de la barra superior](examples/tour-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?guide=safety) | [![Las cuatro demos de seguridad en el navegador](examples/demos-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?gallery=safety) |
+| ![Lighting panel for emitters, shadows and the environment](examples/luces.jpg) | ![Still image render options](examples/render.jpg) |
 
-| [Revisar la celda robotizada](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots) | [Localizar un hallazgo](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2) |
+**View → Lighting** supports seven light types using UsdLux schemas. Adjust intensity, direction, size, color, temperature, exposure and shadows. Load an HDRI or choose a studio preset. **Scene only** removes the helper lights so you can inspect the lights in the file.
+
+Press **L** and choose **Factory hall** to combine sunlight with four ceiling lights at 4250–5200 K and reduce fill light. To see the window frames cast shadows across the plant, use WebGL at normal quality with **Shadows** on and **RT** off. CPU and **Performance** modes simplify shadows. The floor and walls use local CC0 PBR textures from Poly Haven.
+
+The factory includes 20 JPEG PBR texture maps. The A07 pallets, stackers and A01 pallet truck retain the UV coordinates of their source models. Wood grain, color variations, dirt and wear move with each part.
+
+During a walk or shared visit, **L** opens [lighting settings](docs/LEEME.md#iluminaci%C3%B3n-de-la-nave) for your view only. Ceiling light power ranges from 0 to 3× and temperature from 2700 to 6500 K. **Save as default** remembers the settings in this browser for the next factory visit. **Reset** restores the original values. These display preferences leave the USD unchanged.
+
+[![Factory lighting controls in first-person mode](examples/luz-paseo.jpg)](https://untxen.github.io/one-shot-digital-twin/?walk=1&lang=en)
+
+| Goal | How to do it |
 | --- | --- |
-| ![Perfil de celdas robotizadas con hallazgos observados y puntos por verificar](examples/seguridad.jpg) | ![Una zona roja en el visor sitúa el hallazgo en la fábrica](examples/seguridad-3d.jpg) |
+| Edit on modest hardware | Choose **View → Viewport quality → Performance** or open the [CPU viewer](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu&lang=en). The latter uses simplified shading and loads the factory paused. |
+| See reflections during playback | With WebGL 2, **RT** estimates reflections and contact occlusion at adaptive resolution using only visible screen data. The editor has no direct access to an RTX GPU's RT cores. |
+| Render a still image | Pause and choose **View → CPU or GPU render**. The CPU works in the background. Compatible GPUs support progressive tracing, pausing and denoising. Both renderers compute refraction in the factory water independently of the viewport toggle. |
+| Save an image | Use **View → PNG screenshot** for the viewport or download the ray tracer's PNG. [Example render from an earlier version](examples/FANUC-Nova-Cola.png). |
 
-Pulsa **Análisis de seguridad** junto a **Flujos** o usa **Alt+S**. Antes de analizar, elige el modo para [un perfil o los nueve juntos](docs/LEEME.md#revisi%C3%B3n-de-seguridad).
+</details>
 
-- **Sin IA** es la opción predeterminada. Las reglas se ejecutan en el navegador sobre la pose actual, sin enviar datos. Pulsa **Analizar escena sin IA** para el perfil elegido o abre [**Analizar los 9 perfiles sin IA**](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1).
-- **Con IA · Copilot** requiere [Codex o Claude Code configurado en el PC](docs/LEEME.md#elegir-proveedor-y-modelo). Al pulsar **Analizar escena con IA** o **Analizar los 9 perfiles con IA**, primero se aplican las reglas locales y después se solicita una revisión por texto. Si falla la consulta, se conserva el informe identificado como local.
+## Programming and signals
 
-El informe conjunto agrupa los hallazgos comunes. Filtra por perfil o por estado, **Observados** o **Por verificar**.
+### Program in Structured Text
 
-Pulsa **Ver en escena** para [localizar un hallazgo en la fábrica](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2). La zona roja pulsante destaca el área que conviene revisar. El enlace abre el segundo hallazgo, situado en el paletizador R02. Usa **Anterior** o **Siguiente** para recorrer los demás. Los puntos documentales se consultan en el informe.
+[Open the ST editor](https://untxen.github.io/one-shot-digital-twin/?program=st&example=block&lang=en) · [Guided tank exercise](https://untxen.github.io/one-shot-digital-twin/?guide=programming&lang=en) · [Two motors exercise](https://untxen.github.io/one-shot-digital-twin/?guide=function-block&lang=en) · [Language and editor reference](docs/STRUCTURED-TEXT.md)
 
-Desde la consola de Copilot o por MCP, ejecuta `/safety.audit {"profile":"all"}`, consulta el informe con `/safety.report {"format":"markdown"}` o `/safety.report {"format":"json"}` y localiza un hallazgo con `/safety.locate {"index":2}`. Los enlaces y comandos de seguridad nunca activan la consulta a la IA. Los cambios en la escena requieren previsualización y aprobación humana. **El informe es orientativo. No certifica una instalación ni autoriza su puesta en marcha.**
+[![Structured Text editor with a program, a custom Feeder function block and a live variable monitor](examples/structured-text-editor.jpg)](https://untxen.github.io/one-shot-digital-twin/?program=st&example=block&lang=en)
 
-## Qué necesitas
+Choose **Structured Text** on the toolbar. The **FB · Two motors with delay** example uses two independent instances of the same function block. Leave the period at 100 ms and press **Run ST** three times. The first timer reaches 300 ms and starts motor A. Switch on `startB` in the monitor and choose **Cyclic**. Use **Pause** to inspect the two timers.
 
-| Uso | Requisitos |
+| [Try the function block in the guided tour](https://untxen.github.io/one-shot-digital-twin/?guide=function-block&lang=en) | [Complete a timer member](docs/STRUCTURED-TEXT.md#edit-navigate-and-diagnose) |
 | --- | --- |
-| Editor web, demo y flujos | [Abre Easy Twin](https://untxen.github.io/one-shot-digital-twin/) en un navegador moderno. Con WebGL 2, la fábrica empieza en movimiento. El [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) la abre en pausa. |
-| Editor local y MCP | Descomprime el [ZIP de la rama principal](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip). En Windows abre **Iniciar Axis.cmd**. Con Node.js 22.15 o posterior también puedes ejecutar `node server/server.mjs` y abrir [Easy Twin local](http://127.0.0.1:4173/). La compilación está incluida en `dist`. |
-| [Visitas remotas](docs/VISITAS.md) | Dos navegadores compatibles con WebRTC y conexión a internet. Si la red impide conectar, usa **Crear con Cloudflare** en la copia local del anfitrión con `cloudflared` instalado, o la [alternativa con Tailscale](docs/VISITAS.md#alternativa-privada-con-tailscale). El invitado solo necesita el enlace y un navegador para la visita por Cloudflare. |
-| [Copilot con IA](docs/LEEME.md#elegir-proveedor-y-modelo) | En la web, [vincula tu Codex de Windows](docs/CODEX-WEB.md). El editor local admite Codex o Claude Code con la sesión iniciada. El servicio del proveedor puede ser remoto y recibe las consultas, los datos de escena pertinentes y la vista que autorices. |
-| [Cosmos y cuRobo en tu GPU](tools/physical-ai/README.md) | En Windows con GPU NVIDIA compatible, prepara el motor local una vez y registra **Instalar conector Codex.cmd** en la misma copia del proyecto. Después, usa **Conectar GPU** en la web. |
-| [Dictado en el editor y en el paseo individual](docs/LEEME.md#dictado-local) | Windows con reconocimiento de voz en español de España. En Windows x64, **scripts/windows/Preparar dictado.cmd** permite añadir Whisper a la carpeta de la aplicación con una descarga verificada de unos 200 MB. El dictado funciona en CPU y el audio permanece en el PC. |
-| Conectores industriales | En Windows ejecuta **scripts/windows/Preparar conexiones.cmd** con Node.js y Python 3.11 o 3.12 con pip. Consulta la [instalación manual y los perfiles](docs/SENALES.md). Los perfiles industriales son de solo lectura. |
+| ![Guided practice with two delayed motors](examples/guide-function-block.jpg) | ![Contextual completion of timer inputs and outputs](examples/structured-text-completion.jpg) |
 
-## Compatibilidad y pruebas
+- Declare typed inputs, outputs and locals in `PROGRAM` and `FUNCTION_BLOCK`. Use `IF`, `ELSIF`, `CASE`, on/off-delay timers, edge detectors and counters.
+- Press **Ctrl+Space** for suggestions, **F12** for a definition or **Ctrl+Shift+O** to search symbols. Click a diagnostic to jump to the line and column.
+- Open [BatchFilling.st](examples/BatchFilling.st) to simulate two dosing heads. Set both sensors to true. At 100 ms per scan the first bottle finishes on scan 3 and the second on scan 5.
+- Choose **Add ST node** to use your program in a workflow. Save the result as `batch` and branch on `$batch.filled`. Use **Step** to inspect the last scan, output values and the lines that assigned them.
 
-| Área | Disponible hoy | Límites y comprobaciones pendientes |
+[![Inspecting the last assignments and elapsed time of a Structured Text workflow node](examples/structured-text-workflow.jpg)](docs/STRUCTURED-TEXT.md#use-the-program-in-a-workflow)
+
+The browser runs a bounded ST subset for simulation. It does not compile programs for real PLCs. The **Code** menu also includes [an editable USDA example](https://untxen.github.io/one-shot-digital-twin/?guide=usda&lang=en), FMI equations and [an example of generated C](https://untxen.github.io/one-shot-digital-twin/?guide=c-source&lang=en).
+
+[Line 07 ST example](examples/linea.st) · [Contact stop example](examples/parada.st) · [ST interpreter](src/automation/flows/structured-text.js)
+
+### Line 07 and impact tests
+
+| [Run the Line 07 workflow](https://untxen.github.io/one-shot-digital-twin/?program=line&lang=en) | [Compare three walls at quarter speed](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1&slow=1&lang=en) |
+| --- | --- |
+| ![Production workflow with a branch triggered by contact](examples/workflow.jpg) | ![Test lanes with 1, 5 and 35 kg cartons](examples/impacto.jpg) |
+
+In **Workflows**, click **Run**. The [27-step program](docs/LINEA.md) reads a counter, calculates a recipe, moves the robot and decides whether to stop the simulation after contact. Edit the graph with variables, waits, conditions, loops and a subset of **Structured Text**. Run one node at a time and save the [workflow as JSON](examples/linea.axisflow.json).
+
+In the [full-speed test](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=1&lang=en), each 67 kg MiR starts at 1.50 m/s facing twelve cartons. The lanes use **1 kg, 5 kg and 35 kg** cartons. Select a lane to compare [fallen cartons and mean displacement](docs/LEEME.md#comparaci%C3%B3n-de-impactos). The regular factory cycle includes a separate collision with six packages.
+
+### FMI models
+
+[![FMI diagram feeding one input into parallel low-pass and high-pass filters](examples/bloques-fmi.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks&lang=en)
+
+Open [**Parallel filters**](https://untxen.github.io/one-shot-digital-twin/?panel=models&preset=filters&tab=blocks&lang=en) in **FMI models → Blocks**. Move the blocks and connect ports by clicking each one or dragging between them. Click **Test**. The **Monitor** plots both outputs on the same scale. The low-pass output `baja` rises toward 1 and the high-pass output `alta` falls toward 0. Change the cutoff frequency and repeat. Open **Equations** to inspect both calculations.
+
+The [diagram guide](docs/FMI.md#filtros-en-paralelo) explains how to edit connections and restore the layout from JSON or an Easy Twin FMU. Opening the demo preserves your browser's saved model until you edit the example.
+
+Download [Filtros.model.json](examples/Filtros.model.json) or [Filtros.fmu](examples/Filtros.fmu). The FMU passed FMPy validation, and the project tests its C code compiled to WebAssembly. [Compare both curves](docs/FMI.md#comprobar-las-curvas) at 0.5 and 1 second.
+
+| [Test the tank](https://untxen.github.io/one-shot-digital-twin/?model=tank&lang=en) | [Inspect the motor interface](https://untxen.github.io/one-shot-digital-twin/?model=motor&interface=1&lang=en) |
+| --- | --- |
+| ![Filling equations and level monitor](examples/modelos.jpg) | ![Variables, units and references in the FMI interface](examples/fmu.jpg) |
+
+In **FMI models**, write equations, inspect curves and export CSV data. Link signals to inputs and use outputs to move an axis or dim a light. Try the [conveyor motor](https://untxen.github.io/one-shot-digital-twin/?model=motor&lang=en) next.
+
+#### Build a tank model from JSON
+
+Save this as `Tank.model.json` and open it in **FMI models**. Each second, the inlet adds four liters and the outlet drains 8% of the current volume. The state equation describes the rate of change in liters per second.
+
+```json
+{
+  "version": 1,
+  "name": "Fill a 62 L tank",
+  "step": 0.02,
+  "variables": [
+    {"name":"inflow", "role":"input", "unit":"L/s", "start":4, "expr":""},
+    {"name":"volume", "role":"state", "unit":"L", "start":6, "expr":"inflow - 0.08 * volume"},
+    {"name":"level", "role":"output", "unit":"%", "start":0, "expr":"100 * volume / 62"}
+  ]
+}
+```
+
+After 10 seconds, expect about **30.23 L** or **48.76%**. Set `inflow` to 0 and repeat to watch the level fall. The [full tank model](examples/Deposito.model.json) also accounts for overflow. The [motor model](examples/Motor.model.json) gives a second example with different units.
+
+Save your models as JSON or as an **FMI 2.0 Co-Simulation source-code FMU**. The [FMI guide](docs/FMI.md) includes downloadable tank and motor models and external FMPy checks. For third-party FMI 2.0 and 3.x FMUs, Easy Twin inspects the interface without loading DLLs or decompiling the models.
+
+| [Run the level controller](https://untxen.github.io/one-shot-digital-twin/?program=deposit&lang=en) | [Open communication profiles](https://untxen.github.io/one-shot-digital-twin/?panel=signals&lang=en) |
+| --- | --- |
+| ![Tank control workflow with a Structured Text decision](examples/lazo.jpg) | ![Read-only OPC UA profile settings](examples/protocolos.jpg) |
+
+Click **Run** in the [control example](docs/FMI.md#cerrar-el-lazo-de-control). Every half-second of simulated time, a Structured Text node opens or closes the valve according to the level. At 10 seconds, the tank reaches 40.33% with the controller and 48.76% at constant flow. The [downloadable workflow](examples/deposito.axisflow.json) runs the tank equations without a PLC.
+
+**Create a model with Copilot.** In the local editor, **Copilot → Create FMI model** prepares an editable prompt. The assistant can use MCP to build a 200-liter tank and simulate it. In the Codex run shown here, the tank held **110.84475 L** after 60 seconds, or **55.42238%** of capacity.
+
+[![Tank model created by Copilot over MCP and its 60-second test result](examples/modelo-copilot.jpg)](docs/FMI.md)
+
+### Signals, Copilot and MCP
+
+| [Connect a signal to an axis](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=signals&lang=en) | [Control the scene with Copilot](https://untxen.github.io/one-shot-digital-twin/?panel=copilot&lang=en) |
+| --- | --- |
+| ![Signal browser with a mapping to scene variables](examples/senales.jpg) | ![Copilot panel for inspecting and changing the scene](examples/copilot.jpg) |
+
+**[Try it without hardware](docs/SENALES.md#prueba-un-eje-en-el-navegador).** Open the [arm](https://untxen.github.io/one-shot-digital-twin/?demo=arm&lang=en), go to **Signals → Test bench** and map `Robot.J1` to base rotation. Click **Simulate** to move the axis. Other variables can change position, rotation, visibility or light intensity, or supply inputs to a workflow.
+
+**[Industrial profiles](docs/SENALES.md).** Browse OPC UA nodes, discover MQTT topics and read Modbus TCP, Logix EtherNet/IP or EtherCAT variables exposed through TwinCAT ADS. You can also receive JSON over WebSocket. Industrial equipment connections are read-only.
+
+**[Signals → Remote model](docs/MODELO-REMOTO.md).** Connect to a separate simulation at `http://127.0.0.1:4197` by default and map one of its variables to the scene. When the server starts with `--allow-inputs`, **Send to model** can change an input in that simulation.
+
+[![Level and variables of a 62-liter tank read from another process](examples/modelo-remoto.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=signals&remote=1&lang=en)
+
+**Copilot.** Try `/scene.info {}` in the right panel. [Manual commands](docs/LEEME.md#comandos-directos) work without AI. In the local editor, [choose Codex or Claude Code](docs/LEEME.md#elegir-proveedor-y-modelo), select a model and ask it to edit geometry, change lighting or set up a simulation. First-person mode offers the same providers for read-only questions.
+
+Click the **microphone** in the local Copilot panel to dictate a change. Review the text and press **Enter**. In **Continuous conversation**, each phrase goes to the assistant automatically and can change the scene. Press **Shift+V** to stop. See [microphone controls](docs/LEEME.md#conversaci%C3%B3n-continua).
+
+**Send 3D view** starts enabled in the editor and solo walks. With an image-capable model, each typed or dictated AI message includes a JPEG of the 3D canvas up to 960 × 720 pixels and a description of the target. A thumbnail appears next to your message. Clear the checkbox to omit the image. Direct `/` commands, safety reviews and shared visits do not send this capture.
+
+In the example, the user asked Codex to identify the machine, its color and what it was doing in two sentences. With the image and target ID, Copilot recognized the **yellow FANUC M-710iC/50E at R02** and explained how it stacks cartons with suction cups.
+
+[![Copilot identifying the yellow R02 FANUC next to the viewport thumbnail](examples/vision.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=copilot&play=0&lang=en)
+
+**[MCP](docs/LEEME.md#cliente-mcp-externo).** Copilot uses the built-in MCP server. In the local editor you can connect another client to the same tab. Use `axis_inspect` to inspect the scene, `axis_commands` to list actions and `axis_run` to issue a command. External access uses a temporary key that you can revoke. You control file selection and connection permissions.
+
+### Robot reach
+
+[![Blue reach envelopes with estimated radii of 2.433 m over palletizers R02 and R03](examples/alcance.jpg)](https://untxen.github.io/one-shot-digital-twin/?reach=1&lang=en)
+
+[Compare reach envelopes for all five factory arms](https://untxen.github.io/one-shot-digital-twin/?reach=1&lang=en) or choose **View → Robot reach…**. Select an arm or link and turn on **Properties → Robot reach → Show dome**. The [estimated radius](docs/LEEME.md#alcance-de-los-robots) includes the tool. Joint limits and obstacles determine whether a particular pose is reachable. The dome does not establish a safe distance.
+
+### Conveyors
+
+[![One carton falling onto a roller conveyor while contact drives another forward](examples/transporte.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=conveyor&lang=en)
+
+In the [conveyor test](https://untxen.github.io/one-shot-digital-twin/?demo=conveyor&lang=en), one carton rests on the belt and another drops onto it. Compare how they start moving on contact with the rollers. Reverse the direction or reduce friction in **Physics → Conveyor…**. You can [configure your own conveyor](docs/LEEME.md#cintas-transportadoras) and change its speed with Copilot or MCP.
+
+The demo uses three SimReady A05 sections with 87 rollers. In the factory, loose loads respond to contact. Production cartons follow the robots' programmed cycle and bottles travel along guides to the pickup point.
+
+### Electrical wiring
+
+| [Show cables only](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1&lang=en) | [Trace the filling circuit](docs/LEEME.md#cableado-el%C3%A9ctrico) |
+| --- | --- |
+| [![Connection list and cable routes with the building hidden](examples/eplan.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&only=1&lang=en) | [![Conductor between the PLC cabinet and filler display](examples/eplan-circuito.jpg)](docs/LEEME.md#cableado-el%C3%A9ctrico) |
+
+Open the [Nova Cola wiring example](https://untxen.github.io/one-shot-digital-twin/?panel=wiring&sample=1&lang=en) or choose **File → Electrical wiring · EPLAN…**. The [sample CSV](examples/Nova_Cola_07_EPLAN.csv) lists 147 conductors in 40 cables and connects 41 plant objects. Enable **Cables only**, select `W-FILL-01` and trace conductor `NC07-FILL-01-1` from the PLC cabinet to the filler display. Assign endpoints to 3D objects and save the result as JSON.
+
+The editor reads CSV, TXT, TSV and XLSX lists. Routes without XYZ coordinates are approximate. The [import guide](docs/LEEME.md#cableado-el%C3%A9ctrico) covers preparing an EPLAN export. Native `.elk` and `.zw1` project files are unsupported.
+
+### Safety review
+
+| [All nine profiles without AI](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1&lang=en) | [All nine profiles with Codex](docs/LEEME.md#revisi%C3%B3n-de-seguridad) |
+| --- | --- |
+| [![Combined report calculated in the browser without AI](examples/seguridad-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1&lang=en) | [![Copilot mode and the Codex review in the local editor](examples/seguridad-ia.jpg)](docs/LEEME.md#revisi%C3%B3n-de-seguridad) |
+
+| [Safety in the quick guide](https://untxen.github.io/one-shot-digital-twin/?guide=safety&lang=en) | [Safety demos](https://untxen.github.io/one-shot-digital-twin/?gallery=safety&lang=en) |
+| --- | --- |
+| [![Quick guide highlighting the shield on the top bar](examples/tour-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?guide=safety&lang=en) | [![Four safety demos in the gallery](examples/demos-seguridad.jpg)](https://untxen.github.io/one-shot-digital-twin/?gallery=safety&lang=en) |
+
+| [Review the robot cell](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&lang=en) | [Locate a finding](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en) |
+| --- | --- |
+| ![Robot cell review with observations and items to verify](examples/seguridad.jpg) | ![Red overlay marking the location of a finding](examples/seguridad-3d.jpg) |
+
+Choose **Safety review** on the workspace toolbar or press **Alt+S**. Select a review mode for [one profile or all nine](docs/LEEME.md#revisi%C3%B3n-de-seguridad).
+
+- **Without AI** is the default. Rules run in the browser against the current pose without transmitting data. Choose **Analyze scene without AI** for the selected profile or open [**Analyze all 9 profiles without AI**](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=all&run=1&lang=en).
+- **With AI · Copilot** requires [Codex or Claude Code configured on your PC](docs/LEEME.md#elegir-proveedor-y-modelo). Clicking **Analyze scene with AI** or **Analyze all 9 profiles with AI** runs the local rules first and then requests a text review. If the request fails, you keep the report labeled as local.
+
+The combined report groups common findings. Filter by profile or by status, **Observed** or **To verify**.
+
+Choose **Show in scene** to [locate a finding in the factory](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en). A pulsing red overlay highlights the area to review. This link opens the second finding at palletizer R02. Choose **Previous** or **Next** to browse the rest. Documentation checks appear in the report.
+
+From Copilot or MCP, run `/safety.audit {"profile":"all"}`, read the report with `/safety.report {"format":"markdown"}` or `/safety.report {"format":"json"}`, then locate a finding with `/safety.locate {"index":2}`. Safety links and commands never trigger an AI request. Scene changes require a preview and human approval. **This preliminary review cannot certify a site or authorize commissioning.**
+
+## Setup
+
+| Use case | Requirements |
+| --- | --- |
+| Web editor, demos and workflows | [Open Easy Twin](https://untxen.github.io/one-shot-digital-twin/?lang=en) in a modern browser. With WebGL 2 the factory starts running. The [CPU viewer](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu&lang=en) opens it paused. |
+| Local editor and MCP | Extract the [main branch ZIP](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip). On Windows, open **Iniciar Axis.cmd**. With Node.js 22.15 or later you can also run `node server/server.mjs` and open [the local editor](http://127.0.0.1:4173/?lang=en). The prebuilt web app is in `dist`. |
+| [Remote visits](docs/VISITAS.md) | Two WebRTC-capable browsers and internet access. If the network blocks the connection, the host can use **Create with Cloudflare** in a local copy with `cloudflared` installed, or try the [Tailscale option](docs/VISITAS.md#alternativa-privada-con-tailscale). For Cloudflare visits the guest needs only a link and a browser. |
+| [AI Copilot](docs/LEEME.md#elegir-proveedor-y-modelo) | On the web, [link your Windows Codex installation](docs/CODEX-WEB.md). The local editor supports a signed-in Codex or Claude Code session. The provider may run remotely and receives your questions, relevant scene data and any view you authorize. |
+| [Cosmos and cuRobo on your GPU](tools/physical-ai/README.md) | On Windows with a supported NVIDIA GPU, prepare the local engine once and run **Instalar conector Codex.cmd** from the same project copy. Then click **Connect GPU** on the web. |
+| [Dictation in the editor and solo walks](docs/LEEME.md#dictado-local) | Windows with Spanish (Spain) speech recognition. On Windows x64, **scripts/windows/Preparar dictado.cmd** can add Whisper to the app folder with a verified download of about 200 MB. Dictation runs on the CPU and audio stays on the PC. |
+| Industrial connectors | On Windows, run **scripts/windows/Preparar conexiones.cmd** with Node.js and Python 3.11 or 3.12 with pip. See [manual setup and profiles](docs/SENALES.md). Industrial profiles are read-only. |
+
+## Compatibility and testing
+
+| Area | Available today | Limits and pending checks |
 | --- | --- | --- |
-| [OpenUSD e Isaac Sim](docs/ISAAC.md) | Apertura y edición en el navegador, exportación USDZ y proyecto ZIP. Comprobaciones con OpenUSD en Python y WebAssembly. | Probar el proyecto en Isaac Sim y comparar capas, materiales, juntas y dinámica. El navegador no ejecuta Kit, Nucleus, scripts incrustados ni redes MDL. |
-| Robots y física | Trayectorias programadas, cinemática inversa de posición y contactos con Rapier | La orientación final y las rutas sin colisiones requieren comprobaciones adicionales. La parada de Línea 07 solo actúa en la simulación. |
-| Señales | OPC UA con un servidor local y MQTT y Modbus TCP con servicios de prueba | Probar EtherNet/IP y TwinCAT ADS con equipos físicos. El acceso a EtherCAT pasa por un maestro TwinCAT. |
-| Render | Visor WebGL 2 o CPU y trazado progresivo para imágenes fijas | Los reflejos en vivo dependen de lo visible en pantalla. El acceso a RTX nativo queda pendiente. |
+| [OpenUSD and Isaac Sim](docs/ISAAC.md) | Browser editing, USDZ export and project ZIP export. OpenUSD checks in Python and WebAssembly. | Validate the project in Isaac Sim and compare layers, materials, joints and dynamics. The browser does not run Kit, Nucleus, embedded scripts or MDL networks. |
+| Robots and physics | Programmed paths, position inverse kinematics and Rapier contacts | Verify final orientation and collision clearance separately. The Line 07 stop affects the simulation only. |
+| Signals | OPC UA with a local server, plus MQTT and Modbus TCP with test services | Test EtherNet/IP and TwinCAT ADS with physical equipment. EtherCAT access goes through a TwinCAT master. |
+| Rendering | WebGL 2 or CPU viewport and progressive tracing for still images | Live reflections depend on what is visible on screen. Native RTX access remains a future integration. |
 
-Revisa las [limitaciones de intercambio](docs/LEEME.md#compatibilidad) y comprueba los resultados en el motor de destino.
+Review the [exchange limits](docs/LEEME.md#compatibilidad) and verify results in the target engine.
 
-- [Cómo se podría usar RTX nativo mediante Omniverse Kit y WebRTC](docs/RTX.md) · Estudio técnico de una futura integración
-- [Código, compilación y pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [Comandos del editor](src/copilot/commands.js)
-- [Inventario y adaptaciones de la fábrica](docs/GEOMETRIA.md) · [Fuentes y licencias de la fábrica](assets/plant/simready.txt) · [Licencias de las bibliotecas](dist/credits.txt)
+- [Native RTX with Omniverse Kit and WebRTC](docs/RTX.md) · Technical study of a possible integration
+- [Source, build and pnpm tests](docs/LEEME.md#desarrollo-y-pruebas) · [Downloadable examples](examples/) · [Editor commands](src/copilot/commands.js)
+- [Factory asset inventory and adaptations](docs/GEOMETRIA.md) · [Factory sources and licenses](assets/plant/simready.txt) · [Library licenses](dist/credits.txt)
 
-Los [operarios y avatares humanos](docs/PERSONAS.md) usan recursos de MakeHuman. La fábrica ficticia incorpora adaptaciones de 24 modelos de NVIDIA con licencia CC BY 4.0, del AGIBOT G2 OmniPicker con licencia Apache 2.0 y del MiR 100 del proyecto `mir_robot` de DFKI con licencia BSD de tres cláusulas. Cada modelo adicional del catálogo conserva sus propias condiciones de uso.
+[Operators and human avatars](docs/PERSONAS.md) use MakeHuman assets. The fictional factory adapts 24 NVIDIA models under CC BY 4.0, the AGIBOT G2 OmniPicker under Apache 2.0 and DFKI's MiR 100 from `mir_robot` under the three-clause BSD license. Each additional catalog model retains its own terms.
 
-## Mapa del repositorio
+## Repository map
 
-Empieza por el [editor](src/editor/main.js) para seguir una acción del usuario. Si buscas el código de una máquina, abre su carpeta en [la fábrica](src/factory/). Las pruebas siguen los mismos dominios. Por ejemplo, [el ciclo del CNC](src/factory/cnc/cnc.js) tiene su [prueba en el dominio CNC](tests/factory/cnc/testcnc.mjs).
+Start in the [editor](src/editor/main.js) to trace a user action. For a specific machine, open its folder in the [factory code](src/factory/). Tests follow the same domain structure. For example, the [CNC cycle](src/factory/cnc/cnc.js) has a corresponding [CNC test](tests/factory/cnc/testcnc.mjs).
 
-| Dominio | Código y responsabilidades |
+| Domain | Code and responsibilities |
 | --- | --- |
-| Editor y escenas | [Interfaz, guía y galería](src/editor/) · [Geometría y animación](src/scene/) · [Lectura y exportación OpenUSD](src/openusd/) · [Catálogo SimReady](src/catalog/) |
-| Fábrica | [Nave e instrumentación](src/factory/) · [Embotellado y embalaje](src/factory/bottling/) · [CNC](src/factory/cnc/) · [Transportadores, palés y almacén](src/factory/logistics/) |
-| Simulación | [Robots, cinemática y cables](src/robots/) · [Contactos y materiales flexibles](src/physics/) · [Fluidos](src/physics/fluids/) · [Luces y render CPU/GPU](src/rendering/) |
-| Electricidad | [Importación de EPLAN y cableado en la escena](src/electrical/) · [CSV de ejemplo](examples/Nova_Cola_07_EPLAN.csv) |
-| Seguridad industrial | [Reglas, revisión de cambios y panel de seguridad](src/safety/) |
-| Automatización | [Flujos y texto estructurado](src/automation/flows/) · [Modelos y FMI](src/automation/models/) · [Servidor de modelos](server/models/) · [Señales](src/industrial/) · [Conectores industriales](server/industrial/) |
-| Copilot | [Conversación, visión y comandos MCP](src/copilot/) · [Conexión con los asistentes y dictado](server/copilot/) |
-| Personas y visitas | [Operarios y movimiento](src/people/) · [Recorrido, avatares, chat y audio](src/visits/) · [Servidor compartido](server/visits/) |
+| Editor and scenes | [UI, guide and gallery](src/editor/) · [Geometry and animation](src/scene/) · [OpenUSD import and export](src/openusd/) · [SimReady catalog](src/catalog/) |
+| Factory | [Building and instrumentation](src/factory/) · [Bottling and packaging](src/factory/bottling/) · [CNC](src/factory/cnc/) · [Conveyors, pallets and warehouse](src/factory/logistics/) |
+| Simulation | [Robots, kinematics and cables](src/robots/) · [Contacts and flexible materials](src/physics/) · [Fluids](src/physics/fluids/) · [Lighting and CPU/GPU rendering](src/rendering/) |
+| Electrical systems | [EPLAN import and scene wiring](src/electrical/) · [Sample CSV](examples/Nova_Cola_07_EPLAN.csv) |
+| Industrial safety | [Rules, change review and safety panel](src/safety/) |
+| Automation | [Workflows and Structured Text](src/automation/flows/) · [Models and FMI](src/automation/models/) · [Model server](server/models/) · [Signals](src/industrial/) · [Industrial connectors](server/industrial/) |
+| Copilot | [Chat, vision and MCP commands](src/copilot/) · [Assistant connections and dictation](server/copilot/) |
+| People and visits | [Operators and motion](src/people/) · [Walks, avatars, chat and audio](src/visits/) · [Shared visit server](server/visits/) |
 
-La [documentación](docs/) reúne las guías de uso. Los [recursos](assets/) contienen modelos y texturas, y los [ejemplos](examples/) incluyen escenas, programas y capturas. El [servidor del editor](server/server.mjs) sirve la [compilación web](dist/) generada por [el script de compilación](scripts/build.mjs).
+The [documentation](docs/) contains the user guides. [Assets](assets/) holds models and textures. [Examples](examples/) includes scenes, programs and screenshots. The [editor server](server/server.mjs) serves the [web app](dist/) generated by the [build script](scripts/build.mjs).
 
-Desde la raíz, ejecuta `pnpm install --frozen-lockfile`, `pnpm build` y `pnpm test`. Para abrir la aplicación ya compilada, ejecuta `pnpm start` o abre **Iniciar Axis.cmd**. Los [asistentes opcionales de Windows](scripts/windows/) preparan el dictado, los controladores y las visitas locales.
+From the repository root, run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm test`. To open the included build, run `pnpm start` or launch **Iniciar Axis.cmd**. The [optional Windows helpers](scripts/windows/) set up dictation, drivers and local visits.
 
 <details>
-<summary>Qué archivo abrir según la tarea</summary>
+<summary>Where to start for a specific task</summary>
 
-| Tarea | Archivos de partida | Prueba |
+| Task | Starting files | Test |
 | --- | --- | --- |
-| Leer una escena OpenUSD y exportar sus cambios | [`io.js`](src/openusd/io.js) · [`usd-worker.js`](src/openusd/usd-worker.js) · [`write.js`](src/openusd/write.js) | [`testusd.mjs`](tests/openusd/testusd.mjs) |
-| Añadir una herramienta de edición de mallas | [`main.js`](src/editor/main.js) · [`mesh.js`](src/scene/mesh.js) | [`testmesh.mjs`](tests/scene/testmesh.mjs) |
-| Buscar activos por categorías | [`catalog.js`](src/catalog/catalog.js) | [`testcategories.mjs`](tests/catalog/testcategories.mjs) |
-| Coordinar a los operarios de la fábrica | [`operators.js`](src/factory/operators.js) | [`testoperators.mjs`](tests/factory/testoperators.mjs) |
-| Seguir la ruta de cada botella | [`supply.js`](src/factory/bottling/supply.js) · [`bottling.js`](src/factory/bottling/bottling.js) · [`packaging.js`](src/factory/bottling/packaging.js) | [`testbottling.mjs`](tests/factory/bottling/testbottling.mjs) |
-| Revisar el movimiento de los transportadores | [`conveyor.js`](src/factory/logistics/conveyor.js) · [`conveyor-demo.js`](src/factory/logistics/conveyor-demo.js) | [`testconveyor.mjs`](tests/factory/logistics/testconveyor.mjs) |
-| Revisar el transporte de botellas | [`bottle-conveyor.js`](src/factory/logistics/bottle-conveyor.js) | [`testbottleconveyor.mjs`](tests/factory/logistics/testbottleconveyor.mjs) |
-| Revisar el puesto de producción | [`operator-production.js`](src/factory/bottling/operator-production.js) | [`testproduction.mjs`](tests/factory/bottling/testproduction.mjs) |
-| Revisar el pesaje de muestras | [`operator-quality.js`](src/factory/bottling/operator-quality.js) | [`testquality.mjs`](tests/factory/bottling/testquality.mjs) |
-| Revisar el acabado de las botellas | [`bottle-finish.js`](src/factory/bottling/bottle-finish.js) | [`testbottlefinish.mjs`](tests/factory/bottling/testbottlefinish.mjs) |
-| Cambiar el ciclo de paletizado | [`pallets.js`](src/factory/logistics/pallets.js) · [`driver.js`](src/factory/logistics/driver.js) · [`dispatch.js`](src/factory/logistics/dispatch.js) | [`testpallets.mjs`](tests/factory/logistics/testpallets.mjs) |
-| Seguir la postura del conductor | [`driver.js`](src/factory/logistics/driver.js) · [`driver-kinematics.js`](src/factory/logistics/driver-kinematics.js) | [`testpallets.mjs`](tests/factory/logistics/testpallets.mjs) |
-| Seguir al operario del almacén | [`operator-warehouse.js`](src/factory/logistics/operator-warehouse.js) · [`warehouse-zone.js`](src/factory/logistics/warehouse-zone.js) | [`testwarehouse.mjs`](tests/factory/logistics/testwarehouse.mjs) |
-| Localizar los límites de la zona de almacén | [`warehouse-zone.js`](src/factory/logistics/warehouse-zone.js) | [`testzone.mjs`](tests/factory/logistics/testzone.mjs) |
-| Examinar la trayectoria del brazo del CNC | [`cnc-arm.js`](src/factory/cnc/cnc-arm.js) · [`kinematics.js`](src/robots/kinematics.js) | [`testcncarm.mjs`](tests/factory/cnc/testcncarm.mjs) |
-| Calcular el alcance de un robot | [`robot-reach.js`](src/robots/robot-reach.js) | [`testreach.mjs`](tests/robots/testreach.mjs) |
-| Representar la cúpula de alcance en la escena | [`reach-dome.js`](src/robots/reach-dome.js) | [`testdome.mjs`](tests/robots/testdome.mjs) |
-| Revisar el puesto del operario del CNC | [`operator-cnc.js`](src/factory/cnc/operator-cnc.js) | [`testoperatorcnc.mjs`](tests/factory/cnc/testoperatorcnc.mjs) |
-| Configurar la sujeción de objetos | [`clamp.js`](src/physics/clamp.js) · [`clamp-panel.js`](src/physics/clamp-panel.js) | [`testclamp.mjs`](tests/physics/testclamp.mjs) |
-| Importar una lista de conexiones de EPLAN | [`eplan-import.js`](src/electrical/eplan-import.js) · [`eplan-panel.js`](src/electrical/eplan-panel.js) | [`testeplan.mjs`](tests/electrical/testeplan.mjs) |
-| Seguir la representación de un cable en la escena | [`eplan-layer.js`](src/electrical/eplan-layer.js) | [`testeplanlayer.mjs`](tests/electrical/testeplanlayer.mjs) |
-| Revisar el control del cableado eléctrico | [`eplan-controller.js`](src/electrical/eplan-controller.js) | [`testeplancontroller.mjs`](tests/electrical/testeplancontroller.mjs) |
-| Revisar las reglas de seguridad de la escena | [`safety-rules.js`](src/safety/safety-rules.js) · [`safety-audit.js`](src/safety/safety-audit.js) | [`testsafety.mjs`](tests/safety/testsafety.mjs) |
-| Seguir la revisión de cambios de seguridad | [`safety-changes.js`](src/safety/safety-changes.js) · [`safety-review.js`](src/safety/safety-review.js) · [`safety-panel.js`](src/safety/safety-panel.js) | [`testsafetyreview.mjs`](tests/safety/testsafetyreview.mjs) |
-| Localizar hallazgos de seguridad en la escena | [`safety-overlay.js`](src/safety/safety-overlay.js) · [`safety-review.js`](src/safety/safety-review.js) | [`testsafetyreview.mjs`](tests/safety/testsafetyreview.mjs) |
-| Estudiar la respuesta del agua al movimiento | [`wave-tank.js`](src/physics/fluids/wave-tank.js) · [`tank-surface.js`](src/physics/fluids/tank-surface.js) · [`water-optics.js`](src/physics/fluids/water-optics.js) | [`testwaves.mjs`](tests/physics/fluids/testwaves.mjs) |
-| Ajustar el render de una imagen fija | [`trace.js`](src/rendering/trace.js) · [`bvh-worker.js`](src/rendering/bvh-worker.js) · [`cpu-worker.js`](src/rendering/cpu-worker.js) | [`testtrace.mjs`](tests/rendering/testtrace.mjs) |
-| Programar la línea con bloques y texto estructurado | [`flow.js`](src/automation/flows/flow.js) · [`flow-engine.js`](src/automation/flows/flow-engine.js) · [`structured-text.js`](src/automation/flows/structured-text.js) | [`testline.mjs`](tests/automation/flows/testline.mjs) |
-| Seguir la integración de un modelo matemático | [`models.js`](src/automation/models/models.js) · [`model-engine.js`](src/automation/models/model-engine.js) · [`model-runtime.js`](src/automation/models/model-runtime.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
-| Editar el diagrama de bloques FMI y sus filtros | [`model-diagram.js`](src/automation/models/model-diagram.js) · [`model-blocks.js`](src/automation/models/model-blocks.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
-| Grabar y revisar un vídeo del visor | [`record-panel.js`](src/rendering/record-panel.js) · [`recording.js`](src/rendering/recording.js) | [`testrecording.mjs`](tests/rendering/testrecording.mjs) |
-| Exportar un proyecto para Isaac Sim | [`compatibility.js`](src/openusd/compatibility.js) · [`write.js`](src/openusd/write.js) · [`isaac-cameras.js`](src/openusd/isaac-cameras.js) | [`testinterop.mjs`](tests/openusd/testinterop.mjs) |
-| Conectar señales con un modelo remoto | [`signals.js`](src/industrial/signals.js) · [`remote-model.js`](src/industrial/remote-model.js) | [`testremote.mjs`](tests/industrial/testremote.mjs) |
-| Localizar un comando de Copilot | [`commands.js`](src/copilot/commands.js) · [`mcp.js`](src/copilot/mcp.js) · [`pilot.js`](src/copilot/pilot.js) | [`testbridge.mjs`](tests/copilot/testbridge.mjs) |
-| Identificar el objeto que mira un visitante | [`capture.js`](src/copilot/capture.js) · [`view-target.js`](src/copilot/view-target.js) | [`testviewtarget.mjs`](tests/copilot/testviewtarget.mjs) |
-| Ajustar la marcha de un operario | [`person.js`](src/people/person.js) · [`person-motion.js`](src/people/person-motion.js) | [`testmotion.mjs`](tests/people/testmotion.mjs) |
-| Seguir el audio de una visita compartida | [`visit.js`](src/visits/visit.js) · [`voice.js`](src/visits/voice.js) | [`testvoice.mjs`](tests/visits/testvoice.mjs) |
+| Read an OpenUSD scene and export edits | [`io.js`](src/openusd/io.js) · [`usd-worker.js`](src/openusd/usd-worker.js) · [`write.js`](src/openusd/write.js) | [`testusd.mjs`](tests/openusd/testusd.mjs) |
+| Add a mesh editing tool | [`main.js`](src/editor/main.js) · [`mesh.js`](src/scene/mesh.js) | [`testmesh.mjs`](tests/scene/testmesh.mjs) |
+| Search assets by category | [`catalog.js`](src/catalog/catalog.js) | [`testcategories.mjs`](tests/catalog/testcategories.mjs) |
+| Coordinate factory operators | [`operators.js`](src/factory/operators.js) | [`testoperators.mjs`](tests/factory/testoperators.mjs) |
+| Trace each bottle's route | [`supply.js`](src/factory/bottling/supply.js) · [`bottling.js`](src/factory/bottling/bottling.js) · [`packaging.js`](src/factory/bottling/packaging.js) | [`testbottling.mjs`](tests/factory/bottling/testbottling.mjs) |
+| Check conveyor motion | [`conveyor.js`](src/factory/logistics/conveyor.js) · [`conveyor-demo.js`](src/factory/logistics/conveyor-demo.js) | [`testconveyor.mjs`](tests/factory/logistics/testconveyor.mjs) |
+| Inspect bottle transport | [`bottle-conveyor.js`](src/factory/logistics/bottle-conveyor.js) | [`testbottleconveyor.mjs`](tests/factory/logistics/testbottleconveyor.mjs) |
+| Review the production station | [`operator-production.js`](src/factory/bottling/operator-production.js) | [`testproduction.mjs`](tests/factory/bottling/testproduction.mjs) |
+| Check sample weighing | [`operator-quality.js`](src/factory/bottling/operator-quality.js) | [`testquality.mjs`](tests/factory/bottling/testquality.mjs) |
+| Review bottle finishing | [`bottle-finish.js`](src/factory/bottling/bottle-finish.js) | [`testbottlefinish.mjs`](tests/factory/bottling/testbottlefinish.mjs) |
+| Change the palletizing cycle | [`pallets.js`](src/factory/logistics/pallets.js) · [`driver.js`](src/factory/logistics/driver.js) · [`dispatch.js`](src/factory/logistics/dispatch.js) | [`testpallets.mjs`](tests/factory/logistics/testpallets.mjs) |
+| Trace the driver's pose | [`driver.js`](src/factory/logistics/driver.js) · [`driver-kinematics.js`](src/factory/logistics/driver-kinematics.js) | [`testpallets.mjs`](tests/factory/logistics/testpallets.mjs) |
+| Follow the warehouse operator | [`operator-warehouse.js`](src/factory/logistics/operator-warehouse.js) · [`warehouse-zone.js`](src/factory/logistics/warehouse-zone.js) | [`testwarehouse.mjs`](tests/factory/logistics/testwarehouse.mjs) |
+| Find warehouse zone boundaries | [`warehouse-zone.js`](src/factory/logistics/warehouse-zone.js) | [`testzone.mjs`](tests/factory/logistics/testzone.mjs) |
+| Inspect the CNC arm path | [`cnc-arm.js`](src/factory/cnc/cnc-arm.js) · [`kinematics.js`](src/robots/kinematics.js) | [`testcncarm.mjs`](tests/factory/cnc/testcncarm.mjs) |
+| Calculate robot reach | [`robot-reach.js`](src/robots/robot-reach.js) | [`testreach.mjs`](tests/robots/testreach.mjs) |
+| Display a reach envelope | [`reach-dome.js`](src/robots/reach-dome.js) | [`testdome.mjs`](tests/robots/testdome.mjs) |
+| Review the CNC operator station | [`operator-cnc.js`](src/factory/cnc/operator-cnc.js) | [`testoperatorcnc.mjs`](tests/factory/cnc/testoperatorcnc.mjs) |
+| Configure object attachments | [`clamp.js`](src/physics/clamp.js) · [`clamp-panel.js`](src/physics/clamp-panel.js) | [`testclamp.mjs`](tests/physics/testclamp.mjs) |
+| Import an EPLAN connection list | [`eplan-import.js`](src/electrical/eplan-import.js) · [`eplan-panel.js`](src/electrical/eplan-panel.js) | [`testeplan.mjs`](tests/electrical/testeplan.mjs) |
+| Trace a cable in the scene | [`eplan-layer.js`](src/electrical/eplan-layer.js) | [`testeplanlayer.mjs`](tests/electrical/testeplanlayer.mjs) |
+| Inspect the wiring controller | [`eplan-controller.js`](src/electrical/eplan-controller.js) | [`testeplancontroller.mjs`](tests/electrical/testeplancontroller.mjs) |
+| Review scene safety rules | [`safety-rules.js`](src/safety/safety-rules.js) · [`safety-audit.js`](src/safety/safety-audit.js) | [`testsafety.mjs`](tests/safety/testsafety.mjs) |
+| Trace safety changes through review | [`safety-changes.js`](src/safety/safety-changes.js) · [`safety-review.js`](src/safety/safety-review.js) · [`safety-panel.js`](src/safety/safety-panel.js) | [`testsafetyreview.mjs`](tests/safety/testsafetyreview.mjs) |
+| Locate safety findings in 3D | [`safety-overlay.js`](src/safety/safety-overlay.js) · [`safety-review.js`](src/safety/safety-review.js) | [`testsafetyreview.mjs`](tests/safety/testsafetyreview.mjs) |
+| Study how water responds to motion | [`wave-tank.js`](src/physics/fluids/wave-tank.js) · [`tank-surface.js`](src/physics/fluids/tank-surface.js) · [`water-optics.js`](src/physics/fluids/water-optics.js) | [`testwaves.mjs`](tests/physics/fluids/testwaves.mjs) |
+| Adjust still image rendering | [`trace.js`](src/rendering/trace.js) · [`bvh-worker.js`](src/rendering/bvh-worker.js) · [`cpu-worker.js`](src/rendering/cpu-worker.js) | [`testtrace.mjs`](tests/rendering/testtrace.mjs) |
+| Program the line with blocks and Structured Text | [`flow.js`](src/automation/flows/flow.js) · [`flow-engine.js`](src/automation/flows/flow-engine.js) · [`structured-text.js`](src/automation/flows/structured-text.js) | [`testline.mjs`](tests/automation/flows/testline.mjs) |
+| Trace mathematical model integration | [`models.js`](src/automation/models/models.js) · [`model-engine.js`](src/automation/models/model-engine.js) · [`model-runtime.js`](src/automation/models/model-runtime.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
+| Edit the FMI block diagram and filters | [`model-diagram.js`](src/automation/models/model-diagram.js) · [`model-blocks.js`](src/automation/models/model-blocks.js) | [`testmodel.mjs`](tests/automation/models/testmodel.mjs) |
+| Record and review viewport video | [`record-panel.js`](src/rendering/record-panel.js) · [`recording.js`](src/rendering/recording.js) | [`testrecording.mjs`](tests/rendering/testrecording.mjs) |
+| Export a project for Isaac Sim | [`compatibility.js`](src/openusd/compatibility.js) · [`write.js`](src/openusd/write.js) · [`isaac-cameras.js`](src/openusd/isaac-cameras.js) | [`testinterop.mjs`](tests/openusd/testinterop.mjs) |
+| Connect signals to a remote model | [`signals.js`](src/industrial/signals.js) · [`remote-model.js`](src/industrial/remote-model.js) | [`testremote.mjs`](tests/industrial/testremote.mjs) |
+| Find a Copilot command | [`commands.js`](src/copilot/commands.js) · [`mcp.js`](src/copilot/mcp.js) · [`pilot.js`](src/copilot/pilot.js) | [`testbridge.mjs`](tests/copilot/testbridge.mjs) |
+| Identify the object a visitor is facing | [`capture.js`](src/copilot/capture.js) · [`view-target.js`](src/copilot/view-target.js) | [`testviewtarget.mjs`](tests/copilot/testviewtarget.mjs) |
+| Adjust an operator's walk | [`person.js`](src/people/person.js) · [`person-motion.js`](src/people/person-motion.js) | [`testmotion.mjs`](tests/people/testmotion.mjs) |
+| Trace shared visit audio | [`visit.js`](src/visits/visit.js) · [`voice.js`](src/visits/voice.js) | [`testvoice.mjs`](tests/visits/testvoice.mjs) |
 
 </details>

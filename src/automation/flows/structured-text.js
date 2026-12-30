@@ -1,161 +1,247 @@
-// An intentionally small, finite interpreter for ST statement lists.
-// The parser has no access to the page, the host computer or a controller.
-const precedence={OR:1,XOR:2,AND:3,'=':4,'<>':4,'<':5,'>':5,'<=':5,'>=':5,'+':6,'-':6,'*':7,'/':7,MOD:7}
-const reserved=new Set(['IF','THEN','ELSE','END_IF','TRUE','FALSE','NOT','ABS','MIN','MAX','LIMIT',...Object.keys(precedence)])
-const validName=name=>/^[A-Za-z][A-Za-z0-9_]{0,62}$/.test(name)&&!reserved.has(name.toUpperCase())&&!Object.hasOwn(Object.prototype,name)&&!['CONSTRUCTOR','PROTOTYPE'].includes(name.toUpperCase())
-function lexer(code){
- if(typeof code!=='string'||code.length>8192)throw Error('ST admite hasta 8 192 caracteres por nodo.')
- const tokens=[],scan=/\s+|\/\/[^\n]*|\(\*[\s\S]*?\*\)|:=|<>|<=|>=|[A-Za-z][A-Za-z_0-9]*|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[-+*/=<>();,]/y
- let index=0,line=1
- while(index<code.length){
-  scan.lastIndex=index
-  const match=scan.exec(code)
-  if(!match)throw Error('ST · línea '+line+' · carácter inesperado.')
-  const word=match[0]
-  if(!/^(?:\s|\/\/|\(\*)/.test(word))tokens.push({word,key:word.toUpperCase(),line})
-  if(tokens.length>1024)throw Error('ST admite hasta 1 024 símbolos por nodo.')
-  line+=word.split('\n').length-1
-  index=scan.lastIndex
- }
- tokens.push({word:'',key:'',line})
- return tokens
-}
+// Sandboxed ST. Compiling a unit only creates local syntax and symbol tables.
+// A scan commits a new map of scalar values after every statement succeeds.
+import {fail,parseModule} from './st-parser.js'
+import {linkModule,inferFragment,readInputs,scalar,symbolsOf} from './st-types.js'
+export {stTypes} from './st-parser.js'
 
 export function parseST(code){
- const tokens=lexer(code)
- let pos=0
- const here=()=>tokens[pos],at=k=>here().key===k,accept=k=>at(k)&&!!tokens[pos++]
- function error(text){throw Error('ST · línea '+here().line+' · '+text)}
- const expect=k=>{if(!accept(k))error('Se esperaba '+k+'.')}
- function name(){
-  if(!validName(here().word))error('Nombre de variable no válido.')
-  return tokens[pos++]
- }
- function primary(depth){
-  if(depth>32)error('Expresión demasiado profunda.')
-  if(accept('(')){const e=expr(1,depth+1);expect(')');return e}
-  if(at('NOT')||at('-')||at('+'))return {type:'unary',op:tokens[pos++].key,arg:primary(depth+1)}
-  if(at('TRUE')||at('FALSE'))return {type:'literal',value:tokens[pos++].key==='TRUE'}
-  if(/^[.\d]/.test(here().word)){
-   const value=Number(here().word)
-   if(!Number.isFinite(value))error('Número no finito.')
-   pos++;return {type:'literal',value}
-  }
-  if(['ABS','MIN','MAX','LIMIT'].includes(here().key)){
-   const op=tokens[pos++].key,args=[]
-   expect('(')
-   do{args.push(expr(1,depth+1))}while(accept(','))
-   expect(')')
-   if(args.length!==({ABS:1,MIN:2,MAX:2,LIMIT:3})[op])error('Número de argumentos incorrecto en '+op+'.')
-   return {type:'call',op,args}
-  }
-  return {type:'variable',id:name()}
- }
- function expr(min=1,depth=0){
-  let a=primary(depth)
-  while(Object.hasOwn(precedence,here().key)&&precedence[here().key]>=min){
-   const op=tokens[pos++].key,b=expr(precedence[op]+1,depth+1)
-   a={type:'binary',op,a,b}
-  }
-  return a
- }
- function block(depth=0){
-  if(depth>16)error('Demasiados IF anidados.')
-  const list=[]
-  while(!at('')&&!at('ELSE')&&!at('END_IF')){
-   const line=here().line
-   if(accept('IF')){
-    const condition=expr()
-    expect('THEN')
-    const yes=block(depth+1),no=accept('ELSE')?block(depth+1):[]
-    expect('END_IF')
-    list.push({type:'if',condition,yes,no,line})
-   }else{
-    const id=name()
-    expect(':=')
-    list.push({type:'set',id,value:expr(),line})
-   }
-   expect(';')
-  }
-  return list
- }
- const list=block()
- if(!list.length||!at(''))error('Lista de instrucciones incompleta.')
- return list
+ return linkModule(parseModule(code))
 }
-const number=v=>{if(!Number.isFinite(v))throw Error('Se esperaba un número finito.');return v}
-const bit=v=>{if(typeof v!=='boolean')throw Error('Se esperaba TRUE o FALSE.');return v}
-const scalar=v=>typeof v==='boolean'?v:number(v)
-function binary(op,a,b){
- if(op==='AND'||op==='OR'||op==='XOR'){
-  bit(a);bit(b)
-  return op==='AND'?a&&b:op==='OR'?a||b:a!==b
+
+export function lintST(code,inputs={}){
+ let module,ports
+ try{
+  module=parseModule(code)
+  linkModule(module)
+  const source=readInputs(inputs,module.main)
+  if(!module.main.declared)ports=inferFragment(module.main,source)
+  return {diagnostics:[],symbols:symbolsOf(module,ports)}
+ }catch(e){
+  const {line=1,column=1,message}=e
+  const ready=module&&[module.main,...module.blocks].every(x=>x.ports)
+  return {diagnostics:[{line,column,message,severity:'error'}],symbols:ready?symbolsOf(module):[]}
  }
- if(op==='='||op==='<>'){
-  if(typeof a!==typeof b)throw Error('Comparación entre tipos distintos.')
-  return op==='='?a===b:a!==b
- }
- number(a);number(b)
- if((op==='/'||op==='MOD')&&b===0)throw Error('División entre cero.')
- if(op==='MOD'&&(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)))throw Error('MOD requiere enteros.')
+}
+
+export function stBlockExample(en=true){
+ const comment=en?'// Each feeder has an independent 300 ms delay.':'// Cada alimentador tiene su propio retardo de 300 ms.'
+ const code=comment+'\n'+[
+  'FUNCTION_BLOCK Feeder',
+  'VAR_INPUT',
+  '  request : BOOL;',
+  'END_VAR',
+  'VAR_OUTPUT',
+  '  running : BOOL;',
+  'END_VAR',
+  'VAR',
+  '  delay : TON;',
+  'END_VAR',
+  'delay(IN := request, PT := T#300ms);',
+  'running := delay.Q;',
+  'END_FUNCTION_BLOCK',
+  '',
+  'PROGRAM Conveyors',
+  'VAR_INPUT',
+  '  startA, startB : BOOL;',
+  'END_VAR',
+  'VAR_OUTPUT',
+  '  motorA, motorB : BOOL;',
+  'END_VAR',
+  'VAR',
+  '  first, second : Feeder;',
+  'END_VAR',
+  'first(request := startA);',
+  'second(request := startB);',
+  'motorA := first.running;',
+  'motorB := second.running;',
+  'END_PROGRAM'
+ ].join('\n')
+ return {code,inputs:{startA:true,startB:false}}
+}
+
+function binary(e,a,b){
+ const op=e.id.key
+ if((op==='/'||op==='MOD')&&b===0)fail(e.id,'Division by zero.')
+ if(op==='MOD'&&(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)))fail(e.id,'MOD requires integers.')
  switch(op){
-  case '+':return number(a+b)
-  case '-':return number(a-b)
-  case '*':return number(a*b)
-  case '/':return number(a/b)
+  case '+':return a+b
+  case '-':return a-b
+  case '*':return a*b
+  case '/':return e.truncate?Math.trunc(a/b):a/b
   case 'MOD':return a%b
   case '<':return a<b
   case '>':return a>b
   case '<=':return a<=b
   case '>=':return a>=b
-  default:throw Error('Operador desconocido.')
+  case '=':return a===b
+  case '<>':return a!==b
+  case 'AND':return a&&b
+  case 'OR':return a||b
+  case 'XOR':return a!==b
  }
 }
-export function runST(code,inputs={}){
- const tree=parseST(code),env=new Map(),outputs=new Map()
- if(!inputs||typeof inputs!=='object'||Array.isArray(inputs)||Object.keys(inputs).length>64)throw Error('ST requiere un objeto con hasta 64 entradas.')
- for(const [name,value] of Object.entries(inputs)){
-  const key=name.toUpperCase()
-  if(!validName(name)||env.has(key))throw Error('Nombre de entrada ST inválido o duplicado · '+name)
-  env.set(key,scalar(value))
+function expression(e,env,prefix,work){
+ if(--work.operations<0)fail(e.id,'Expression evaluation limit reached.')
+ const op=e.id.key
+ if(e.kind==='literal')return e.value
+ if(e.kind==='variable'){
+  const key=prefix+op+(e.member?'.'+e.member.key:'')
+  if(!env.has(key))fail(e.id,'Variable '+e.id.word+' has not been assigned.')
+  return env.get(key)
  }
- function value(e){
-  switch(e.type){
-   case 'literal':return e.value
-   case 'variable':
-    if(!env.has(e.id.key))throw Error('Variable sin asignar · '+e.id.word)
-    return env.get(e.id.key)
-   case 'unary':{
-    const v=value(e.arg)
-    return e.op==='NOT'?!bit(v):number(v)*(e.op==='-'?-1:1)
-   }
-   case 'binary':return binary(e.op,value(e.a),value(e.b))
-   case 'call':{
-    const [a,b,c]=e.args.map(e=>number(value(e)))
-    if(e.op==='ABS')return Math.abs(a)
-    if(e.op==='MIN')return Math.min(a,b)
-    if(e.op==='MAX')return Math.max(a,b)
-    if(a>c)throw Error('Los límites están invertidos.')
-    return Math.max(a,Math.min(c,b))
-   }
+ const read=x=>expression(x,env,prefix,work)
+ if(e.kind==='unary'){
+  const v=read(e.arg)
+  return op==='NOT'?!v:v*(op==='-'?-1:1)
+ }
+ if(e.kind==='binary'){
+  const result=binary(e,read(e.a),read(e.b))
+  if(typeof result!=='boolean'&&!Number.isFinite(result))fail(e.id,'Arithmetic overflow.')
+  return result
+ }
+ const [a,b,c]=e.args.map(read)
+ if(op==='ABS')return Math.abs(a)
+ if(op==='MIN')return Math.min(a,b)
+ if(op==='MAX')return Math.max(a,b)
+ if(a>c)fail(e.id,'LIMIT minimum exceeds maximum.')
+ return Math.max(a,Math.min(c,b))
+}
+
+// A timer receives at most one dt per scan, even if an instance is called
+// twice. The first active scan contributes dt. No wall clock is consulted.
+function standard(name,env,prefix,dt,cycle){
+ const get=port=>env.get(prefix+port),set=(port,v)=>env.set(prefix+port,v)
+ if(name==='TON'||name==='TOF'){
+  const on=name==='TON',input=get('IN'),duration=get('PT')
+  const step=get('#SCAN')===cycle?0:dt
+  set('#SCAN',cycle)
+  if(input!==on){
+   set('ET',0);set('Q',input)
+   set('#TIMING',!on)
+  }else if(on||get('#TIMING')){
+   const elapsed=Math.min(duration,get('ET')+step)
+   set('ET',elapsed)
+   set('Q',on?elapsed>=duration:elapsed<duration)
+   if(!on&&elapsed===duration)set('#TIMING',false)
+  }
+  return
+ }
+ const clock=get(name==='CTU'?'CU':'CLK'),previous=get('#CLK')??false
+ set('#CLK',clock)
+ if(name==='CTU'){
+  if(get('R'))set('CV',0)
+  else if(clock&&!previous)set('CV',Math.min(32767,get('CV')+1))
+  set('Q',get('CV')>=get('PV'))
+ }else set('Q',name==='R_TRIG'?clock&&!previous:!clock&&previous)
+}
+
+function initial(main){
+ const env=new Map()
+ function init(unit,prefix){
+  for(const field of unit.fields){
+   const key=prefix+field.id.key
+   if(field.block)init(field.block,key+'.')
+   else env.set(key,field.start??(field.type==='BOOL'?false:0))
   }
  }
- function statements(list){
-  for(const s of list){
-   try{
-    if(s.type==='if')statements(bit(value(s.condition))?s.yes:s.no)
+ init(main,'')
+ return {env,cycle:0,timeMs:0,outputs:{},trace:[],ports:main.ports}
+}
+
+function evaluate(main,previous,inputs,dtMs){
+ if(!Number.isInteger(dtMs)||dtMs<1||dtMs>60000)fail(main.id,'Scan time must be 1 to 60,000 whole milliseconds.')
+ const source=readInputs(inputs,main)
+ const ports=main.declared?main.ports:inferFragment(main,source)
+ const env=main.declared?new Map(previous.env):new Map()
+ for(const [key,input] of source)env.set(key,input.value)
+ const cycle=previous.cycle+1,trace=[],assigned=new Map()
+ // Bound expression work separately. A short sequence of calls can enter
+ // the same long arithmetic expression many times within one scan.
+ const work={operations:100000}
+ let budget=20000
+ function record(id,name,value){
+  // Ring buffer bounds memory independently of calls per scan.
+  trace.push({line:id.line,column:id.column,name,value})
+  if(trace.length>=1024)trace.splice(0,512)
+ }
+ function execute(unit,prefix='',label=''){
+  if(unit.builtin){standard(unit.builtin,env,prefix,dtMs,cycle);return}
+  const value=e=>expression(e,env,prefix,work)
+  function write(ref,v){
+   const {id,member}=ref
+   const dest=prefix+id.key+(member?'.'+member.key:'')
+   const destName=label+id.word+(member?'.'+member.word:'')
+   if(unit.declared){
+    const field=unit.ports.get(id.key)
+    v=scalar(v,member?field.block.ports.get(member.key).type:field.type,member||id)
+   }else if(!assigned.has(id.key))assigned.set(id.key,id.word)
+   env.set(dest,v)
+   record(id,destName,v)
+  }
+  function invoke(s){
+   const instance=unit.ports.get(s.id.key),target=instance.block
+   const path=prefix+s.id.key+'.',title=label+instance.id.word+'.'
+   // Evaluate all argument expressions before updating any instance pins.
+   const args=[]
+   for(const a of s.args)if(!a.output){
+    const type=target.ports.get(a.id.key).type
+    args.push([path+a.id.key,scalar(value(a.value),type,a.id)])
+   }
+   for(const [key,v] of args)env.set(key,v)
+   execute(target,path,title)
+   if(target.builtin)for(const port of target.fields)if(port.role==='output'){
+    record(s.id,title+port.id.word,env.get(path+port.id.key))
+   }
+   for(const a of s.args)if(a.output)write(a.value,env.get(path+a.id.key))
+  }
+  function statements(body){
+   for(const s of body){
+    if(--budget<0)fail(s.id,'Execution limit of 20,000 statements per scan reached.')
+    if(s.kind==='set')write(s.target,value(s.value))
+    else if(s.kind==='invoke')invoke(s)
+    else if(s.kind==='if')statements(s.arms.find(arm=>value(arm.condition))?.body||s.otherwise)
     else{
-     const val=scalar(value(s.value))
-     if(env.has(s.id.key)&&typeof env.get(s.id.key)!==typeof val)throw Error('Cambio de tipo en '+s.id.word+'.')
-     env.set(s.id.key,val)
-     if(!outputs.has(s.id.key))outputs.set(s.id.key,s.id.word)
+     const selector=value(s.value)
+     statements(s.arms.find(arm=>arm.labels.some(([lo,hi])=>lo<=selector&&selector<=hi))?.body||s.otherwise)
     }
-   }catch(e){
-    if(e.message.startsWith('ST ·'))throw e
-    throw Error('ST · línea '+s.line+' · '+e.message)
    }
   }
+  statements(unit.body)
  }
- statements(tree)
- return Object.fromEntries([...outputs].map(([key,name])=>[name,env.get(key)]))
+ execute(main)
+ if(main.declared){
+  const role=main.fields.some(f=>f.role==='output')?'output':'local'
+  for(const field of main.fields)if(field.role===role)assigned.set(field.id.key,field.id.word)
+ }
+ const outputs=Object.fromEntries([...assigned].map(([key,name])=>[name,env.get(key)]))
+ return {env,ports,cycle,timeMs:previous.timeMs+dtMs,outputs,trace:trace.slice(-512)}
+}
+
+export function createST(code){
+ const {main}=parseST(code)
+ let state=initial(main)
+ function read(){
+  const {cycle,timeMs,outputs,trace,env,ports}=state,values={}
+  function collect(fields,prefix,label){
+   for(const field of fields){
+    const key=prefix+field.id.key,name=label+field.id.word
+    if(field.block)collect(field.block.fields,key+'.',name+'.')
+    else if(env.has(key))values[name]=env.get(key)
+   }
+  }
+  collect(ports.values(),'','')
+  return {cycle,timeMs,outputs:{...outputs},values,trace:trace.map(item=>({...item}))}
+ }
+ return {
+  scan(inputs={},dtMs=100){
+   state=evaluate(main,state,inputs,dtMs)
+   return {...state.outputs}
+  },
+  read,
+  reset(){state=initial(main)}
+ }
+}
+
+export function runST(code,inputs={},dtMs=100){
+ return createST(code).scan(inputs,dtMs)
 }

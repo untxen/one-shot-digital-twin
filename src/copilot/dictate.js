@@ -1,4 +1,5 @@
 import {voiceResampler} from '../visits/voice.js'
+import {inEnglish} from '../visits/language.js'
 
 // The voice control is local to the editor. It never uses the shared room or
 // the browser provider's network speech API. Capture only follows a real click.
@@ -98,11 +99,11 @@ export function localDictation({env=globalThis,onDraft,onChange,onError,onBlock}
    if(!current)return ''
    if(current.state==='requesting')return 'Esperando permiso de micrófono…'
    if(current.state==='transcribing')return 'Transcribiendo en tu PC…'
-   return 'Escuchando · '+Math.floor(current.n/32000)+' s / 30 s  '+ '▮'.repeat(Math.max(1,Math.round(current.level*9)))
+   return (inEnglish(env)?'Listening · ':'Escuchando · ')+Math.floor(current.n/32000)+' s / 30 s  '+ '▮'.repeat(Math.max(1,Math.round(current.level*9)))
   }}
 }
 export async function transcribe(bytes,signal,env=globalThis){
- const res=await env.fetch('/api/dictate',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes,
+ const res=await env.fetch('/api/dictate',{method:'POST',headers:{'Content-Type':'application/octet-stream','Accept-Language':inEnglish(env)?'en':'es'},body:bytes,
   signal,cache:'no-store',credentials:'omit',mode:'same-origin',redirect:'error'})
  const data=await res.json().catch(()=>({}))
  if(!res.ok||!data.text?.trim())return {status:res.status,error:data.error||'Reinicia Iniciar Axis.cmd y recarga esta página para acceder al dictado local.'}

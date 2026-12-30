@@ -58,13 +58,13 @@ export function pcmWave(pcm){
  return wav
 }
 
-async function whisper(pcm,signal){
+async function whisper(pcm,signal,lang){
  await verify(directory,signal)
  signal?.throwIfAborted()
  const root=process.env.SystemRoot||'C:\\Windows'
  // In b5907, "-otxt -of -" directs the text to stdout, while "-f -"
  // reads the WAV from stdin. Neither stream has a path on disk.
- const args=['-m',join(directory,model),'-ng','-t','3','-l','es','-nt','-np','-otxt','-of','-','-f','-']
+ const args=['-m',join(directory,model),'-ng','-t','3','-l',lang,'-nt','-np','-otxt','-of','-','-f','-']
  return new Promise((resolve,reject)=>{
   const child=spawn(join(directory,'whisper-cli.exe'),args,{
    cwd:directory,shell:false,windowsHide:true,stdio:['pipe','pipe','ignore'],
@@ -88,19 +88,20 @@ async function whisper(pcm,signal){
    if(signal?.aborted)return reject(signal.reason)
    const text=Buffer.concat(chunks).toString('utf8').replace(/\[BLANK_AUDIO\]/ig,' ').replace(/\s+/g,' ').trim()
    if(failed||code!==0||!text)return reject(Error('Whisper no pudo transcribir el audio.'))
-   resolve({text,engine:'Whisper.cpp · small-q5_1 es'})
+   resolve({text,engine:'Whisper.cpp · small-q5_1 '+lang})
   })
   child.stdin.end(pcmWave(pcm))
  })
 }
 
-export async function localDictation(pcm,signal){
+export async function localDictation(pcm,signal,language='es'){
+ const lang=language==='en'?'en':'es'
  signal?.throwIfAborted()
  if(process.platform==='win32'&&process.arch==='x64'){
-  try{return await whisper(pcm,signal)}
+  try{return await whisper(pcm,signal,lang)}
   catch{signal?.throwIfAborted()}
  }
- return recognize(pcm,signal)
+ return recognize(pcm,signal,lang)
 }
 
 // Optional, explicitly invoked installation. The HTTP server never downloads

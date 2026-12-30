@@ -35,7 +35,7 @@ function preview(value){
 // the previous snapshot, and older photos expire before metadata or text.
 export function stepHistory(){
  const records=new Map()
- function record(node,value,step,ms){
+ function record(node,value,step,ms,scan){
   const detail=inspectStep(value)
   const image=detail?.image,elapsed=detail?.elapsedMs??value?.elapsedMs??value?.ms
   const item={
@@ -44,6 +44,13 @@ export function stepHistory(){
    prompt:limit(detail?.prompt,4096),response:limit(detail?.response,16384),
    image:typeof image==='string'&&image.length<=photoBudget&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)?image:'',
    hasImage:!!image
+  }
+  if(node.command==='flow.st'&&scan){
+   // Output names such as "ms", "model" and "prompt" are legal ST variables.
+   // Preserve the actual return values separately from the workflow metadata.
+   item.elapsed=ms;item.model=''
+   item.rows=Object.entries(scan.outputs)
+   item.scan={cycle:scan.cycle,timeMs:scan.timeMs,trace:scan.trace.slice(-64).map(({line,name,value})=>({line,name:limit(name,96),value}))}
   }
   if(detail?.attempts!=null&&value?.attempts==null&&Number.isFinite(detail.attempts))item.rows.push(['attempts',detail.attempts])
   records.delete(node.id)
@@ -151,6 +158,21 @@ export function mountResults(panel,toggle,board,by,labelOf,icon,esc){
    img.alt=tr('Foto del paso ','Photo from step ')+item.step
    img.src=item.image
   }else if(item.hasImage)add(body,'div',tr('Foto no disponible','Photo unavailable'),'resultLabel')
+  if(item.scan){
+   const {cycle,timeMs,trace}=item.scan
+   const value=x=>typeof x==='boolean'?(x?'TRUE':'FALSE'):String(x)
+   add(body,'div',tr('Ciclo ','Scan ')+cycle+' · '+timeMs+' ms '+tr('simulados','simulated'),'resultLabel')
+   add(body,'div',tr('Salidas','Outputs'),'resultLabel')
+   const fields=add(body,'dl','')
+   for(const [name,v] of item.rows){add(fields,'dt',name);add(fields,'dd',value(v))}
+   if(!item.rows.length)add(body,'div',tr('Sin salidas','No outputs'))
+   if(trace.length){
+    const details=add(body,'details','','stTrace')
+    add(details,'summary',tr('Últimas asignaciones','Latest assignments'))
+    for(const entry of trace)add(details,'div','L'+entry.line+'  '+entry.name+' := '+value(entry.value))
+   }
+   return
+  }
   const fields=add(body,'dl','')
   for(const [key,value] of item.rows){
    if(key==='ms')continue
@@ -173,8 +195,8 @@ export function mountResults(panel,toggle,board,by,labelOf,icon,esc){
   eye,open,
   toggle(){open(current?'':[...records.keys()].at(-1))},
   clear(){records.clear();open('')},
-  record(n,value,step,ms,show){
-   save(n,value,step,ms)
+  record(n,value,step,ms,show,scan){
+   save(n,value,step,ms,scan)
    if(show||current===n.id)open(n.id)
    else refresh()
   }

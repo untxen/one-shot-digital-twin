@@ -76,18 +76,21 @@ La aplicación necesita HTTP local o HTTPS con aislamiento de origen para usar e
 
 ## Guía rápida
 
-Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 18 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
+El idioma inicial es inglés. Elige **Español** en el pie del editor para guardar tu preferencia. Con **Código → Structured Text · ST** puedes escribir, probar e incorporar lógica a un flujo. Abre la [guía de programación](https://untxen.github.io/one-shot-digital-twin/?guide=programming&lang=es) para ver cómo funcionan los nodos, las ecuaciones FMI y el código de escena USDA.
+
+Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 34 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
 
 - Para explorar la fábrica, busca la barra de demos y la línea de tiempo al pie del visor. En la guía también verás cómo añadir modelos desde el catálogo y mover un robot.
 - Para revisar la instalación, busca **Análisis de seguridad**, **Cableado eléctrico** y **Operarios**. Puedes localizar hallazgos, seguir un conductor de la planta, ver el alcance de los robots y programar movimientos.
-- Para programar, salta a **Señales**, **Modelos FMI** o **Flujos**. En **Copilot** encontrarás un ejemplo de petición al asistente.
+- Para encajar dos piezas, prueba [Tapa y tubo](https://untxen.github.io/one-shot-digital-twin/?demo=snap&lang=es). Selecciona A y luego B en el árbol con Ctrl o ⌘. Usa **Ajustar** o **Mayús+S**. Elige un centro, un punto del borde o una cara opuesta, verifica la vista previa y pulsa **Aplicar ajuste**. Activa **Mantener anclado** para que A siga a B. **S** mantiene su función de ajuste a incrementos.
+- Para programar, abre **Structured Text** en la barra superior. En la guía prueba el depósito y los dos motores con temporizadores. También puedes saltar a **Señales**, **Modelos FMI** o **Flujos**. En **Copilot** encontrarás un ejemplo de petición al asistente.
 - Para caminar, consulta **Primera persona** y **Visita para dos**. Las instrucciones explican cuándo puedes preguntar a Copilot y cuándo hablar con otra persona.
 
 Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si cerraste o completaste la guía, siempre que permita el almacenamiento local. Vuelve a abrirla en **Ayuda → Guía rápida** o mediante [este enlace](https://untxen.github.io/one-shot-digital-twin/?guide=1). Los enlaces directos a demos abren la vista elegida.
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 68 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 71 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. En las fichas de **Cuerpos blandos** y **Mezcla 50**, pulsa **Pelota**, **Tope de goma** o **Añadir Panda** para trabajar en la escena actual. Las demás fichas tienen sus propios enlaces de apertura.
 
@@ -110,7 +113,9 @@ En la ficha **Visita para dos** puedes abrir el panel de invitaciones o pulsar *
 
 La planta ficticia Nova Cola usa metros y eje Z vertical. Cada ciclo representa 50 segundos simulados a 24 fotogramas por segundo. La reproducción inicial a 0,45× tarda alrededor de 1 minuto y 51 segundos en completar el ciclo. Cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 suman 30 ejes articulados. Tres vehículos MiR 100 recorren la planta, dos apiladores trabajan en expedición y un tercero en el almacén W07. El [inventario por zonas](GEOMETRIA.md) distingue las piezas propias de las adaptaciones de 24 modelos de NVIDIA, del AGIBOT G2 OmniPicker y del MiR 100 de DFKI. Consulta las [fuentes y licencias](../assets/plant/simready.txt).
 
-Pulsa **Visita** para hacer un recorrido. Elige una de las 43 cámaras del selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
+En [Expedición](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=loads&play=0&lang=es) se ven los palés desviados y una caja superior que sobresale. Abre [Salida de línea](https://untxen.github.io/one-shot-digital-twin/?demo=factory&detailView=bottles&play=0&lang=es) para ver cómo cambia la orientación de las etiquetas y la separación de las botellas.
+
+Pulsa **Visita** para hacer un recorrido. Elige una de las 45 cámaras del selector inferior o mueve la cámara para salir de la visita. Usa **Espacio** para pausar y las flechas para avanzar o retroceder un fotograma. Para volver a la demostración desde otra escena usa **Archivo → Fábrica Nova Cola**.
 
 La [escena USDZ](../examples/Nova_Cola_07.usdz) conserva geometría, materiales, 30 cámaras, luces, juntas y pistas de animación. El agua, las mangueras y las tiras flexibles se exportan con muestras de posición de los vértices. También hay claves de transformación, por ejemplo para la inclinación del líquido en las botellas. La comparación interactiva de muros, las lecturas en pantalla y los cálculos de Rapier se ejecutan en Easy Twin. El [programa de Línea 07](../examples/linea.axisflow.json) se distribuye por separado.
 
@@ -801,7 +806,7 @@ Descarga [Filtros.model.json](../examples/Filtros.model.json) o [Filtros.fmu](..
 - `flow.set` y `flow.add` gestionan variables. `flow.if` compara mediante `eq`, `ne`, `lt`, `le`, `gt` o `ge`. La primera salida toma `next` y la alternativa, `otherwise`. Para `flow.repeat` conecta el final del cuerpo al nodo de repetición y utiliza la segunda salida al cumplir `count`. `flow.wait` introduce una espera y `flow.monitor` observa impactos.
 - `signal.read` proporciona `value`, `quality` y `stamp`. Antes de calcular una receta, comprueba la calidad. El nodo `flow.st` acepta entradas JSON, asignaciones y decisiones en un subconjunto de Structured Text. Consulta la [receta](../examples/linea.st), la [parada](../examples/parada.st) y la [referencia del intérprete](LINEA.md).
 
-El lenguaje **Structured Text** de un nodo admite asignaciones `:=`, bloques `IF / THEN / ELSE / END_IF`, números, booleanos, comparaciones, operadores aritméticos y lógicos, `MOD`, `ABS`, `MIN`, `MAX` y `LIMIT`. Cada instrucción termina en punto y coma. Las repeticiones y temporizaciones se configuran con nodos del grafo. Cada bloque admite hasta 8 192 caracteres y 1 024 símbolos.
+El lenguaje **Structured Text** de un nodo admite asignaciones `:=`, bloques `IF / THEN / ELSE / END_IF`, números, booleanos, comparaciones, operadores aritméticos y lógicos, `MOD`, `ABS`, `MIN`, `MAX` y `LIMIT`. Cada instrucción termina en punto y coma. También puedes declarar variables tipadas y bloques de función, usar `ELSIF` y `CASE` o crear instancias de temporizadores, detectores de flanco y contadores. El estado se conserva entre ciclos del mismo nodo. Los programas declarados admiten hasta 65 536 caracteres y 16 384 tokens. Los fragmentos sin declaraciones conservan el límite de 8 192 caracteres y 1 024 tokens. [Guía del editor ST](STRUCTURED-TEXT.md) · [Práctica de bloques](https://untxen.github.io/one-shot-digital-twin/?guide=function-block&lang=es).
 
 Un flujo admite hasta 150 nodos y 1000 pasos por ejecución. Las esperas y los movimientos individuales duran hasta 120 segundos. Los nodos ST se interpretan en el navegador y sirven para cálculos locales. El editor no ejecuta programas IEC completos, JavaScript arbitrario ni flujos anidados. Python se utiliza para los conectores industriales locales.
 
@@ -1005,7 +1010,7 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | `node tests/visits/testvoice.mjs --room` | Voz 3D con muestras sintéticas entre dos clientes locales, sin micrófono real. |
 | `node tests/visits/testpeer.mjs` y `node tests/visits/testhost.mjs` | Sala de dos visitantes con transporte simulado y control de un servidor local con un conector de prueba. Estas comprobaciones no abren un túnel público. |
 | `node tests/editor/testgallery.mjs` | Capturas del README, enlaces de detalle, tarjetas interactivas y ejemplos de comandos de modelos, personas y guía. |
-| `node tests/editor/testonboarding.mjs` | Los 18 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
+| `node tests/editor/testonboarding.mjs` | Los 34 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
 | `node tests/visits/testvisit.mjs` | Sala de visitas local, plazas, reloj, saludos, chat, reconexión, caducidad y separación respecto al editor. La prueba usa solo el equipo local. |
 | `node --disable-wasm-trap-handler tests/visits/testwalk.mjs` | Recorrido en primera persona, siete zonas de destino, movimientos y obstáculos fijos y móviles. |
 | `node tests/copilot/testwalkpilot.mjs` | Dictado y lectura simulados, alternativa escrita, selección de modelo, aislamiento de la consulta y cierre sin acceder al micrófono. |

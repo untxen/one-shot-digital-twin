@@ -2,6 +2,7 @@ import {attachView,captureControl} from './capture.js'
 import {showMarkdown} from './markdown.js'
 import {mountConversation} from './conversation.js'
 import {localDictation} from './dictate.js'
+import {inEnglish,visitLocale,visitText} from '../visits/language.js'
 
 // Spoken input is an editable draft. Only the user's explicit Send action
 // passes the question to the read-only local Codex stream.
@@ -24,10 +25,11 @@ export function walkSpeech({env=globalThis,onDraft,onChange,onError}){
   try{
    const speech=text.replace(/[*_#\x60]/g,'').trim().slice(0,1600)
    const next=voice=new Utterance(speech)
-   const spanish=synth.getVoices?.().filter(v=>v.localService&&/^es[-_]/i.test(v.lang))||[]
-   const local=spanish.find(v=>v.lang.toLowerCase()==='es-es')||spanish[0]
+   const lang=visitLocale(env)
+   const voices=synth.getVoices?.().filter(v=>v.localService&&v.lang.split(/[-_]/)[0].toLowerCase()===lang.slice(0,2))||[]
+   const local=voices.find(v=>v.lang.replace('_','-').toLowerCase()===lang.toLowerCase())||voices[0]
    if(local)next.voice=local
-   next.lang=local?.lang||'es-ES'
+   next.lang=local?.lang||lang
    next.onend=()=>{if(voice!==next)return;voice=null;clearTimeout(spokenTimeout);onChange()}
    next.onerror=()=>{
     if(voice!==next)return
@@ -59,7 +61,7 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
  <button id="wpClose" title="Cerrar (Esc)" aria-label="Cerrar Copilot">${icon('X',16)}</button></div>
  <div id="wpRemote" hidden>
  <p>Para consultar a Codex o Claude Code en tu PC, ejecuta <strong>Iniciar Axis.cmd</strong> y abre el paseo individual en esa misma máquina.</p>
- <a href="http://127.0.0.1:4173/?walk=1" target="_blank" rel="noopener noreferrer">Abrir el paseo local ↗</a>
+ <a href="http://127.0.0.1:4173/?walk=1&amp;lang=${inEnglish()?'en':'es'}" target="_blank" rel="noopener noreferrer">Abrir el paseo local ↗</a>
  <p>La guía por voz requiere el editor local. En esta vista puedes seguir explorando la fábrica.</p>
  </div>
  <div id="wpLocal">
@@ -100,7 +102,10 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
   return {snapshot,photo:photo()}
  }
  function showQuestion(text,packet){
-  question.hidden=false;question.textContent=text;answer.textContent=''
+  const prompt=document.createElement('span')
+  prompt.setAttribute('translate','no');prompt.textContent=text
+  question.hidden=false;question.textContent='';question.append(prompt)
+  answer.setAttribute('translate','no');answer.textContent=''
   const fields=attachView(question,packet?.photo,visionModels.find(o=>o.id===model.value)?.vision!==false)
   render()
   return {snapshot:packet?.snapshot,fields}
@@ -108,7 +113,7 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
  service.onchange=()=>{
   disconnect();selected='';error=''
   question.hidden=true;question.textContent=reply=''
-  answer.textContent='¿Qué máquina tienes delante?'
+  answer.setAttribute('translate','yes');answer.textContent='¿Qué máquina tienes delante?'
   render()
  }
  let submittedVoice=false,reply='',beforeDraft='',error='',selected='',epoch=0,dictating=false
@@ -159,7 +164,7 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
   input.readOnly=chat||busy||continuous
   by('Send').disabled=continuous||linking||busy||chat||!input.value.trim()
   status.classList.toggle('wpIssue',!!error)
-  status.textContent=error||(chat?voice.recorder.status:input.value&&voice.recorder.engine?'Revisa el texto · '+voice.recorder.engine:
+  status.textContent=error||(chat?voice.recorder.status:input.value&&voice.recorder.engine?(inEnglish()?'Review the text · ':'Revisa el texto · ')+voice.recorder.engine:
    busy?'Consultando la escena…':continuous?'Conversación activa · Mayús + V para parar':voice.speaking?'Leyendo la respuesta…':
    linking?'Buscando modelos en tu PC…':ready?providerName()+' · Intro para enviar':'Inicia sesión en '+providerName()+' en tu PC.')
  }
@@ -262,8 +267,11 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
   if(voice.canDictate&&!live)live=mountConversation({button:by('Live'),indicatorRoot:hud,icon,speaker:voice,
    ask:spokenQuestion,capture:freezeView,muted:()=>muted,connect:()=>{error='';return start()},canStart:()=>!busy&&!linking&&!voice.listening,
    report:msg=>{if(minimized)open();issue(msg)},change:render})
-  by('Notice').textContent=(voice.canDictate?'Dictado en tu PC. En conversación cada frase se envía al hacer una pausa. Puedes caminar con el panel oculto. ':'Abre el enlace local en Edge o Chrome para usar el micrófono. ')+
-   (voice.canSpeak?'':'Lectura en voz alta no disponible. ')+'Tu asistente recibe la pregunta, datos de la escena y, si está marcada, la vista 3D.'
+  by('Notice').textContent=[
+   voice.canDictate?'Dictado en tu PC. En conversación cada frase se envía al hacer una pausa. Puedes caminar con el panel oculto.':'Abre el enlace local en Edge o Chrome para usar el micrófono.',
+   voice.canSpeak?'':'Lectura en voz alta no disponible.',
+   'Tu asistente recibe la pregunta, datos de la escena y, si está marcada, la vista 3D.'
+  ].filter(Boolean).map(visitText).join(' ')
   render()
   input.focus({preventScroll:true})
  }
@@ -313,7 +321,7 @@ export function mountWalkPilot({hud,icon,getPilot,resetKeys,context}){
  }
  by('Stop').onclick=()=>{
   voice.stopSpeech()
-  if(busy){epoch++;disconnect();input.value=question.textContent;error='Consulta detenida. Puedes volver a conectar.'}
+  if(busy){epoch++;disconnect();input.value=question.firstChild?.textContent||'';error='Consulta detenida. Puedes volver a conectar.'}
   render()
  }
  mute.onclick=()=>{muted=!muted;if(muted)voice.stopSpeech();render()}

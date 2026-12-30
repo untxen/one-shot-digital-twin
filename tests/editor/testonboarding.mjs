@@ -3,12 +3,16 @@ import {readFileSync as read} from 'node:fs'
 import * as icons from 'lucide'
 import {gallery} from '../../src/editor/gallery.js'
 import {guideSteps,firstVisit,onboarding,placeGuide} from '../../src/editor/onboarding.js'
+import {referenceCode} from '../../src/editor/guide-code.js'
 import {profiles} from '../../src/safety/safety-rules.js'
 
 const images=new Set(gallery.map(entry=>entry[1]))
 const titles=new Set()
 for(const [i,step] of guideSteps.entries()){
  assert.ok(step.title&&step.text&&!titles.has(step.title))
+ assert.ok(step.en.title&&step.en.category&&step.en.text,step.title)
+ assert.notEqual(step.title,step.en.title)
+ assert.notEqual(step.text,step.en.text)
  titles.add(step.title)
  if(i)assert.ok(step.targets.length&&icons[step.icon],step.title)
  for(const [id] of step.photos||[[step.image]]){
@@ -25,7 +29,23 @@ const reach=guideSteps.find(s=>s.category==='Física y cinemática')
 const operators=guideSteps.find(s=>s.category==='Operarios')
 const wiring=guideSteps.find(s=>s.category.includes('EPLAN'))
 const flow=guideSteps.find(s=>s.category==='Flujos')
-assert.equal(guideSteps.length,18)
+assert.equal(guideSteps.length,34)
+const topics=guideSteps.filter(s=>s.topic)
+assert.deepEqual(topics.map(s=>s.topic),['programming','function-block','c-source','usda'])
+assert.equal(topics[0].targets[0],'#openST')
+assert.match(topics[0].en.text,/Run ST/)
+assert.match(topics[0].text,/Ejecutar ST/)
+for(const keyword of ['All tools','Water, smoke and particles','Create joint','Stiffness','Robot workflow','local vision','Cosmos','cuRobo','SimReady','End effectors','Record','Remote model','ST','USDA']){
+ assert.ok(guideSteps.some(({en})=>(en.title+' '+en.text+' '+en.category).toLowerCase().includes(keyword.toLowerCase())),keyword)
+}
+for(const [level,gap] of [[35,25],[75,-15],[60,0]]){
+ const {source,output}=referenceCode('c-source',level)
+ assert.equal(output,'gap = '+gap)
+ assert.match(source,/v\[2\] = \(v\[1\] - v\[0\]\);/)
+ assert.match(source,/fmi2DoStep/)
+}
+assert.match(referenceCode('usda',.8).source,/def Xform "Probe"[\s\S]*\(0, 0, 0\.8, 1\)/)
+assert.throws(()=>referenceCode('usda',NaN))
 assert.equal(profiles.length,9)
 assert.match(safety.category,/Alt \+ S/)
 const safetyText=safety.text.replace(/<[^>]*>/g,'')
@@ -42,7 +62,8 @@ for(const [step,selector,words] of [
  assert.equal(step.targets[0],selector,step.title)
  for(const word of words)assert.ok(step.text.includes(word),word)
 }
-const header=read('src/editor/index.html','utf8').match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0]
+const header=read('src/editor/index.html','utf8').split('<main>')[0]
+for(const id of ['workspaceBar','openST','openGuide','openTools'])assert.ok(header.includes('id="'+id+'"'))
 for(const [id,title] of [['openSafety','Análisis de seguridad'],['openDemos','Demos']]){
  const target=header.match(new RegExp('<button[^>]*id="'+id+'"[^>]*>'))?.[0]
  assert.ok(target?.includes('aria-label="'+title+'"'),id)
@@ -89,6 +110,8 @@ class Node extends EventTarget{
   this.nodes=new Map()
  }
  setAttribute(key,value){this.attributes.set(key,value)}
+ append(child){this.child=child}
+ reportValidity(){return Number.isFinite(this.valueAsNumber)}
  querySelector(key){
   if(!this.nodes.has(key))this.nodes.set(key,new Node())
   return this.nodes.get(key)
@@ -119,7 +142,18 @@ globalThis.localStorage={
 assert.equal(firstVisit(),true)
 for(saved of ['skip','done'])assert.equal(firstVisit(),false)
 saved=null
-const open=onboarding({icon:name=>{assert.ok(icons[name],name);return ''}})
+let draft='my program',tourPanel,opens=0,closes=0
+const flowAPI={
+ openST(options){
+  assert.deepEqual(options,opens%2?{tour:true,example:'block'}:{tour:true})
+  assert.equal(draft,'my program')
+  assert.equal(tourPanel,undefined)
+  opens++
+  return tourPanel=new Node()
+ },
+ closeST(){assert.ok(tourPanel);tourPanel=undefined;closes++}
+}
+const open=onboarding({icon:name=>{assert.ok(icons[name],name);return ''},flow:flowAPI})
 const node=selector=>dialog.querySelector(selector)
 const next=node('.guideNext'),select=node('select')
 const key=key=>{
@@ -203,11 +237,63 @@ for(const exit of [()=>key('Escape'),()=>node('.guideSkip').onclick(),()=>node('
 }
 globalThis.localStorage={getItem(){throw Error('Storage disabled')},setItem(){throw Error('Storage disabled')}}
 open('safety')
-assert.equal(select.value,'9')
+assert.equal(select.value,String(guideSteps.indexOf(safety)))
 assert.equal(node('#guideTitle').textContent,safety.title)
 assert.equal(node('#guideDescription').innerHTML,safety.text)
 assert.match(node('.guidePhoto').innerHTML,/gallery-seguridad\.jpg/)
 key('Escape')
+const lab=node('.guideLab')
+const field=s=>lab.querySelector('#guide'+s)
+document.documentElement={lang:'en'}
+open('programming')
+assert.equal(node('#guideTitle').textContent,topics[0].en.title)
+assert.equal(next.innerHTML,'Next')
+assert.equal(lab.child,tourPanel)
+assert.equal(opens,1)
+assert.equal(closes,0)
+assert.equal(lab.hidden,false)
+assert.ok(select.innerHTML.includes('Test your ST code'))
+dialog.closest=sel=>sel.includes('textarea')
+for(const key of ['ArrowRight','ArrowLeft']){
+ const ev=Object.assign(new Event('keydown',{cancelable:true}),{key})
+ dialog.dispatchEvent(ev)
+ assert.ok(!ev.defaultPrevented)
+ assert.equal(node('#guideTitle').textContent,topics[0].en.title)
+}
+delete dialog.closest
+field('Value').valueAsNumber=35
+next.onclick()
+assert.equal(closes,1)
+assert.equal(node('#guideTitle').textContent,topics[1].en.title)
+assert.equal(lab.child,tourPanel)
+assert.match(node('#guideDescription').innerHTML,/first\.delay\.ET/)
+next.onclick()
+assert.equal(closes,2)
+assert.equal(node('#guideTitle').textContent,topics[2].en.title)
+assert.equal(field('Output').textContent,'gap = 25')
+assert.match(field('Source').value,/^static int evaluate/)
+field('Entire').onclick()
+assert.match(field('Source').value,/fmi2DoStep/)
+field('Value').valueAsNumber=75
+field('Run').onclick()
+assert.equal(field('Output').textContent,'gap = -15')
+key('ArrowRight')
+assert.equal(node('#guideTitle').textContent,topics[3].en.title)
+field('Value').valueAsNumber=.8
+field('Run').onclick()
+assert.match(field('Source').value,/\(0, 0, 0\.8, 1\)/)
+key('Escape')
+assert.ok(lab.hidden)
+for(const step of topics){
+ open(step.topic)
+ assert.equal(node('#guideTitle').textContent,step.en.title)
+ key('Escape')
+ assert.ok(lab.hidden)
+}
+assert.equal(closes,4)
+assert.equal(opens,closes)
+assert.equal(draft,'my program')
+document.documentElement.lang='es'
 const fresh=await import('../../src/editor/onboarding.js?private-session')
 assert.equal(fresh.firstVisit(),true)
 open()

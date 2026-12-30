@@ -1,5 +1,5 @@
-import {englishGuide} from './english.js'
-// Deliberately passive. The guide points at the editor without opening any of its tools.
+import {english,englishGuide} from './english.js'
+import {showReference} from './guide-code.js'
 const storageKey='axis.quickGuide.v1'
 let dismissed=false
 
@@ -11,10 +11,11 @@ export function firstVisit(){
 const factory=['#tour','header [data-act="factory"]','#nav [data-act="Archivo"]']
 const walk=['#walkButton',...factory]
 const help=['#nav [data-act="Ayuda"]','#nav [data-act="compact"]']
-export const guideSteps=[
+const basics=[
  {
   title:'Explora Easy Twin',category:'Guía rápida',image:'cables',
-  text:'Recorre la fábrica <strong>Nova Cola</strong> y descubre cómo crear tu propio gemelo digital. Te señalaremos cada herramienta en el editor.'
+  text:'Explora <strong>Nova Cola</strong>. En el editor, busca cualquier función en <strong>Todas las herramientas</strong>. Para programar ahora, abre el menú de pasos y elige <strong>Prueba tu código ST</strong>.',
+  englishText:'Tour <strong>Nova Cola</strong>. Search <strong>All tools</strong> in the editor to find any feature. To start coding now, open the step menu and choose <strong>Test your ST code</strong>.'
  },
  {
   title:'Elige una estación',category:'Demos de fábrica',icon:'Factory',targets:factory,
@@ -71,12 +72,14 @@ export const guideSteps=[
  {
   title:'Relaciona señales y objetos',category:'Señales',icon:'Cable',image:'senales',
   targets:['#openSignals'],
-  text:'Vincula una variable a un eje de la escena. Prueba el banco de señales o conecta con OPC UA, MQTT o Modbus TCP. El perfil <strong>Modelo remoto</strong> permite leer el estado de otra simulación.'
+  text:'Vincula una variable a un eje de la escena. Prueba el banco de señales o conecta con OPC UA, MQTT o Modbus TCP. El perfil <strong>Modelo remoto</strong> permite leer el estado de otra simulación.',
+  englishText:'Link a variable to a joint in the scene. Test it with the signal bench or connect via OPC UA, MQTT or Modbus TCP. Use the <strong>Remote model</strong> profile to read the state of another simulation.'
  },
  {
   title:'Modela un proceso',category:'Modelos FMI',icon:'ChartSpline',image:'bloques-fmi',
   targets:['#openModels'],
-  text:'En <strong>Modelos FMI → Bloques</strong>, elige <strong>Filtros en paralelo</strong>. Conecta una salida con una entrada y pulsa <strong>Probar</strong>. Puedes ver las ecuaciones, enlazar señales 3D y exportar una FMU.'
+  text:'En <strong>Modelos FMI → Bloques</strong>, elige <strong>Filtros en paralelo</strong>. Conecta una salida con una entrada y pulsa <strong>Probar</strong>. Puedes ver las ecuaciones, enlazar señales 3D y exportar una FMU.',
+  englishText:'In <strong>FMI models → Blocks</strong>, choose <strong>Parallel filters</strong>. Connect an output to an input and select <strong>Test</strong>. Inspect the equations, link signals to 3D objects and export an FMU.'
  },
  {
   title:'Programa una secuencia',category:'Flujos',icon:'Workflow',
@@ -102,9 +105,80 @@ export const guideSteps=[
  {
   title:'Explora las demos',category:'Galería de demos',icon:'Images',targets:['#openDemos','header [data-act="gallery"]',...help],
   photos:[['agibot','Robótica'],['palets','Palés'],['sopladora','PET']],
-  text:'Pulsa <strong>Demos</strong> o <strong>Ayuda → Galería de demos</strong>. Busca «safety» para encontrar la revisión y las cúpulas. <strong>Abrir demo</strong> abre otra pestaña. Repite el recorrido desde <strong>Ayuda → Guía rápida</strong>.'
+  text:'Pulsa <strong>Demos</strong> o <strong>Ayuda → Galería de demos</strong>. Busca «safety» para encontrar la revisión y las cúpulas. <strong>Abrir demo</strong> abre otra pestaña. Vuelve a este recorrido con <strong>Guía</strong> en la barra superior.',
+  englishText:'Choose <strong>Demos</strong> or <strong>Help → Demo gallery</strong>. Search for “safety” to find the review and reach domes. <strong>Open demo</strong> opens a new tab. Return to this tour with <strong>Guide</strong> on the toolbar.'
  }
 ]
+
+const add=['#workspaceBar [data-access="add"]','#nav [data-act="Añadir"]','#tools [data-act="add"]','#left [data-act="add"]','#openTools','#nav [data-act="compact"]']
+const physics=['#workspaceBar [data-access="Física"]','#nav [data-act="Física"]','.sim [data-act="simulate"]','#nav [data-act="compact"]']
+const code=['#nav [data-act="Código"]','#openFlow','#nav [data-act="compact"]']
+const robot=['#inspector [data-act="robotFlow"]','#flowRobot','#openFlow']
+function lesson(icon,image,targets,[title,category,text],[enTitle,enCategory,enText],topic){
+ return {icon,image,targets,title,category,text,topic,en:{title:enTitle,category:enCategory,text:enText}}
+}
+const after={
+ 'Herramientas':[
+  lesson('Plus','cuerpos-blandos',add,
+   ['Crea tu primer objeto','Añadir','Pulsa <kbd>Mayús + A</kbd> y elige <strong>Pelota</strong>. En <strong>Transformación</strong>, aumenta la altura y pulsa <strong>Simular</strong>. Al detener la simulación vuelve a su posición inicial.'],
+   ['Create your first object','Add','Press <kbd>Shift + A</kbd> and choose <strong>Ball</strong>. Increase its height under <strong>Transform</strong> and select <strong>Simulate</strong>. Stop the simulation to restore its starting position.']),
+  lesson('SlidersHorizontal','material',['#behavior','#inspector',...physics],
+   ['Cambia el comportamiento','Propiedades · Física','Selecciona un cubo. En <strong>Física → Comportamiento</strong>, elige <strong>Rígido</strong> y ajusta la masa y el rebote. Prueba <strong>Blando</strong> y reduce la rigidez para comparar la deformación.'],
+   ['Change how a part behaves','Properties · Physics','Select a cube. Under <strong>Physics → Behavior</strong>, choose <strong>Rigid</strong> and set its mass and bounce. Try <strong>Soft</strong> and reduce stiffness to compare deformation.']),
+  lesson('MousePointer2','mallas',['#treeHint','#tree','#left .tabs',...add],
+   ['Selecciona dos piezas','Árbol de escena','Elige la base en el árbol. Mantén <kbd>Ctrl</kbd> o <kbd>⌘</kbd> y haz clic en otra pieza independiente. Comprueba en <strong>Propiedades</strong> que la base es A y la pieza móvil es B.'],
+   ['Select two parts','Scene tree','Select the base in the tree. Hold <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and click another independent part. Check that <strong>Properties</strong> lists the base as A and the moving part as B.']),
+  lesson('Magnet','snap-objects',['#objectSnap','#openTools',...add],
+   ['Ajusta una tapa a un tubo','Ajustar objetos','Marca primero la tapa A y después el tubo B. Pulsa <strong>Ajustar</strong> o <kbd>Mayús + S</kbd>. Elige los centros de las caras o un punto del borde. Revisa la vista previa y pulsa <strong>Aplicar ajuste</strong>. Activa <strong>Mantener anclado</strong> para que A siga a B.'],
+   ['Fit a lid to a tube','Snap objects','Select lid A, then tube B. Choose <strong>Snap</strong> or press <kbd>Shift + S</kbd>. Pick the face centers or a point on each rim. Check the preview and choose <strong>Apply snap</strong>. Turn on <strong>Keep attached</strong> if A should follow B.']),
+  lesson('Waypoints','robot',['#treeHint [data-act="joint"]','#inspector [data-act="joint"]','#workspaceBar [data-access="joint"]',...add],
+   ['Crea una bisagra','Articulaciones','Pulsa <strong>Crear articulación</strong>. Elige una unión de giro, fija el eje, el anclaje y los límites en grados. Si la base debe permanecer quieta, hazla estática. Pulsa <strong>Simular</strong> para probarla.'],
+   ['Build a hinge','Joints','Select <strong>Create joint</strong>. Choose a revolute joint and set its axis, anchor and limits in degrees. Set the base to static to keep it in place. Select <strong>Simulate</strong> to test the joint.']),
+  lesson('Droplets','agua-refraccion',add,
+   ['Dirige un chorro','Agua, humo y partículas','Añade <strong>Agua</strong>. En Física, una <strong>Emisión</strong> de 0 libera el volumen de golpe. Prueba 150 para crear un chorro. Añade humo para ver cómo asciende o gira una fuente de partículas para apuntarla.'],
+   ['Aim a jet','Water, smoke and particles','Add <strong>Water</strong>. In Physics, an <strong>Emission</strong> rate of 0 releases all the water at once. Try 150 for a jet. Add smoke to see it rise, or rotate a particle source to aim it.']),
+  lesson('Activity','amortiguadores',add,
+   ['Mide un impacto','Cuerpos blandos','Abre <strong>Añadir → Ensayos completos → Tope de goma</strong>. Cambia la altura de caída y compara la compresión máxima. Prueba también el apilado de cajas y los amortiguadores.'],
+   ['Measure an impact','Soft bodies','Open <strong>Add → Complete experiments → Rubber bumper</strong>. Change the drop height and compare peak compression. Try the box stack and shock absorbers too.'])
+ ],
+ 'Física y cinemática':[
+  lesson('Grab','pinza-flexible',['#inspector [data-act="effectors"]',...physics],
+   ['Elige la pinza','Herramientas del robot','Selecciona un Panda. En <strong>Física → Herramientas del robot</strong>, prueba la pinza flexible o busca una Robotiq original de NVIDIA en el catálogo SimReady. Comprueba la apertura y si admite agarre antes de ejecutar.'],
+   ['Choose a gripper','End effectors','Select a Panda. In <strong>Physics → End effectors</strong>, try the soft gripper or find an original NVIDIA Robotiq model in the SimReady catalog. Check the opening and whether grasping is supported before running.'])
+ ],
+ 'Flujos':[
+  lesson('Workflow','physical-ai',robot,
+   ['Programa un robot','Flujo del robot','Añade un <strong>Panda</strong> con 50 piezas. Selecciónalo y abre <strong>Flujo del robot</strong> para editar su plantilla o empezar en blanco. Cada robot guarda su propio flujo en la escena.'],
+   ['Program a robot','Robot workflow','Add a <strong>Panda</strong> with 50 mixed parts. Select it and open <strong>Robot workflow</strong> to edit its template or start from scratch. Each robot stores its own workflow in the scene.']),
+  lesson('Camera','vision',['#pandaFeed','#pandaPhoto',...robot],
+   ['De la foto a la detección','Cámara e IA','En el nodo de análisis del Panda elige visión local o Codex y pide «Localiza los marcos azules». Avanza con <strong>Ejecutar un paso</strong> hasta la foto y el análisis. Abre el resultado con el icono del ojo.'],
+   ['From photo to detection','Camera and AI','In the Panda analysis node, select local vision or Codex and ask “Find the blue frames.” Use <strong>Run one step</strong> to reach the wrist camera shot and analysis. Open the result with the eye icon.']),
+  lesson('Route','r03-local',['#flow [data-f="step"]',...robot],
+   ['Comprueba la trayectoria','Physical AI','Revisa posición y orientación en el plan del Panda antes de recoger y depositar. El <strong>R03</strong> usa Cosmos y cuRobo con el conector local. En otros brazos, programa ejes y cámara de escena sin recogida automática.'],
+   ['Check the planned path','Physical AI','Review position and orientation in the Panda plan before picking and placing. <strong>R03</strong> uses Cosmos and cuRobo through the local connector. Other arms support axis commands and a scene camera without automatic grasping.']),
+  lesson('Code','workflow',['#openST',...code],
+   ['Prueba tu código ST','Texto estructurado','Cambia <strong>level</strong> de 35 a 75 y pulsa <strong>Ejecutar ST</strong>. El llenado se detiene y <strong>gap</strong> pasa a −15. Edita y prueba de nuevo. Este ejemplo es temporal. Abre tu editor con <strong>Structured Text</strong> en la barra superior.'],
+   ['Test your ST code','Structured Text','Change <strong>level</strong> from 35 to 75 and select <strong>Run ST</strong>. Filling stops and <strong>gap</strong> becomes −15. Edit and run again. This example is temporary. Use <strong>Structured Text</strong> on the toolbar to open your own editor.'],'programming'),
+  lesson('Timer','bloques-fmi',['#openST',...code],
+   ['Dos motores independientes','ST · FUNCTION_BLOCK','Pulsa <strong>Ejecutar ST</strong> tres veces a 100 ms. En el monitor, <strong>first.delay.ET</strong> sube hasta 300 y <strong>motorA</strong> se activa. La segunda instancia sigue parada. Cambia <strong>startB</strong> a true y prueba tres ciclos más.'],
+   ['Two independent motors','ST · FUNCTION_BLOCK','Select <strong>Run ST</strong> three times at 100 ms. In the monitor, <strong>first.delay.ET</strong> reaches 300 and <strong>motorA</strong> starts. The second instance stays off. Change <strong>startB</strong> to true and try three more scans.'],'function-block'),
+  lesson('FileCode','fmu',code,
+   ['Lee el código C generado','FMI · Exportar FMU','El modelo calcula <strong>gap = target − level</strong>. En el archivo C de la FMU, v[0] es el nivel y v[1] el objetivo de 60. Prueba el nivel 75. El simulador evalúa la ecuación sin compilar C.'],
+   ['Read generated C code','FMI · Export FMU','The model computes <strong>gap = target − level</strong>. In the FMU’s C file, v[0] is the level and v[1] is the target of 60. Test a level of 75. The simulator evaluates the equation without compiling C.'],'c-source'),
+  lesson('Layers','capas',code,
+   ['Inspecciona el USDA','Código de escena','Cambia la altura a 0,8 m y pulsa <strong>Actualizar USDA</strong>. Busca el cambio en la última fila de la matriz de <strong>Probe</strong>. Este ejemplo usa una escena aparte. Abre tu escena desde <strong>Código</strong>.'],
+   ['Inspect USDA','Scene source','Change the height to 0.8 m and choose <strong>Update USDA</strong>. Look for the change in the last row of the <strong>Probe</strong> matrix. This example uses a separate scene. Open your own scene source from <strong>Code</strong>.'],'usda')
+ ],
+ 'Copilot':[
+  lesson('Video','grabar',['#openRecord','#nav [data-act="Vista"]',...help],
+   ['Graba una prueba','Vídeo del visor','Encuadra el robot y pulsa <strong>Grabar</strong> junto a Simular. Inicia la grabación, ejecuta el flujo y detén la grabación para guardar el vídeo del visor.'],
+   ['Record a test','Viewport video','Frame the robot and select <strong>Record</strong> next to Simulate. Start recording, run the workflow and stop recording to save a video of the viewport.'])
+ ]
+}
+export const guideSteps=basics.flatMap((step,i)=>[
+ {...step,en:{title:english[step.title],category:english[step.category]||step.category,text:step.englishText||englishGuide[i]}},
+ ...after[step.category]||[]
+])
 
 const clamp=(x,low,high)=>Math.max(low,Math.min(x,high))
 // All measurements are in viewport pixels. The selected rectangle stays clear
@@ -156,9 +230,12 @@ function position(el,{x,y,w,h}){
  Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
 }
 
-export function onboarding({icon}){
+const captions={'Análisis':'Review','Zona roja':'Red zone','Bloques':'Blocks'}
+const stPractice=topic=>topic==='programming'||topic==='function-block'
+export function onboarding({icon,flow}){
  const dialog=document.createElement('dialog')
  dialog.id='onboarding'
+ dialog.setAttribute('translate','no')
  dialog.setAttribute('aria-labelledby','guideTitle')
  dialog.setAttribute('aria-describedby','guideDescription')
  dialog.innerHTML=`
@@ -168,7 +245,7 @@ export function onboarding({icon}){
    <div class="guideActions">
     <label class="guideStep">
      <span></span>${icon('ChevronDown',14)}
-     <select aria-label="Ir al paso">${guideSteps.map(({title},i)=>`<option value="${i}">${i+1}. ${title}</option>`).join('')}</select>
+     <select></select>
     </label>
     <button class="guideClose" aria-label="Cerrar la guía" title="Cerrar (Esc)">${icon('X',17)}</button>
    </div>
@@ -185,12 +262,14 @@ export function onboarding({icon}){
    </div>
    <div class="guideKeys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Cambiar de paso <kbd>Esc</kbd> Omitir</div>
   </div>
+  <div class="guideLab" hidden></div>
   <div class="guideArrow" aria-hidden="true" hidden></div>`
  document.body.append(dialog)
  const find=selector=>dialog.querySelector(selector)
  const card=find('.guideCard'),spot=find('.guideSpot'),arrow=find('.guideArrow')
  const prev=find('.guidePrev'),next=find('.guideNext'),skip=find('.guideSkip'),jump=find('select')
- let index=0,frame=0,watched
+ const lab=find('.guideLab')
+ let index=0,frame=0,watched,practice,language
  const observer=new ResizeObserver(schedule)
  function schedule(){
   if(!frame&&dialog.open)frame=requestAnimationFrame(()=>{frame=0;layout()})
@@ -203,6 +282,15 @@ export function onboarding({icon}){
    if(watched)observer.unobserve(watched)
    watched=target?.element
    if(watched)observer.observe(watched)
+  }
+  if(practice){
+   for(const cls of ['guideSlim','guideTiny','guideFlat','guideNarrow'])card.classList.toggle(cls,false)
+   const room=target&&target.y+target.h+10<card.getBoundingClientRect().top
+   arrow.hidden=true
+   spot.hidden=!room
+   dialog.classList.toggle('guideCentered',!room)
+   if(room)position(spot,target)
+   return
   }
   const box=placeGuide(width,height,target,index===0)
   position(card,box)
@@ -219,29 +307,55 @@ export function onboarding({icon}){
   const y=vertical?box.y+(box.side==='top'?box.h:0):clamp(target.y+target.h/2,box.y+22,box.y+box.h-22)
   arrow.style.left=x+'px';arrow.style.top=y+'px'
  }
+ function exercise(topic,en){
+  if(topic===practice&&(!topic||stPractice(topic)||en===language))return
+  // Only release the editor owned by the tour. A personal ST draft can be
+  // open in Workflows when the user enters the guide and must survive it.
+  if(stPractice(practice))flow.closeST()
+  practice=topic
+  lab.hidden=!topic
+  lab.innerHTML=''
+  dialog.scrollTop=0
+  dialog.classList.toggle('guidePractice',!!topic)
+  dialog.classList.toggle('guideBlock',topic==='function-block')
+  if(stPractice(topic))lab.append(flow.openST(topic==='function-block'?{tour:true,example:'block'}:{tour:true}))
+  else if(topic)showReference(lab,topic,en)
+ }
  function show(i){
   index=clamp(i,0,guideSteps.length-1)
   const step=guideSteps[index],welcome=index===0,last=index===guideSteps.length-1
+  const en=document.documentElement?.lang==='en',content=en?step.en:step
+  exercise(step.topic,en)
+  if(language!==en){
+   language=en
+   jump.innerHTML=guideSteps.map((s,i)=>`<option value="${i}">${i+1}. ${en?s.en.title:s.title}</option>`).join('')
+   find('.guideClose').setAttribute('aria-label',en?'Close guide':'Cerrar la guía')
+   find('.guideClose').title=en?'Close (Esc)':'Cerrar (Esc)'
+   find('.guideKeys').innerHTML='<kbd>←</kbd><kbd>→</kbd> '+(en?'Change step':'Cambiar de paso')+' <kbd>Esc</kbd> '+(en?'Skip':'Omitir')
+   prev.innerHTML=icon('ArrowLeft',15)+(en?'Back':'Anterior')
+   prev.title=en?'Back (←)':'Anterior (←)'
+  }
   const photos=step.photos||[[step.image]]
   card.classList.toggle('guideWelcome',welcome)
   card.classList.toggle('guideSafety',step.targets?.[0]==='#openSafety')
-  find('.guidePhoto').innerHTML=photos.map(([id,label])=>`<div><img src="./gallery-${id}.jpg" alt="" draggable="false">${label?`<span>${label}</span>`:''}</div>`).join('')+
-   (welcome?'<div class="guideCaption">NOVA COLA <span>Línea de embotellado</span></div>':'')
+  find('.guidePhoto').innerHTML=photos.map(([id,label])=>`<div><img src="./gallery-${id}.jpg" alt="" draggable="false">${label?`<span>${en?captions[label]||english[label]||label:label}</span>`:''}</div>`).join('')+
+   (welcome?'<div class="guideCaption">NOVA COLA <span>'+(en?'Bottling line':'Línea de embotellado')+'</span></div>':'')
   const count=`${index+1} / ${guideSteps.length}`
-  find('.guideStep span').textContent='Paso '+count
+  find('.guideStep span').textContent=(en?'Step ':'Paso ')+count
   find('.guideStep').setAttribute('data-count',count)
-  jump.setAttribute('aria-label','Ir al paso. Paso actual '+count)
+  jump.setAttribute('aria-label',(en?'Jump to step. Current step ':'Ir al paso. Paso actual ')+count)
   jump.value=String(index)
   find('.guideMeter div').style.width=100*(index+1)/guideSteps.length+'%'
-  find('.guideCategory').innerHTML=(welcome?'<img src="./axis.svg" alt="" width="24" height="24">':icon(step.icon,17))+step.category
-  find('#guideTitle').textContent=step.title
-  find('#guideDescription').innerHTML=document.documentElement?.lang==='en'?englishGuide[index]:step.text
+  find('.guideCategory').innerHTML=(welcome?'<img src="./axis.svg" alt="" width="24" height="24">':icon(step.icon,17))+content.category
+  find('#guideTitle').textContent=content.title
+  find('#guideDescription').innerHTML=content.text
   find('.guideBody').scrollTop=0
   if(welcome&&document.activeElement===prev)next.focus({preventScroll:true})
   prev.hidden=welcome
-  skip.textContent=welcome?'Ir al editor':'Omitir'
-  next.innerHTML=(welcome?'Empezar':last?'Finalizar':'Siguiente')+icon(last?'Check':'ArrowRight',16)
-  next.title=last?'Finalizar':'Siguiente (→)'
+  skip.textContent=en?(welcome?'Go to editor':'Skip'):(welcome?'Ir al editor':'Omitir')
+  const action=en?(welcome?'Start':last?'Finish':'Next'):(welcome?'Empezar':last?'Finalizar':'Siguiente')
+  next.innerHTML=action+icon(last?'Check':'ArrowRight',16)
+  next.title=action+(last?'':' (→)')
   layout()
  }
  function dismiss(done=false){
@@ -252,6 +366,7 @@ export function onboarding({icon}){
   cancelAnimationFrame(frame);frame=0
   window.removeEventListener('resize',schedule)
   window.visualViewport?.removeEventListener('resize',schedule)
+  exercise()
   dialog.close()
  }
  skip.onclick=find('.guideClose').onclick=()=>dismiss()
@@ -263,7 +378,7 @@ export function onboarding({icon}){
  dialog.addEventListener('keydown',e=>{
   e.stopPropagation()
   if(e.key==='Escape'){e.preventDefault();dismiss();return}
-  if(e.target===jump||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.target===jump||e.target.closest?.('input,textarea,select,[contenteditable="true"]')||e.altKey||e.ctrlKey||e.metaKey)return
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
    e.preventDefault()
    if(!e.repeat)show(index+(e.key==='ArrowRight'?1:-1))
@@ -272,7 +387,7 @@ export function onboarding({icon}){
  for(const type of ['dragenter','dragover','drop'])dialog.addEventListener(type,e=>{e.preventDefault();e.stopPropagation()})
  return function openGuide(topic){
   if(dialog.open)return
-  show(topic==='safety'?guideSteps.findIndex(step=>step.targets?.[0]==='#openSafety'):0)
+  show(topic?guideSteps.findIndex(step=>topic==='safety'?step.targets?.[0]==='#openSafety':step.topic===topic):0)
   dialog.showModal()
   observer.observe(dialog)
   window.addEventListener('resize',schedule)

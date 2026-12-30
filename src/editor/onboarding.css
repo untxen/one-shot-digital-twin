@@ -45,7 +45,7 @@
  position:absolute;left:13px;right:13px;top:12px;display:flex;justify-content:space-between;
  align-items:center;pointer-events:none;z-index:2;
 }
-#onboarding button {
+#onboarding button:where(.guideCard *) {
  height:37px;display:inline-flex;align-items:center;justify-content:center;line-height:1;
  padding:0 11px;gap:6px;color:#e2e4e9;border:1px solid transparent;
  border-radius:9px;font-size:13px;font-weight:550;cursor:pointer;background:transparent;
@@ -79,7 +79,7 @@
  color:#f8f9fc;margin:7px 0 8px;letter-spacing:-.032em;
  font-size:21px;font-weight:650;line-height:1.19;text-wrap:pretty;
 }
-#onboarding p {
+#onboarding .guideBody p {
  padding:0;margin:0;color:#c5cad5;font-size:14px;line-height:1.5;font-weight:425;
  text-wrap:pretty;overflow-wrap:anywhere;
 }
@@ -185,6 +185,91 @@
  #onboarding .guideWelcome{grid-template-rows:68px 0 minmax(0,1fr) auto}
  #onboarding .guideWelcome .guideCaption{display:none}
  #onboarding .guideWelcome .guideBody{padding-top:10px}
+}
+/* The modal owns the exercise as well as its navigation. No clicks or
+   keyboard shortcuts can reach a scene hidden behind the code editor. */
+#onboarding.guidePractice[open]{
+ display:grid;grid-template-columns:minmax(310px,360px) minmax(0,770px);
+ grid-template-rows:min(480px,calc(100% - 40px));gap:15px;
+ padding:0 20px;box-sizing:border-box;place-content:center;overflow:auto;
+}
+@media(min-width:881px) and (min-height:685px){
+ #onboarding.guideBlock[open]{grid-template-rows:min(590px,calc(100% - 205px))}
+}
+#onboarding.guidePractice .guideCard{
+ position:relative;inset:auto!important;width:auto!important;height:auto!important;
+ grid-area:1/1;grid-template-rows:110px 3px minmax(0,1fr) auto;--pad:18px;
+}
+#onboarding.guidePractice .guideControls{gap:4px}
+#onboarding.guidePractice .guideControls button{padding-inline:7px;min-width:0}
+#onboarding .guideLab{
+ position:relative;grid-area:1/2;min-height:0;min-width:0;overflow:hidden;
+ background:var(--guidePanel);border-radius:16px;
+ box-shadow:0 22px 65px #020308a6,0 0 0 1px #ffffff26;
+}
+#onboarding #stLab,#onboarding .guideCode{box-sizing:border-box;width:100%;height:100%}
+#onboarding .guideCode{display:flex;flex-direction:column;gap:12px;padding:15px}
+#onboarding .guideFile,#onboarding .guideRun{
+ display:flex;gap:10px;align-items:center;font-size:13px;
+}
+#onboarding .guideFile b{margin-right:auto;font-weight:550}
+#onboarding .guideFile span{
+ border-radius:5px;background:#d9b7ff21;color:#dbb9ff;
+ font-size:11px;font-weight:700;letter-spacing:.04em;padding:5px 8px;
+}
+#onboarding .guideCode button{
+ height:32px;border:1px solid #494d58;border-radius:7px;background:#32353f;
+ padding:0 11px;color:#e6e9f1;white-space:nowrap;cursor:pointer;font-size:12px;
+}
+#onboarding .guideCode button:hover{filter:brightness(1.13)}
+#onboarding #guideSource{
+ flex:1;min-height:0;min-width:0;width:100%;resize:none;padding:14px;box-sizing:border-box;
+ border:1px solid #3e424c;border-radius:8px;background:#13161c;color:#d4c6ff;
+ user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;
+ font:13px/1.53 Consolas,monospace;text-align:left;
+}
+#onboarding .guideRun{flex-wrap:wrap}
+#onboarding .guideRun label{display:flex;align-items:center;gap:9px;color:#d2d7e1}
+#onboarding #guideValue{
+ width:78px;border:1px solid #4a505b;border-radius:7px;padding:7px;
+ background:#13161c;color:#ffd7a0;font:14px Consolas,monospace;
+}
+#onboarding #guideRun{font-weight:620;background:var(--guideAccent);border:0;color:#241204}
+#onboarding #guideOutput{
+ margin-left:auto;border-radius:7px;background:#102825;border:1px solid #276253;
+ color:#98eccf;padding:7px 12px;font:14px Consolas,monospace;
+}
+@media(min-width:881px) and (max-height:470px){
+ #onboarding.guidePractice .guideCard{grid-template-rows:54px 2px minmax(0,1fr) auto}
+ #onboarding.guidePractice .guideControls{padding-block:7px}
+ #onboarding.guidePractice .guideBody{padding-block:9px}
+}
+@media(max-width:880px),(max-height:335px){
+ #onboarding.guidePractice[open]{
+  grid-template-columns:minmax(0,740px);grid-template-rows:max-content minmax(405px,1fr);
+  gap:12px;align-content:start;padding:12px;
+ }
+ #onboarding.guidePractice .guideCard{
+  grid-template-rows:53px 2px max-content auto;--pad:14px;
+ }
+ #onboarding.guidePractice .guideBody{padding-block:11px}
+ #onboarding.guidePractice .guideBody p{font-size:13px;line-height:1.44}
+ #onboarding.guidePractice .guideControls{padding-block:6px}
+ #onboarding.guidePractice .guidePhoto img{object-position:center 36%}
+ #onboarding.guidePractice .guidePrev svg{display:none}
+ #onboarding.guidePractice .guideLab{grid-area:2/1}
+ #onboarding.guidePractice .guideFile{font-size:12px;gap:6px}
+ #onboarding.guidePractice .guideFile span{display:none}
+ #onboarding.guidePractice .guideFile button{padding:0 6px}
+}
+@media(max-width:500px){
+ #onboarding.guidePractice[open]:has(#stLab){grid-template-rows:max-content minmax(650px,1fr)}
+ #onboarding.guideBlock[open]:has(#stLab){grid-template-rows:max-content minmax(820px,1fr)}
+ #onboarding #stLab .stGrid{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:10px}
+ #onboarding #stLab #stWidth{display:none}
+ #onboarding #stLab .stDocument{grid-template-columns:35px minmax(0,1fr)}
+ #onboarding #stLab :is(#stPaint,#stCode){padding-inline:7px}
+ #onboarding .guideCode{padding:11px}
 }
 @media(prefers-reduced-motion:no-preference){
  #onboarding[open] .guideCard{animation:guideIn .18s ease-out}

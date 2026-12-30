@@ -1,3 +1,5 @@
+import {palletPlacement} from './pallet-placement.js'
+
 // Two additional S02 bays. R04 fits behind the existing corner guard, R05
 // accepts a 1200 x 800 mm A07 broadside on the floor and first beam pair.
 // Keep the opening free, including the physics shapes, for the lift mast.
@@ -46,14 +48,24 @@ export function extendWarehouse({store,cell,own,source,box,cyl,pipe,fitted,lette
   }
   const stock=cell('Reserva_'+id,0,0,0,rack)
   function reserve(z,n){
-   const stack=cell('Pales_'+Math.round(z),0,0,z,stock)
-   for(let i=0;i<n;i++)source('pallet','A07_'+i,0,0,i*.14082,Math.PI/2,1,stack)
-   collider(stack,'fixed',12*n,'box',[.6,.4,n*.07041],[0,0,n*.07041])
+   const key=id+'_'+z
+   const {dx,dy,yaw}=palletPlacement(key,'rack')
+   const stack=cell('Pales_'+Math.round(z),dx,dy,z,stock,yaw)
+   let halfX=.6,halfY=.4
+   for(let i=0;i<n;i++){
+    const pose=i?palletPlacement(key+'_'+i,'stack'):{dx:0,dy:0,yaw:0}
+    source('pallet','A07_'+i,pose.dx,pose.dy,i*.14082,Math.PI/2+pose.yaw,1,stack)
+    const c=Math.cos(pose.yaw),s=Math.abs(Math.sin(pose.yaw))
+    halfX=Math.max(halfX,Math.abs(pose.dx)+.6*c+.4*s)
+    halfY=Math.max(halfY,Math.abs(pose.dy)+.4*c+.6*s)
+   }
+   collider(stack,'fixed',12*n,'box',[halfX,halfY,n*.07041],[0,0,n*.07041])
+   return stack
   }
   if(id==='R04'){
    reserve(0,4)
-   reserve(1.822,1)
-   const trays=cell('Cubetas',0,0,1.96282,stock)
+   const deck=reserve(1.822,1)
+   const trays=cell('Cubetas',deck.position.x,deck.position.y,1.96282,stock,deck.rotation.z)
    for(const a of [-1,1])for(const b of [-1,1])
     source('crate','SimReady_Cubeta_'+(a+1+(b+1)/2),.287*a,.194*b,0,0,.92,trays)
    collider(trays,'fixed',14,'box',[.57,.386,.078],[0,0,.078])

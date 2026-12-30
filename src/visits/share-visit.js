@@ -1,4 +1,5 @@
 import {guestRoomURL,openHostRoom} from './peer-visit.js'
+import {inEnglish,visitText} from './language.js'
 
 export function mountShare({icon,button}){
  const local=location.hostname==='127.0.0.1'&&location.protocol==='http:'
@@ -48,7 +49,7 @@ export function mountShare({icon,button}){
    tab.opener=null;tab.location.replace(url)
    input.value='';box.close()
   }catch(err){
-   say(err.message+' Si usas un enlace de Cloudflare, ábrelo directamente en el navegador.')
+   say(visitText(err.message)+' '+visitText('Si usas un enlace de Cloudflare, ábrelo directamente en el navegador.'))
    input.focus();input.select()
   }
  }
@@ -78,8 +79,10 @@ export function mountShare({icon,button}){
     alternate.open=true
     const u=new URL(data.url),remote=new URL(data.invite)
     if(u.hostname!=='127.0.0.1'||u.protocol!=='http:'||remote.protocol!=='https:'||!remote.hostname.endsWith('.trycloudflare.com')||remote.hash!==u.hash||!u.hash.startsWith('#visit='))throw Error('No se pudo validar la dirección del servidor.')
+    u.searchParams.set('lang',inEnglish()?'en':'es')
     invite=remote.href;el('Enter').href=u.href
-    say('Servidor activo · '+Math.ceil(data.remaining/60)+' min restantes. Puedes cerrarlo desde aquí.')
+    const minutes=Math.ceil(data.remaining/60)
+    say(inEnglish()?'Server running · '+minutes+' min left. You can stop it here.':'Servidor activo · '+minutes+' min restantes. Puedes cerrarlo desde aquí.')
    }else if(data.starting)say('Abriendo la sala…')
    else say(action==='stop'?'Servidor cerrado.':'')
    if(box.open&&(data.active||data.starting))timer=setTimeout(()=>refresh('status'),data.starting?2500:30000)

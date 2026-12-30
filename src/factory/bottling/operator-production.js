@@ -58,8 +58,8 @@ export async function productionOperator(doc){
   // It starts stationary, then moves at the actual indexed belt speed.
   const item=bottlePose(11-line.cycle,0,f)
   const next=bottlePose(10-line.cycle,0,f)
-  const look=parent.localToWorld(new Vector3(item.x,0,item.z+.205))
-  look.lerp(parent.localToWorld(new Vector3(next.x,0,next.z+.205)),smooth(r,57,73))
+  const look=parent.localToWorld(new Vector3(item.x,item.y,item.z+.205))
+  look.lerp(parent.localToWorld(new Vector3(next.x,next.y,next.z+.205)),smooth(r,57,73))
   const level=available?pulse(r,6,16,30,43):0
   if(level)look.lerp(screen(panel,.23,.33),level)
   if(reading)look.lerp(left,reading)

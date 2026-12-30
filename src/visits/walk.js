@@ -3,6 +3,7 @@ import {startVisit} from './visit.js'
 import {mapHall} from '../rendering/surfaces.js'
 import {mountWalkPilot} from '../copilot/walk-pilot.js'
 import {walkLights} from './walk-lights.js'
+import {visitLocale,visitText} from './language.js'
 import {column,dockTrim,exitDoor} from '../factory/hall-details.js'
 
 // The cutaway is part of the authored stage. This interior shell belongs only
@@ -387,7 +388,7 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
   <button id="walkCursor" type="button" aria-live="polite">${icon('Mouse',15)}<b>Clic para mirar</b></button>
   <button id="walkTalk" type="button" aria-keyshortcuts="${shared?'T':'V'}">${shared?'<kbd>T</kbd> Chat':'<kbd>V</kbd> Copilot'}</button>
   <button id="walkLightKey" type="button" aria-keyshortcuts="L"><kbd>L</kbd> Luces</button>
-  <span class="walkExtra">${shared?'<kbd>H</kbd> Saludar':'<kbd>Espacio</kbd> Pausa'}</span>
+  <span class="walkExtra">${shared?'<kbd>H</kbd> Saludar':'<kbd>Espacio</kbd> Pausar'}</span>
   <span class="walkLeave"><kbd>Esc</kbd><b id="walkEscape">Salir</b></span>
  </div>
  <div id="walkGain" class="walkBar" role="group" aria-label="Sensibilidad del ratón" title="Sensibilidad del ratón · usa también la rueda mientras miras">
@@ -408,12 +409,18 @@ export function mountWalk({view,icon,notice,playing,playback,pause,prepare,visit
  try{const v=Number(localStorage.getItem('axis.walkSensitivity'));if(v>=.25&&v<=3)sensitivity=v}catch{}
  function adjust(step){
   sensitivity=clamp(sensitivity+step*.25,.25,3)
-  el('Speed').textContent=sensitivity.toLocaleString('es-ES')+'×'
+  el('Speed').textContent=sensitivity.toLocaleString(visitLocale())+'×'
   el('Slower').disabled=sensitivity<=.25
   el('Faster').disabled=sensitivity>=3
   if(step)try{localStorage.setItem('axis.walkSensitivity',String(sensitivity))}catch{}
  }
- adjust(0)
+ // Canvas is excluded from the editor's automatic text translation.
+ function localize(){
+  canvas.setAttribute('aria-label',visitText('Mapa de planta con tu posición y dirección de mirada'))
+  adjust(0)
+ }
+ localize()
+ document.addEventListener('easy-twin-language',localize)
  function read(){
   if(!state)return {enabled:false}
   const {x,y,z,yaw,pitch}=state.player.pos

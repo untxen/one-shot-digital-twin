@@ -3,13 +3,16 @@ import {exportFMU,inspectFMU} from './fmu.js'
 import {toBlocks} from './model-blocks.js'
 import {mountDiagram} from './model-diagram.js'
 import {drawScope} from './model-scope.js'
+import {translate} from '../../editor/language.js'
+const en=()=>globalThis.document?.documentElement?.lang==='en'
+const ui=text=>en()?translate(text):text
 const roles={input:'Entrada',parameter:'Parámetro',state:'Estado',output:'Salida'}
 const num=v=>typeof v==='number'?String(+v.toPrecision(6)):'—'
 const store='axis.model.v1'
 export function mountModels({$,esc,icon,notice,download,signals,find,path,simulating,apply,run,selected}){
  const host=$('#models'),engine=runtime({signal:signals.read,find,path,simulating,apply})
  const bt=(id,ic,title,cls='')=>`<button data-md="${id}" class="${cls}">${icon(ic,15)}${title}</button>`
- const opts=(pairs,value)=>Object.entries(pairs).map(([v,s])=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(s)}</option>`).join('')
+ const opts=(pairs,value)=>Object.entries(pairs).map(([v,s])=>`<option value="${esc(v)}" ${value===v?'selected':''} ${v===s?'translate="no"':''}>${esc(s)}</option>`).join('')
  const optList=(a,v)=>opts(Object.fromEntries(a.map(x=>[x,x])),v)
  let draft,dirty=false,info,history=[],lastDraw=0,current='blocks',page=0
  try{const local=localStorage.getItem(store);if(local)engine.configure(JSON.parse(local))}catch{}
@@ -23,7 +26,7 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
  <section id="mdBlocks" hidden></section>
  <section id="mdEdit">
  <div class="mdScroll"><table><thead><tr><th>Tipo</th><th>Variable</th><th>Unidad</th><th>Inicial</th><th>Ecuación</th><th>Valor actual</th><th></th></tr></thead><tbody id="mdRows"></tbody></table></div>
- <div class="mdHint">Estado = derivada por segundo &nbsp; · &nbsp; Salida = valor calculado &nbsp; · &nbsp; <code>t &nbsp; pi &nbsp; + − * / ^ &nbsp; sin cos exp sqrt abs min max pow</code></div></section>
+ <div class="mdHint"><span>Estado = derivada por segundo</span> &nbsp; · &nbsp; <span>Salida = valor calculado</span> &nbsp; · &nbsp; <code>t &nbsp; pi &nbsp; + − * / ^ &nbsp; sin cos exp sqrt abs min max pow</code></div></section>
  <section id="mdLinks" hidden><div class="mdHint">Las entradas leen variables de Señales durante la simulación. Para estados y salidas, elige un destino en la escena. El valor se multiplica por la ganancia y se suma el sesgo.</div>
  <div class="mdMap"><label>Variable<select id="mdPort"></select></label><div id="mdTarget"></div><label>Ganancia<input type="number" id="mdGain" step="any"></label><label>Sesgo<input type="number" id="mdBias" step="any"></label>${bt('bind','Link','Enlazar','muted')}</div>
  <div class="mdScroll"><table><thead><tr><th>Origen</th><th>Destino</th><th>Ganancia</th><th>Sesgo</th><th></th></tr></thead><tbody id="mdMappings"></tbody></table></div><div class="mdHint">Los enlaces se guardan en la sesión actual. La vista previa se ejecuta de forma aislada y usa los valores iniciales o los de la última ejecución.</div></section>
@@ -46,14 +49,17 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
   $('#mdCompare').innerHTML=opts({'':'Comparar…',...Object.fromEntries(names.map(x=>[x,x]))},second)
  }
  function renderRows(){
-  $('#mdName').value=draft.name;$('#mdStep').value=draft.step
+  $('#mdName').value=displayName(draft.name);$('#mdStep').value=draft.step
   $('#mdRows').innerHTML=draft.variables.map(({name,role,unit,start,expr},i)=>{
    const field=(k,v,attr='')=>`<input aria-label="${k} ${i+1}" data-k="${k}" value="${esc(v)}" ${attr}>`
-   return `<tr data-row="${i}"><td><select aria-label="Tipo ${i+1}" data-k="role" class="md-${role}">${opts(roles,role)}</select></td>
+   return `<tr data-row="${i}"><td><select aria-label="${ui('Tipo')} ${i+1}" data-k="role" class="md-${role}">${opts(roles,role)}</select></td>
    <td>${field('name',name,'maxlength="48"')}</td><td>${field('unit',unit,'maxlength="28"')}</td><td>${role!=='output'?field('start',start,'type="number" step="any"'):'—'}</td>
    <td>${['output','state'].includes(role)?'<div class="mdFormula"><code>'+(role==='state'?'d/dt':'=')+'</code>'+field('expr',expr,'maxlength="384" spellcheck="false"')+'</div>':'<span class="mdStatic">'+(role==='input'?'Inicial o señal externa':'Constante')+'</span>'}</td>
    <td data-value>—</td><td><button data-md="del" aria-label="Eliminar variable ${i+1}">${icon('X',14)}</button></td></tr>`
   }).join('')
+ }
+ function displayName(name){
+  return Object.values(modelPresets).some(p=>p.name===name)?ui(name):name
  }
  function refreshDraft(keep=false){
   dirty=false;draft=structuredClone(engine.model)
@@ -99,7 +105,7 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
   const running=engine.mode!=='paused',linked=engine.mode==='linked'
   btn('play').innerHTML=running?icon('Pause')+'Pausar':icon('Play')+'Probar'
   btn('sync').disabled=linked&&simulating()
-  $('#mdClock').textContent=(linked?(simulating()?'Vinculado a Simular':'Esperando a Simular'):running?'Vista previa':'Pausa')+' · '+time.toFixed(4)+' s'
+  $('#mdClock').textContent=ui(linked?(simulating()?'Vinculado a Simular':'Esperando a Simular'):running?'Vista previa':'Pausa')+' · '+time.toFixed(4)+' s'
   $('#openModels').classList.toggle('on',running||host.open)
   host.querySelectorAll('[data-value]').forEach((el,i)=>el.textContent=dirty?'—':num(values[draft.variables[i].name]))
   $('#mdLive').textContent=reading(name)
@@ -124,9 +130,9 @@ export function mountModels({$,esc,icon,notice,download,signals,find,path,simula
  function metadata(){
   info??=inspectFMU(exportFMU(engine.model))
   const {name,version,kind,variables,model}=info
-  $('#mdInfo').innerHTML=`<strong>${esc(name)}</strong><span class="mdTag">FMI ${esc(version)}</span>${esc(kind)} · ${variables.length} variables`
+  $('#mdInfo').innerHTML=`<strong translate="no">${esc(model?displayName(name):name)}</strong><span class="mdTag">FMI ${esc(version)}</span>${esc(kind)} · ${variables.length} variables`
   $('#mdVariables').innerHTML=variables.slice(page,page+100).map(v=>`<tr title="${esc(v.description)}">${[v.valueReference,v.name,v.role,v.type,v.variability,v.unit,v.start??'—'].map(x=>'<td>'+esc(x)+'</td>').join('')}</tr>`).join('')
-  $('#mdPages').textContent=(page+1)+'–'+Math.min(page+100,variables.length)+' de '+variables.length
+  $('#mdPages').textContent=(page+1)+'–'+Math.min(page+100,variables.length)+(en()?' of ':' de ')+variables.length
   btn('prev').disabled=!page;btn('next').disabled=page+100>=variables.length;btn('reopen').hidden=!model
   $('#mdOrigin').textContent=model?'La FMU de Easy Twin incluye las ecuaciones editables y el código C para un importador con compilador FMI 2.0.':'Interfaz externa de solo lectura. El navegador no carga bibliotecas nativas. El modelo de Ecuaciones permanece intacto.'
   btn('fmu').disabled=btn('json').disabled=!model
@@ -282,6 +288,12 @@ function action(name,p={}){
    case 'remove':action('model.map',{port:b.dataset.port,remove:true});status('Enlace eliminado.');break
   }
  }))
+ $('#mdVariables').setAttribute('translate','no')
+ globalThis.document?.addEventListener?.('easy-twin-language',()=>{
+  $('#mdName').value=displayName(draft.name)
+  if(current==='meta'&&host.open)metadata()
+  draw()
+ })
  history=[engine.read()];refreshDraft();status('Modelo validado · Runge–Kutta de orden 4')
  return {action,tick(dt){
   try{const state=engine.tick(dt);if(state)sample(state);else if(host.open&&engine.mode==='linked'&&performance.now()-lastDraw>250)draw()}

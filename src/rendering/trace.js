@@ -164,7 +164,7 @@ export function render(view,host,download,act,opts={}){
  }
  label()
  // The viewer's default framebuffer is discarded after compositing.
- view.invalidate();view.draw();ctx.drawImage(view.renderer.domElement,0,0,plan.width,plan.height)
+ view.invalidate();view.draw({selection:false});ctx.drawImage(view.renderer.domElement,0,0,plan.width,plan.height)
  const start=requestAnimationFrame(async()=>{
   try{
    const job=await collectGPU(view,plan,()=>stopped||ended)

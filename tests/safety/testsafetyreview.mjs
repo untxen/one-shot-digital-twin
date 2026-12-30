@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {assembly} from '../../src/robots/robot.js'
 import {createSafetyReview,safetyPrompt} from '../../src/safety/safety-review.js'
+import {auditEnglish} from '../../src/editor/english-safety.js'
 import {riskZone} from '../../src/safety/safety-overlay.js'
 import {check} from '../../src/copilot/commands.js'
 
@@ -38,6 +39,37 @@ const localReport=run('safety.report',{format:'markdown'})
 assert.ok(localReport.includes('Análisis local sin IA')&&!localReport.includes('Revisión opcional de Copilot'))
 assert.ok(!localReport.includes('<script>'))
 for(const p of profiles)assert.ok(localReport.includes(p.title),p.id)
+// The same review is printable in either language without re-running rules,
+// sending a request, interpreting user text or changing links and object IDs.
+const originalDocument=globalThis.document
+try{
+ globalThis.document={documentElement:{lang:'en'}}
+ const en=run('safety.report',{format:'markdown'})
+ assert.match(en,/Safety review · Easy Twin/)
+ assert.match(en,/Nota &lt;script&gt; local/)
+ assert.match(en,/Local review of 9 profiles/)
+ assert.match(safetyPrompt(all),/Respond in English/)
+ assert.ok(!en.includes('direcciones sin corte'))
+ for(const p of profiles){
+  assert.notEqual(auditEnglish(p.title),p.title)
+  assert.ok(en.includes(auditEnglish(p.title)),p.id)
+ }
+ for(const {url,title} of all.profile.sources){
+  assert.ok(en.includes(url))
+  assert.notEqual(auditEnglish(title),title)
+ }
+ for(const f of all.findings){
+  for(const key of ['title','observation','action'])assert.notEqual(auditEnglish(f[key]),f[key],f.id)
+  for(const {id} of f.objects)assert.ok(en.includes(id))
+ }
+ globalThis.document.documentElement.lang='es'
+ assert.equal(run('safety.report',{format:'markdown'}),localReport)
+ assert.match(safetyPrompt(all),/Responde en español/)
+ assert.equal(sent,'')
+}finally{
+ if(originalDocument===undefined)delete globalThis.document
+ else globalThis.document=originalDocument
+}
 const localItem=all.findings.find(f=>f.localizable)
 assert.ok(localItem.profileIds.includes('robots'))
 assert.equal(run('safety.report',{index:localItem.index}).id,localItem.id)

@@ -88,6 +88,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
   view.surfaces?.bind(model.root)
   anchor.add(model.root)
   root.add(anchor)
+  view.selectionProxy?.set(marker,anchor)
   entry.anchor=anchor;entry.model=model
   sync(marker,entry)
   anchor.updateMatrixWorld(true)
@@ -96,6 +97,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
  function remove(marker){
   const entry=entries.get(marker)
   entries.delete(marker)
+  view.selectionProxy?.delete(marker)
   entry.anchor?.removeFromParent()
   entry.model?.dispose()
   view.invalidate()

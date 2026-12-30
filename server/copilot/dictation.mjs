@@ -19,8 +19,11 @@ const speechScript=String.raw`
 $ErrorActionPreference = 'Stop'
 try {
  Add-Type -AssemblyName System.Speech
- $lang = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() |
-  Where-Object { $_.Culture.Name -eq 'es-ES' } | Select-Object -First 1
+ $available = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers()
+ $lang = $available | Where-Object { $_.Culture.Name -eq $env:EASYTWIN_DICTATION } | Select-Object -First 1
+ if ($null -eq $lang -and $env:EASYTWIN_DICTATION -eq 'en-US') {
+  $lang = $available | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq 'en' } | Select-Object -First 1
+ }
  if ($null -eq $lang) { exit 2 }
  $recognizer = [System.Speech.Recognition.SpeechRecognitionEngine]::new($lang)
  $recognizer.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
@@ -50,13 +53,14 @@ finally {
  if ($pcm) { $pcm.Dispose() }
 }
 `
-const unavailable=()=>new DictationError(503,'No se pudo iniciar el dictado local de Windows. Comprueba el reconocimiento de voz en español (España) o escribe la pregunta.')
+const unavailable=en=>new DictationError(503,en?'Could not start local dictation. Check English speech recognition in Windows or type your question.':'No se pudo iniciar el dictado local de Windows. Comprueba el reconocimiento de voz en español (España) o escribe la pregunta.')
 const timeout=()=>new DictationError(504,'El dictado local tardó demasiado. Prueba con una frase más corta.')
 let recognizing=false
-export async function recognize(pcmBuffer,signal){
+export async function recognize(pcmBuffer,signal,language='es'){
+ const english=language==='en'
  if(!Buffer.isBuffer(pcmBuffer))throw new DictationError(400,'Se esperaba audio PCM sin cabecera.')
  checkSize(pcmBuffer.length)
- if(process.platform!=='win32')throw unavailable()
+ if(process.platform!=='win32')throw unavailable(english)
  if(recognizing)throw new DictationError(429,'Ya hay un dictado en curso. Espera a que termine.')
  signal?.throwIfAborted()
  recognizing=true
@@ -64,7 +68,8 @@ export async function recognize(pcmBuffer,signal){
   const exe=win32.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe')
   return await new Promise((resolve,reject)=>{
    const proc=spawn(exe,['-NoLogo','-NoProfile','-NonInteractive','-Command',speechScript],{
-    shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']
+    shell:false,windowsHide:true,stdio:['pipe','pipe','ignore'],
+    env:{...process.env,EASYTWIN_DICTATION:english?'en-US':'es-ES'}
    })
    let size=0,expired=false,failed=false
    const output=[]
@@ -84,11 +89,11 @@ export async function recognize(pcmBuffer,signal){
     signal?.removeEventListener('abort',abort)
     if(signal?.aborted)return reject(signal.reason)
     if(expired||code===4)return reject(timeout())
-    if(code===2)return reject(new DictationError(503,'Instala el reconocimiento de voz de español (España) en Windows o escribe la pregunta.'))
-    if(failed||code!==0)return reject(unavailable())
+    if(code===2)return reject(new DictationError(503,english?'Install English speech recognition in Windows or type your question.':'Instala el reconocimiento de voz de español (España) en Windows o escribe la pregunta.'))
+    if(failed||code!==0)return reject(unavailable(english))
     const text=Buffer.concat(output).toString('utf8').trim()
     if(!text)return reject(new DictationError(422,'Windows no distinguió ninguna frase. Acércate al micrófono o escribe la pregunta.'))
-    resolve({text,engine:'Windows · System.Speech es-ES'})
+    resolve({text,engine:english?'Windows · System.Speech en':'Windows · System.Speech es-ES'})
    })
    proc.stdin.end(pcmBuffer)
   })
@@ -145,7 +150,9 @@ export async function dictate(req,res,port,decode=recognize){
  res.once('close',abort)
  try{
   const pcm=await readPcm(req)
-  const {text,engine}=await decode(pcm,controller.signal)
+  // The client sends exactly one supported language. Keep legacy requests
+  // in Spanish and never forward a raw header to a speech recognizer.
+  const {text,engine}=await decode(pcm,controller.signal,req.headers['accept-language']==='en'?'en':'es')
   reply(200,{text,engine})
  }catch(e){
   if(e instanceof DictationError)fail(e.status,e.message)

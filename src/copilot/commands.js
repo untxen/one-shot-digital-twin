@@ -18,7 +18,7 @@ command('help','Comandos',{prefix:'text'},{},'! obligatorio. id identifica por U
 command('workflow.deposit','Cargar depósito FMI con ST',{}, {},'Abre el control de nivel en Flujos.','ChartSpline')
 command('workflow.operario','Animar a una operaria',{}, {},'Abre la secuencia de caminar, inspeccionar y saludar en Flujos.','HardHat')
 command('workflow.line','Cargar ciclo de fábrica',{}, {},'Abre el programa de Nova Cola en Flujos. Ejecuta con workflow.run.','Factory')
-command('flow.st','Structured Text',{code:'!text',inputs:'graph'},{code:'Parar := Impactos > 0;',inputs:{Impactos:0}},'Solo en flujos. Asigna con := y usa IF, THEN, ELSE, END_IF. Los inputs aceptan referencias $nombre.campo.','Code2')
+command('flow.st','Structured Text',{code:'!text',inputs:'graph',dtMs:'int'},{code:'stopLine := impacts > 0;',inputs:{impacts:0},dtMs:100},'Solo en flujos. Un ciclo por ejecución del nodo. El período dtMs se expresa en milisegundos. Las entradas aceptan referencias $nombre.campo.','Code2')
 command('flow.monitor','Vigilar impactos',{seconds:'!seconds'},{seconds:7},'Espera el primer contacto impulsado de Rapier o el tiempo máximo y devuelve hits y elapsed. Solo en flujos.','Activity')
 command('model.open','Editor FMI / FMU',{preset:'tank|motor|blank|filters',plot:'text',tab:'blocks|edit|links|meta'}, {},'Abre Modelos FMI. Con tab blocks muestra el diagrama y con edit las ecuaciones. preset filters abre el ejemplo de paso bajo y paso alto. plot elige la variable de la gráfica. Omite preset para conservar el modelo activo.','ChartSpline')
 command('model.get','Modelo y enlaces',{}, {},'Devuelve model, links, mode y valores.','ChartSpline')
@@ -161,6 +161,7 @@ export function check(name,p,vars=false){
  if(!Object.hasOwn(catalog,name))throw Error('Comando desconocido · '+name)
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Usa un objeto JSON.')
  if(name==='camera.capture'&&p.fov<1)throw Error('El ángulo vertical debe ser de 1 a 90 grados.')
+ if(name==='flow.st'&&p.dtMs!=null&&(p.dtMs<1||p.dtMs>60000))throw Error('ST · dtMs must be between 1 and 60000 ms.')
  if(name==='light.studio')if(p.ceiling>3||p.ceilingK<2700||p.ceilingK>6500)throw Error('Luminarias de 0 a 3 y temperatura de 2700 a 6500 K.')
  const fields=catalog[name].fields
  for(const k of Object.keys(p))if(!Object.hasOwn(fields,k))throw Error('Parámetro desconocido · '+k)

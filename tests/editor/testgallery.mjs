@@ -13,7 +13,7 @@ for(const [id,action,title] of [['openDemos','gallery','Demos'],['openSafety','s
  assert.ok(guideSteps.some(s=>s.targets?.includes('#'+id)),'Guide target · '+id)
 }
 for(const body of [readme,manual]){
- for(const tool of ['Demos','Análisis de seguridad','Alt+S'])assert.ok(body.includes('**'+tool+'**'),'Header shortcut · '+tool)
+ for(const tool of ['Demos',body===readme?'Safety review':'Análisis de seguridad','Alt+S'])assert.ok(body.includes('**'+tool+'**'),'Header shortcut · '+tool)
  assert.ok(body.includes(home+'?guide=1'),'Missing guide URL')
  assert.ok(body.includes(home+'?gallery=1'),'Missing gallery URL')
  assert.ok(body.includes(home+'?demo=factory&program=operario'),'Missing people workflow URL')
@@ -21,14 +21,14 @@ for(const body of [readme,manual]){
  assert.ok(body.includes(home+'?panel=wiring&sample=1'),'Missing wiring demo URL')
  assert.ok(body.includes(home+'?demo=conveyor'),'Missing conveyor demo URL')
  assert.ok(body.includes(home+'?reach=1'),'Missing robot reach URL')
- assert.ok(body.includes('Ayuda → Guía rápida'),'Guide menu')
- assert.ok(body.includes(guideSteps.length+' ' + (body===readme?'pasos':'tarjetas')),'Guide count')
+ assert.ok(body.includes(body===readme?'Help → Quick guide':'Ayuda → Guía rápida'),'Guide menu')
+ assert.ok(body.includes(guideSteps.length+' ' + (body===readme?'steps':'tarjetas')),'Guide count')
  assert.ok(body.includes(gallery.length+' demos'),'Gallery count')
 }
 const media=[...new Set(Array.from(readme.matchAll(/!\[[^\]]*\]\((examples\/[^)]+)\)/g),m=>m[1]))]
 const pictures=media.filter(path=>!path.endsWith('.gif'))
 assert.ok(media.includes('examples/tanque-mir.gif'))
-assert.ok(readme.includes('](examples/tanque-mir.gif)]('+home+'?demo=factory&process=tank)'))
+assert.ok(readme.includes('](examples/tanque-mir.gif)]('+home+'?demo=factory&process=tank&lang=en)'))
 for(const path of media.filter(path=>path.endsWith('.gif'))){
  const bytes=file(path)
  assert.match(bytes.toString('ascii',0,6),/^GIF8[79]a$/)
@@ -40,7 +40,7 @@ for(const path of media){
  const bytes=file(path)
  assert.ok(bytes.length>3000,path)
 }
-assert.ok(readme.includes(pictures.length+' capturas'),'README picture count')
+assert.ok(readme.includes(pictures.length+' screenshots'),'README picture count')
 const names=new Set()
 const details=new Map([
  ['physical-ai','?panel=panda&mode=mezcla'],
@@ -121,7 +121,8 @@ host.querySelector=s=>s==='.galleryList'?results:counter
 const search=value=>host.oninput({target:{type:'search',value}})
 click({filter:'Todo'})
 search('Safety')
-assert.equal(counter.textContent,'4 de '+gallery.length)
+assert.equal(counter.textContent,'5 de '+gallery.length)
+assert.ok(results.innerHTML.includes('gallery-resguardo.jpg'),'English gallery search includes the safety gate')
 results.scrollTop=42
 click({gallery:String(gallery.findIndex(row=>row[1]==='seguridad-3d'))})
 click({gallery:'-1'})

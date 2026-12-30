@@ -1,15 +1,38 @@
 <!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r16"></head>
+<html lang="en" data-starting>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r17"></head>
 <body>
 <header>
  <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
  <nav id="nav"></nav>
  <button class="factoryLink" data-act="factory" data-i="Factory" title="Abrir la planta de embotellado Nova Cola"><span>Fábrica</span></button><button id="openDemos" class="factoryLink" data-act="gallery" title="Galería de demos" aria-label="Demos" data-i="Images"><span>Demos</span></button><div class="file" id="filename"></div>
- <div class="actions"><button class="btn modebtn" id="openSignals" title="Conexiones y variables industriales" aria-label="Señales" data-i="Cable"><span>Señales</span></button><button id="openModels" class="btn modebtn" title="Modelos matemáticos · FMI / FMU" aria-label="Modelos FMI" data-i="ChartSpline"><span>Modelos FMI</span></button><button id="openFlow" class="btn modebtn" title="Flujos de simulación" aria-label="Flujos" data-i="Workflow"><span>Flujos</span></button><button class="btn modebtn" data-act="safety" id="openSafety" title="Revisión de seguridad (Alt+S)" aria-label="Análisis de seguridad" data-i="ShieldCheck"><span>Análisis de seguridad</span></button><button id="openPilot" class="btn modebtn" title="Copilot de Axis" aria-label="Copilot" data-i="Sparkles"><span>Copilot</span></button><i></i><button data-act="undo" data-i="Undo2" title="Deshacer (Ctrl+Z)"></button><button data-act="redo" data-i="Redo2" title="Rehacer (Ctrl+Y)"></button><i></i>
+ <div class="actions"><button id="openPilot" class="btn modebtn" title="Copilot de Axis" aria-label="Copilot" data-i="Sparkles"><span>Copilot</span></button><i></i><button data-act="undo" data-i="Undo2" title="Deshacer (Ctrl+Z)"></button><button data-act="redo" data-i="Redo2" title="Rehacer (Ctrl+Y)"></button><i></i>
  <button class="btn muted" data-act="open" data-i="FolderOpen" title="Abrir (Ctrl+O)"><span>Abrir</span></button>
  <button class="btn accent" data-act="save" data-i="Save" title="Guardar como (Ctrl+S)"><span>Guardar</span></button></div>
 </header>
+<div id="workspaceBar" role="group" aria-label="Herramientas de trabajo">
+ <button id="openTools" aria-haspopup="dialog" aria-controls="toolIndex" title="Todas las herramientas (Ctrl+K)" data-i="LayoutGrid"><span>Todas las herramientas</span><kbd>Ctrl K</kbd></button>
+ <div class="wsGroup wsScene">
+  <button data-access="add" data-i="Box" title="Añadir objeto o articulación">Objetos</button>
+  <button id="objectSnap" data-act="objectSnap" data-i="Magnet" aria-pressed="false" aria-label="Ajustar objetos" title="Ajustar objetos (Mayús+S)">Ajustar</button>
+  <button data-access="joint" data-i="Waypoints">Articulación</button>
+  <button data-access="Física" data-i="Orbit">Física</button>
+  <button data-access="robots" data-i="Bot">Robots</button>
+  <button data-access="camera" data-i="Camera">Cámara</button>
+ </div>
+ <div class="wsGroup wsCode">
+  <button id="openFlow" title="Flujos de simulación" aria-label="Flujos" data-i="Workflow"><span>Flujos</span></button>
+  <button id="openST" data-act="codeST" title="Editar y ejecutar Structured Text" data-i="CodeXml">Structured Text</button>
+  <button id="openModels" title="Modelos matemáticos · FMI / FMU" aria-label="Modelos FMI" data-i="ChartSpline"><span>Modelos FMI</span></button>
+  <button id="openSignals" title="Conexiones y variables industriales" aria-label="Señales" data-i="Cable"><span>Señales</span></button>
+ </div>
+ <div class="wsGroup wsPlant">
+  <button data-access="wiring" data-i="CircuitBoard">Cableado</button>
+  <button data-act="safety" id="openSafety" title="Revisión de seguridad (Alt+S)" aria-label="Análisis de seguridad" data-i="ShieldCheck"><span>Análisis de seguridad</span></button>
+ </div>
+ <button id="openGuide" data-act="quickguide" title="Guía rápida" data-i="Compass">Guía</button>
+</div>
+<dialog id="toolIndex" aria-labelledby="toolIndexTitle"></dialog>
 <main>
  <aside id="left">
   <div class="tabs"><button class="active" data-act="tree" data-i="ListTree">Escena</button><button data-act="layers" data-i="Layers">Capas</button><div class="grow"></div><button data-act="add" data-i="Plus" title="Añadir objeto o articulación">Añadir</button></div>
@@ -83,7 +106,7 @@
 </main>
 <footer><span class="ready" id="engine"></span><i></i><span id="stats"></span><div class="grow"></div><span class="hints"><span data-i="Mouse"></span> Orbitar <kbd>Mayús</kbd> + arrastrar para desplazar <span data-i="ZoomIn"></span> Rueda para acercar</span><div class="grow"></div><span id="units"></span><i></i><span data-i="Cpu"></span><button data-act="quality" id="gpu" title="Calidad del visor">WebGL 2</button>
  <output id="viewportFPS" aria-live="off" aria-label="Fotogramas por segundo del visor" title="Fotogramas dibujados por segundo en el visor. La línea de tiempo tiene su propia frecuencia. En reposo se muestra un guion."><span data-i="Gauge"></span><b>—</b> FPS</output>
- <select id="language" aria-label="Idioma" title="Idioma"><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select>
+ <select id="language" aria-label="Idioma" title="Idioma"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select>
  <button data-act="help" data-i="CircleHelp" title="Atajos de teclado"></button></footer>
 <div id="popup" hidden></div><div id="toast" hidden></div>
 <dialog id="gallery" aria-label="Galería de demos"></dialog>
@@ -93,5 +116,5 @@
 <dialog id="modal"></dialog>
 <input type="file" hidden id="files" multiple><input type="file" hidden id="folder" multiple webkitdirectory>
 <input type="file" id="hdrInput" hidden accept=".hdr,.exr,.png,.jpg,.jpeg">
-<script type="module" src="start.js?v=1.0.0-r16"></script>
+<script type="module" src="start.js?v=1.0.0-r17"></script>
 </body></html>
