@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {deformationSteps,pointSampleParts} from '../scene/animation.js'
+import {configuration} from '../physics/soft/config.js'
 import {writeLight} from '../rendering/lighting.js'
 import {previewMaps} from '../rendering/surfaces.js'
 import {isaacBelt} from './isaac-belts.js'
@@ -301,6 +302,16 @@ export function* stageParts(doc,overlay=!!doc.source||!!doc.packages?.size,textu
   if(isaac&&!orig&&u.body?.mode==='kinematic'&&b?.shape==='box'&&!b.half)b=measuredBox(o,b)
   if(u.liquid&&!orig)attributes.push('custom bool easyTwin:liquid = true')
   if(u.curtain)attributes.push('custom string easyTwin:curtain = '+str(JSON.stringify(u.curtain)))
+  // Store editable settings only. Unchanged markers inherit from the source
+  // layer, and an explicit block prevents a removed marker from reappearing.
+  if(u.softBody||u.aiStation||u.pandaCell||u.softOriginal||u.stationOriginal||u.pandaOriginal){
+   const soft=['ball','bumper'].includes(u.softBody?.mode)?JSON.stringify(configuration(u.softBody)):undefined
+   const station=u.aiStation?.version===1
+   const cell=['mezcla','formas','color'].includes(u.pandaCell?.mode)?u.pandaCell.mode:undefined
+   if(soft!==(orig?u.softOriginal:undefined))attributes.push('custom string easyTwin:softBody = '+(soft?str(soft):'None'))
+   if(station!==!!(orig&&u.stationOriginal))attributes.push('custom int easyTwin:fanucStation = '+(station?'1':'None'))
+   if(cell!==(orig?u.pandaOriginal:undefined))attributes.push('custom string easyTwin:pandaCell = '+(cell?str(cell):'None'))
+  }
   if(u.conveyor&&b?.shape==='box'&&['fixed','kinematic'].includes(b.mode)){
    const c=u.conveyor
    attributes.push('custom bool axis:conveyor:enabled = '+!!c.enabled,'custom token axis:conveyor:axis = '+str(c.axis),

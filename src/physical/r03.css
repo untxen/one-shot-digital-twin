@@ -36,6 +36,15 @@
 .r03Health .yes{color:#89dabc}
 .r03Health .no{color:#f9af7f}
 .r03Guide{color:#8acbff;font-size:11px;margin-left:8px;text-decoration:underline}
+.visionAccess{display:flex;gap:4px;flex-shrink:0}
+.visionAccess button{font-weight:550;color:#ffaf75;background:#3c2a22}
+.visionAccess button[aria-pressed=true]{color:#87e8c3;background:#213b35}
+.r03Answer{background:#121519;border:1px solid #3c414a;border-radius:6px;padding:8px 10px;margin-bottom:8px;overflow-wrap:anywhere}
+.r03Answer summary{cursor:pointer;color:#a6d9ff}
+.r03Answer b,.r03Answer small{display:block;margin-top:8px}
+.r03Answer p,.r03Answer pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0 0}
+.r03Answer pre{font:11px/1.5 Consolas,monospace;color:#93e7cb}
+:is(.r03Reply,#flowResult .cpMarkdown) pre,:is(.r03Reply,#flowResult .cpMarkdown) pre code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 #r03Dock .r03Bar .r03Linked{color:#85e7bf;background:#24453e}
 .r03Credit{margin-top:12px;display:block}
 #r03Dock{flex-shrink:0;border-top:1px solid #090b10}

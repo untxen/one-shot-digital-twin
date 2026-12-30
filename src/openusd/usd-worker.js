@@ -98,6 +98,17 @@ export async function processUSD({files,path,op,variants=[]}){
     readCustom(pxr,obj,p,'conveyor',conveyorFields)
     if(!p.conveyor)readCustom(pxr,obj,p,'collision',boxFields)
    }
+   if(p.typeName==='Xform'){
+    for(const key of ['softBody','fanucStation','pandaCell']){
+     const tag=obj.GetAttribute('easyTwin:'+key)
+     try{
+      if(!tag.IsValid())continue
+      const value=tag.Get(pxr.Usd.TimeCode.Default())
+      if(key==='fanucStation')p.aiStation=value===1
+      else if(typeof value==='string'&&value.length<=1024)p[key]=value
+     }finally{tag.delete()}
+    }
+   }
    if(p.name==='Cortina_flexible'){
     const prop=obj.GetAttribute('easyTwin:curtain')
     if(prop.IsValid())p.curtain=prop.Get(pxr.Usd.TimeCode.Default())

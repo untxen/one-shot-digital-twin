@@ -1,5 +1,8 @@
 import {template,catalog,check,identifier} from '../../copilot/commands.js'
 import {normalize,Flow} from './flow-engine.js'
+import {mountResults} from './flow-results.js'
+import {cameraAccess} from '../../physical/camera-analysis.js'
+import {cameraFlow,pandaFlow,impactFlow} from './physical-templates.js'
 import {parseST} from './structured-text.js'
 import deposit from '../../../examples/deposito.axisflow.json' with {type:'json'}
 import line from '../../../examples/linea.axisflow.json' with {type:'json'}
@@ -14,7 +17,7 @@ const bodyFields={action:'Animación',seconds:'Duración (s)',speed:'Velocidad (
 const labelOf=n=>n.label||(n.command==='person.animate'?poses[n.params.action]:null)||(n.command==='simulation.stop'?'Detener':catalog[n.command].title)
 const decimal=n=>typeof n==='number'?String(n).replace('.',','):n
 const travels=a=>a==='walk'||a==='run'||typeof a==='string'&&a.startsWith('$')
-export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim,peopleList=()=>[]}){
+export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simulating,stopSim,peopleList=()=>[],objectsFor=()=>[]}){
  const host=$('#flow'),toggle=$('#openFlow')
  let graph=normalize(template),selected='',port=null,run=null,playing=false,owned=false,prior='',zoom=1,tx=0,ty=0,statusText='Preparado',moving=null
  let ownsPlayback=false,report={},samples={},previous=null
@@ -24,10 +27,13 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  host.innerHTML=`<div class="flowbar">${icon('Workflow',17,'#ff934c')}<input id="flowName" aria-label="Nombre del flujo" maxlength="100"><i></i>
  ${bt('line','Factory','Cargar ciclo de fábrica · Nova Cola','Línea 07','btn muted')+bt('operario','HardHat','Cargar ejemplo de animación de una operaria','Operaria','btn muted')+bt('add','Plus','Añadir nodo','Nodo','muted')+bt('run','Play','Ejecutar flujo','Ejecutar','btn accent')+bt('step','StepForward','Ejecutar un paso')+bt('stop','Square','Detener flujo')}<div class="grow"></div>
  ${bt('menu','Ellipsis','Archivo de flujo')+bt('size','Maximize2','Ampliar o reducir el editor')+bt('hide','X','Cerrar editor')}</div>
- <div id="board" tabindex="0" aria-label="Grafo de simulación"><div id="world"><svg id="edges"></svg><div id="boxes"></div></div></div>
- <div class="flowfoot"><span id="flowStatus" role="status"></span><div class="grow"></div>${bt('minus','Minus','Alejar')}<small id="pct"></small>${bt('plus','Plus','Acercar')+bt('fit','Scan','Encuadrar flujo')}</div>
+ <div class="flowWorkspace"><div id="board" tabindex="0" aria-label="Grafo de simulación"><div id="world"><svg id="edges"></svg><div id="boxes"></div></div></div>
+ <section id="flowResult" hidden translate="no"></section></div>
+ <div class="flowfoot"><span id="flowStatus" role="status"></span><div class="grow"></div><button id="flowResults" hidden translate="no" aria-controls="flowResult">${icon('Eye',15)}<span></span></button>${bt('minus','Minus','Alejar')}<small id="pct"></small>${bt('plus','Plus','Acercar')+bt('fit','Scan','Encuadrar flujo')}</div>
  <div id="flowPop" hidden></div><input hidden type="file" id="flowFile" accept=".json,.axisflow"></input>`
  const board=$('#board'),world=$('#world'),pop=$('#flowPop'),by=id=>graph.nodes.find(n=>n.id===id)
+ const results=mountResults($('#flowResult'),$('#flowResults'),board,by,labelOf,icon,esc)
+ const access=cameraAccess(host.querySelector('.flowfoot'),notice)
  const quick=host.querySelector('[data-f="line"]')
  quick.style.color='#ffb277'
  quick.style.border='1px solid #ed995b55'
@@ -97,6 +103,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   return [n.label&&n.label!==action?action:'',decimal(p.seconds)+' s',travels(p.action)&&p.distance?decimal(p.distance)+' m':'',name].filter(Boolean).join(' · ')
  }
  function draw(){
+  access(graph.nodes)
   $('#flowName').value=graph.name
   const list=graph.nodes.some(n=>n.command==='person.animate')?people():null
   $('#boxes').innerHTML=graph.nodes.map(n=>{
@@ -111,7 +118,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    return `<div class="node ${active?'executing':selected===n.id?'picked':''}" data-node="${n.id}" style="left:${n.x}px;top:${n.y}px;--tone:${n.command.startsWith('robot')?'#8aafff':n.command.startsWith('flow')?'#cf9bff':n.command.startsWith('simulation')?'#77d7aa':'#ffaf6c'}">
    <button class="port inlet" data-port="in" title="Entrada de ${esc(spec.title)}"></button>
    <div title="${esc(spec.title)}">${icon(n.command==='person.animate'&&gestures[p.action]||spec.icon,17)}<strong>${esc(title)}</strong>${pen}</div><small title="${esc(sub)}" ${Object.hasOwn(samples,n.id)?'style="color:#89d6af"':''}>${esc(sub)}</small>
-   ${graph.start===n.id?'<em>INICIO</em>':''}
+   ${results.eye(n)}${graph.start===n.id?'<em>INICIO</em>':''}
    ${output('next',branch(n)?23:37,'Conectar salida')+(branch(n)?output('otherwise',53,'Conectar alternativa'):'')}</div>`
   }).join('')
   for(const el of $('#boxes').children)el.classList.toggle('back',!!backward(by(el.dataset.node)))
@@ -119,7 +126,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  }
  function invalidate(){
   if(run&&!playing)halt()
-  report={};samples={}
+  report={};samples={};results.clear()
   port=null;save();draw()
  }
  function editNode(n){
@@ -150,6 +157,11 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const order=['id','action','seconds','distance','speed']
    const html=Object.entries(fields).sort(([a],[b])=>actor?order.indexOf(a)-order.indexOf(b):Number(Object.hasOwn(p,b))-Number(Object.hasOwn(p,a))).map(([k,f])=>{
     if(human&&k==='id')return choosePerson(p.id)
+    if(k==='prompt')return `<label style="display:block">Prompt${f.startsWith('!')?' *':''}<textarea data-param="prompt" rows="4" style="display:block;width:100%;height:auto;line-height:1.45;margin:5px 0">${esc(p.prompt??'')}</textarea></label>`
+    if(k==='id'&&(key==='camera.capture'||key.startsWith('soft.'))){
+     const options=objectsFor(key).map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')
+     return `<label>${key==='camera.capture'?'Cámara':'Objeto'}<input data-param="id" list="nodeObjects" value="${esc(p.id??'')}"><datalist id="nodeObjects">${options}</datalist></label>`
+    }
     if(actor&&['seconds','speed','distance'].includes(k)){
      const placeholder={seconds:'Ej. 2,5',speed:'0,25 a 2',distance:'0 a 20'}[k]
      return `<label ${k==='distance'&&!travels(p.action)?'hidden':''}>${bodyFields[k]}${f.startsWith('!')?' *':''}<input data-param="${k}" inputmode="decimal" placeholder="${placeholder}" value="${esc(decimal(p[k]??''))}"></label>`
@@ -266,7 +278,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    do{
     const n=by(run.id);prior=n.id;follow(n)
     status('Paso '+(run.steps+1)+' · '+labelOf(n));draw()
-    const before=simulating()
+    const before=simulating(),started=performance.now()
     let result
     try{result=await run.step()}finally{
      if(run!==engine&&!before&&simulating()&&n.command==='simulation.start')stopSim()
@@ -275,7 +287,9 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
      }
     }
     if(run!==engine)return
+    if(run.steps===1)results.clear()
     record(n,result)
+    results.record(n,result,run.steps,performance.now()-started,step)
     if(!before&&simulating())owned=true
     if(!simulating())owned=false
     if(step)break
@@ -299,14 +313,14 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='get')return {graph,...state()}
   if(k==='stop'){halt();return state()}
   if(playing&&k!=='open')throw Error('Detén antes el flujo.')
-  if(k==='line'||k==='deposit'||k==='operario'||k==='previous'||k==='r03'){
-   const next=k==='r03'?r03:k==='line'?line:k==='deposit'?deposit:k==='operario'?operario:previous
+  if(k==='line'||k==='deposit'||k==='operario'||k==='previous'||k==='r03'||k==='panda'||k==='camera'||k==='impact'){
+   const next=k==='impact'?impactFlow(objectsFor('soft.run').find(o=>o.selected)?.id):k==='camera'?cameraFlow():k==='panda'?pandaFlow(p.mode):k==='r03'?r03:k==='line'?line:k==='deposit'?deposit:k==='operario'?operario:previous
    if(!next)throw Error('No hay otro flujo guardado.')
    if(JSON.stringify(graph)!==JSON.stringify(normalize(next))){
     previous=graph
     try{localStorage.setItem('axis.flow.previous',JSON.stringify(previous))}catch{notice('La copia del flujo anterior solo estará disponible en esta sesión.')}
    }
-   if(k==='operario'||k==='r03')host.classList.remove('max')
+   if(k==='operario'||k==='r03'||k==='panda'||k==='camera'||k==='impact')host.classList.remove('max')
    action('set',{graph:next})
    if(k==='deposit')status('Pulsa Ejecutar y abre Modelos FMI para consultar la curva.')
    if(k==='line')status('Pulsa Ejecutar para iniciar la fábrica o avanza paso a paso.')
@@ -315,7 +329,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }
   if(k==='set'){
    const next=normalize(p.graph);if(run)halt()
-   graph=next;selected='';port=null;report={};samples={};pop.hidden=true;save();status('Preparado')
+   graph=next;selected='';port=null;report={};samples={};results.clear();pop.hidden=true;save();status('Preparado')
   }
   if(['open','set','run','step'].includes(k))open()
   if(k==='run'||k==='step')start(k==='step').catch(e=>{status(e.message);notice(e.message)})
@@ -362,7 +376,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    pop.hidden=false;pop.className=k==='add'?'palette':'fileMenu'
    pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${available.map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
     bt('operario','HardHat','Cargar animaciones de operaria','Operaria · Animaciones')+bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+bt('deposit','ChartSpline','Cargar modelo y control de nivel','Depósito · FMI y ST')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
-   if(k==='menu')pop.insertAdjacentHTML('afterbegin',bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI'))
+   if(k==='menu')pop.insertAdjacentHTML('afterbegin',bt('camera','Camera','Cámara y visión','Cámara y visión')+bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI')+bt('impact','Activity','Ensayo de impacto','Ensayo de impacto'))
    pop.scrollTop=0
    if(k==='add'){$('#filterNode').focus();$('#filterNode').oninput=e=>pop.querySelectorAll('button').forEach(b=>b.hidden=!(b.textContent+' '+b.dataset.new).toLowerCase().includes(e.target.value.toLowerCase()))}
    return
@@ -373,12 +387,14 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  }
  host.onclick=e=>{
   const b=e.target.closest('button')
+  if(b?.id==='flowResults'){pop.hidden=true;return results.toggle()}
+  if(b?.dataset.result){pop.hidden=true;return results.open(b.dataset.result)}
   if(b?.dataset.edit&&!playing)return editNode(by(b.dataset.edit))
   if(b?.dataset.f)handle(b.dataset.f)
   if(b?.dataset.new&&!playing)add(b.dataset.new)
  }
  board.onpointerdown=e=>{
-  if(e.button!==0||e.target.closest('[data-edit]'))return
+  if(e.button!==0||e.target.closest('[data-edit],[data-result]'))return
   e.preventDefault();pop.hidden=true;board.focus()
   const box=e.target.closest('.node'),n=by(box?.dataset.node),k=e.target.closest('[data-port]')?.dataset.port
   if(!playing&&e.target.dataset.cut){delete by(e.target.dataset.cut)[e.target.dataset.key];invalidate();return}

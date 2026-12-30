@@ -1,0 +1,75 @@
+.softOpen #right>:is(.title,#inspector,#pilot,#mixer),.softOpen :is(#timeline,#tour){display:none!important}
+#softPanel,#softDock{display:flex;flex-direction:column;min-height:0;letter-spacing:0;font:12px/1.45 Inter,system-ui,sans-serif;color:#e3e7ed;background:#1b1e23;--soft-line:#343942;--soft-ink:#aab3be}
+#softPanel{flex:1}
+:is(#softPanel,#softDock) :is(button,select){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:29px;font-size:12px;padding:5px 8px;white-space:nowrap;min-width:0;border-radius:5px;border:1px solid #3c4149;background:#262a31}
+:is(#softPanel,#softDock) button:hover{background:#363c46}
+:is(#softPanel,#softDock) button[aria-pressed=true]{color:#ffac70;border-color:#a5653d;background:#452e22}
+:is(#softPanel,#softDock) button.solo{padding:5px 7px;background:transparent;border-color:transparent}
+:is(#softPanel,#softDock) button.solo:hover{background:#363c46}
+:is(#softPanel,#softDock) button.solo span{display:none}
+:is(#softPanel,#softDock) :focus-visible{outline:2px solid #fc9b53;outline-offset:1px}
+.softRow,.softHead,.softCheck{display:flex;align-items:center;gap:7px}
+#softDock :is(select,button,output){flex:none;width:auto;white-space:nowrap}
+#softDock select,#softPanel select{appearance:auto}
+#softDock .softChartBar select{max-width:45%}
+.softOpen header{gap:9px}
+.softLegend{display:flex;align-items:center;gap:8px;font-size:11px;color:#c4cbd5;padding:0 0 9px}
+.softLegend i{height:6px;flex:1;border-radius:4px;background:linear-gradient(to right,#336edb,#22ceea,#f7e343,#ff7628,#ee302c)}
+.softOpen .file{padding-right:0}
+.softOpen header .actions .modebtn,.softOpen nav button{padding-inline:6px}
+@media(max-width:1450px){
+ .softOpen header .actions .modebtn span{display:none}
+ .softOpen header .actions .modebtn{width:32px;padding:0}
+}
+.softHead{padding:9px 13px;background:#23262c;font-size:13px;border-bottom:1px solid var(--soft-line)}
+.softHead>svg{color:#ffa062}
+.softHead strong{margin-right:auto;font-weight:600}
+.softScroll{padding:12px 15px;overflow:auto;scrollbar-width:thin}
+.softObject select{flex:1;font-weight:550}
+#softPanel h3{margin:15px 0 10px;padding-top:14px;font-size:12px;font-weight:600;border-top:1px solid var(--soft-line)}
+.softScroll .softRow:not(.softObject) button{flex:1;padding-inline:3px}
+.softKinds{margin-top:9px}
+.softMats{gap:4px}
+#softPanel .softMats button{font-size:11px}
+.softField{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:12px;gap:6px;color:#c5ccd5}
+.softField output{font-variant-numeric:tabular-nums;color:#f6f7fa}
+#softPanel .softField input{grid-column:span 2;display:block;width:100%;margin:1px 0 4px;height:7px;cursor:pointer;accent-color:#ff9553}
+.softCheck{margin-top:15px;color:#c5ccd5}
+.softCheck input{accent-color:#ff9553;margin:0}
+.softData{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.softData span,.softData small,.softNote{font-size:11px;color:var(--soft-ink)}
+.softData span{display:block}
+.softData b{font-size:18px;font-weight:550;font-variant-numeric:tabular-nums}
+.softNote{margin:15px 0}
+#softDock{flex-shrink:0;height:clamp(170px,24vh,262px);border-top:1px solid #101216;background:#171a1f}
+#softDock .softBar{padding:7px 12px;border-bottom:1px solid var(--soft-line);background:#21242a}
+#softDock .primary{background:#ff9854;color:#22160c;font-weight:650;border-color:#ffa263;min-width:86px}
+#softDock .primary:hover{background:#ffaf72}
+#softDock output{font-weight:550;font-variant-numeric:tabular-nums}
+#softDock .softChartBar{padding:7px 14px 0}
+#softDock .softChartBar :is(button,select){font-size:11px;background:transparent;border:0;color:#d0d6df;padding:3px;min-height:24px}
+#softDock select option{background:#21242a}
+#softDock .softRef{color:#71d8ed;font-size:11px}
+#soft-time{color:#c3cdd8;margin-left:4px}
+#soft-value{color:#ffab69}
+#soft-plot{display:block;flex:1;min-height:0;width:calc(100% - 24px);margin:0 12px 4px;touch-action:none;cursor:crosshair}
+@media(max-width:1210px){
+ .softOpen #left{display:none}
+ #softDock .softBar button:not(.primary) span{display:none}
+}
+@media(max-width:815px){
+ .softOpen #right{display:flex!important;position:relative;min-width:246px;width:246px;transform:none;inset:auto}
+ #softDock .softRow{gap:3px}
+ #softDock .softRef{display:none}
+ #softPanel .softScroll{padding:9px}
+}
+@media(max-width:670px){
+ .softOpen main{display:flex;flex-flow:column;overflow:auto}
+ .softOpen main article{min-height:490px;width:100%}
+ .softOpen #right{width:100%;min-height:360px;max-height:440px}
+ .softOpen main [data-size]{display:none}
+ #softDock .softBar{padding:6px}
+ #softDock .softBar button{padding-inline:6px}
+ #softDock .primary{min-width:auto}
+ #softDock .primary span{display:none}
+}

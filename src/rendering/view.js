@@ -86,7 +86,7 @@ export class Viewer{
   r.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];this.wasDrag=this.drag})
   r.domElement.addEventListener('pointerup',e=>{
    if(!down||this.wasDrag||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4||e.button!==0||this.locked)return
-   events.pick(this.pick(e))
+   events.pick(this.pick(e),e)
   })
   r.domElement.addEventListener('contextmenu',e=>{e.preventDefault();if(!this.locked&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<4)events.context(this.pick(e),e)})
   this.resize=new ResizeObserver(()=>this.layout());this.resize.observe(host);this.layout()

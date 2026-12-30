@@ -17,7 +17,13 @@ def offline(event, args):
 
 def handle(op, data):
     if op == "vision":
-        from vision import detect
+        from vision import describe, detect
+        if not isinstance(data, dict) or set(data) not in ({"image", "prompt"}, {"image", "prompt", "task"}):
+            raise ValueError("Invalid vision request")
+        if "task" in data:
+            if data["task"] != "describe":
+                raise ValueError("Invalid vision task")
+            return describe(data["image"], data["prompt"])
         return detect(data["image"], data["prompt"])
     if op == "plan":
         from robot import plan

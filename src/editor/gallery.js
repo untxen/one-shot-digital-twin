@@ -1,6 +1,6 @@
 export const gallery=[
- ['Physical AI','r03-local','R03 · Visión y movimiento local','En la Línea 07, gira la caja y sigue el recorrido hasta el palé. Para ejecutar Cosmos y cuRobo, abre el editor local con GPU NVIDIA.','?demo=factory&panel=r03&play=0'],
- ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','physical.html?demo=mezcla'],
+ ['Physical AI','r03-local','R03 · Visión y movimiento local','Pulsa «Conectar GPU» en la web para ejecutar Cosmos y cuRobo en tu PC. Gira la caja y sigue a R03 hasta el palé en la Línea 07.','?demo=factory&panel=r03&play=0'],
+ ['Physical AI','physical-ai','Mezcla 50 · Recogida con visión','Localiza los marcos azules con la cámara de muñeca del Panda. Sigue el giro de la pinza y la trayectoria hasta la pieza. Prueba también las demos por forma y color.','?panel=panda&mode=mezcla'],
  ['Editor 3D','grabar','Grabar una simulación','Elige la frecuencia y el formato de vídeo. Pulsa Iniciar grabación y después Simular. El vídeo incluye solo el visor 3D.','?demo=factory&play=0&record=1'],
  ['Fábrica','paseo','Paseo en primera persona','Haz clic para mirar con el ratón, camina con WASD y visita siete zonas de la nave.','?walk=1'],
  ['Fábrica','guia-voz','Guía de voz con Copilot','Pulsa V durante el paseo individual para preguntar por la máquina que miras. En el editor local puedes usar Codex o Claude Code.','?walk=1&guide=1'],
@@ -8,6 +8,7 @@ export const gallery=[
  ['Fábrica','operario-calidad','Pesaje de botellas','Sigue la botella desde la caja hasta la balanza de la mesa A03. La operaria comprueba la lectura y devuelve la muestra.','?operator=quality'],
  ['Fábrica','operario-cnc','Retirar la pieza del CNC','Sigue el bloque de aluminio desde los rodillos hasta la mesa giratoria. El operario lo lleva al carro de expedición.','?operator=cnc'],
  ['Fábrica','operario-almacen','Almacén W07 · Carga de R05','El operario lleva las doce cajas de D02 al segundo nivel de la estantería R05. En el siguiente turno recoge el palé de D03.','?operator=warehouse'],
+ ['Física','cuerpos-blandos','Cuerpos blandos','Añade una pelota o un tope de goma a la escena actual. Observa cómo se deforman al recibir un impacto y cómo recuperan su forma.','?panel=soft&mode=ball'],
  ['Física','transporte','Prueba de transporte','Compara una caja que cae sobre la cinta y otra que ya está apoyada. Prueba a cambiar el sentido o la fricción.','?demo=conveyor'],
  ['Editor 3D','eplan','Cableado eléctrico · EPLAN','Elige Solo cables y busca W-FILL-01 para seguir el circuito del panel de llenado desde el armario del PLC.','?panel=wiring&sample=1'],
  ['Seguridad','seguridad','Seguridad con IA o sin IA','Elige las reglas locales o añade la revisión de Copilot. Analiza una celda robotizada o los nueve perfiles y descarga el informe.','?panel=safety&profile=robots'],
@@ -68,11 +69,13 @@ const plain=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
 const searchIndex=gallery.map(([group,id,title,note])=>plain([
  group,id,title,note,
  id==='physical-ai'?'mixed 50 camera pick and place robot cosmos copilot vision nvidia':'',
+ id==='r03-local'?'connect gpu local vision motion nvidia carton pallet line 07':'',
+ id==='cuerpos-blandos'?'physics soft body bodies deformable ball rubber bumper bounce impact rebote deformación':'',
  group==='Seguridad'?'safety riesgo normativa':'',
  group==='Programación'?'automation':'',
  ({'flujo-persona':'workflow humanoide',workflow:'workflow ST',alcance:'radio fanuc reach',transporte:'conveyor cinta',catalogo:'nvidia catálogo hugging face',agua:'líquido',protocolos:'comunicaciones OPCUA',visita:'multijugador compartir webrtc'})[id]||''
 ].join(' ')))
-export function mountGallery({host,icon,esc}){
+export function mountGallery({host,icon,esc,openSoft,openPanda}){
  const categories=[...new Set(['Todo','Fábrica','Seguridad',...gallery.map(([c])=>c)])]
  let category='Todo',selected=-1,query='',scroll=0
  const photo=(id,name)=>`<img loading="lazy" decoding="async" src="./gallery-${id}.jpg" alt="${esc(name)}">`
@@ -82,7 +85,12 @@ export function mountGallery({host,icon,esc}){
   ['?g2=1',['?panel=clamp','Ver anclajes']],
   ['?demo=arm&panel=trace',['?viewer=cpu','Visor CPU']]
  ])
- const launch=to=>related.has(to)?link(to)+' · '+link(...related.get(to)):link(to)
+ const softLink=(mode,label)=>`<a href="${esc('?panel=soft&mode='+mode)}" data-soft="${mode}">${icon('Plus',14)} ${esc(label)}</a>`
+ function launch(to){
+  if(to==='?panel=panda&mode=mezcla')return `<a href="${esc(to)}" data-panda="mezcla">${icon('Plus',14)} Añadir Panda</a>`
+  if(to==='?panel=soft&mode=ball')return softLink('ball','Pelota')+' · '+softLink('bumper','Tope de goma')
+  return related.has(to)?link(to)+' · '+link(...related.get(to)):link(to)
+ }
  function cards(){
   const words=plain(query).trim().split(/\s+/)
   let count=0
@@ -113,8 +121,14 @@ export function mountGallery({host,icon,esc}){
   host.querySelector('output').textContent=count+' de '+gallery.length
  }
  host.onclick=e=>{
-  const b=e.target.closest('button')
+  const b=e.target.closest('button,a[data-soft],a[data-panda]')
   if(!b)return
+  if(b.dataset.soft||b.dataset.panda){
+   const open=b.dataset.soft?openSoft:openPanda
+   if(!open||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return
+   e.preventDefault();host.close()
+   return open(b.dataset.soft||b.dataset.panda)
+  }
   if(b.hasAttribute('data-close'))return host.close()
   if(b.dataset.reset)query=''
   if(b.dataset.filter){category=b.dataset.filter;scroll=0}

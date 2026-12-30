@@ -1,42 +1,61 @@
 # Easy Twin · Physical AI
 
-[Open Mixed 50 in English](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en) · [Watch the 15-second demo](../examples/physical-ai-mixed-50.mp4)
+[Mixed 50](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en) · [FANUC in a new station](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0&lang=en) · [R03 on Line 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) · [15-second video](../examples/physical-ai-mixed-50.mp4)
 
-In the Easy Twin editor, open **Demos → Physical AI → Mixed 50**. The public website can run the entire pick-and-place sequence using local pixel analysis. To use your Windows Codex sign-in, click **Connect my Codex** and approve the connection on this PC. See [one-time setup](CODEX-WEB.md#english). Use the local server for NVIDIA Cosmos and other providers. The video shows a Codex run with a shorter analysis wait and 1.2× motion speed.
+Use **Add** in the main editor to place a robot in the open scene. Select it and choose **Physics → Physical AI** to return to its controls. You can inspect the camera, the plan and the motion without switching windows. The language selector changes the interface between English and Spanish. The video and earlier screenshots show the original Panda interface.
+
+| Task | Vision | Motion |
+| --- | --- | --- |
+| Pick parts with the Franka Panda | In-browser pixel filters or Codex | The editor computes the tool pose, wrist angle and path. |
+| Palletize a carton with FANUC R03 | Cosmos Reason2 2B on your NVIDIA GPU | cuRobo plans the six axes on the same GPU. |
+| Inspect an editor camera or viewport | Cosmos or Codex | The node returns text for subsequent workflow steps. |
 
 ## Try a pick in English
 
-Extract the ZIP first. On Windows, double-click **Iniciar Physical AI.cmd**. You can also start the server with Node.js 24 from the EasyTwin directory using `node server/start-physical.mjs --no-browser`. Keep the console open and go to [Mixed 50](http://127.0.0.1:4288/physical.html?demo=mezcla&lang=en). Use the language selector to switch between English and Spanish.
+1. Choose **Add → Panda → 50 mixed parts → Add Panda**. The workflow opens under the viewport. The default prompt asks for the blue frame closest to the image center. [Pick by shape](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas&lang=en) looks for rings among 20 parts of the same color. [Pick by color](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color&lang=en) looks for blue cubes among five blocks.
+2. Click **Run one step** to reach the observation pose, then again to take a 640 × 480 photo with the simulated D405 wrist camera. Open **Panda · Analyze with AI** to edit the prompt and choose an engine. **Apply** saves changes.
+3. Keep `engine` set to `local` for offline pixel filtering. For Codex, select `codex`, click **Apply** and **Connect Codex**, then approve the connection. Editing a node resets the current run. Step through the updated workflow from the start.
+4. After analysis, compare the numbered detections with the answer. **Panda · Plan motion** selects the first returned target, estimates the wrist angle from its silhouette and checks reach. Inspect the path before **Pick** and **Place**. The `slot` parameter accepts 1–3 or 0 for automatic selection.
+5. Under **Properties → Panda · Physical AI**, use **Shuffle parts**, **Reset Panda** or **Open Panda workflow**. Run the workflow again and compare the selected part and yaw. To try a different bin type, add another Panda and select it before running.
 
-1. Click **Shuffle parts**. Inspect the bin from above and check the wrist camera on the right.
-2. Select **Codex** with an active sign-in, or **Local vision** for offline pixel filtering. Choose **Blue frames** to ask for the frame closest to the center.
-3. Click **Step** once for each node. After **Take photo**, zoom in on the numbered image. After **Copilot**, compare the highlighted targets with the response. After **Plan motion**, inspect the trajectory, coordinates and yaw. The next steps pick and place the part.
-4. Shuffle again and choose **Run workflow**. The target and required wrist angle depend on the new image. Switch to [By shape](http://127.0.0.1:4288/physical.html?demo=formas&lang=en) for twenty parts of the same color or [By color](http://127.0.0.1:4288/physical.html?demo=color&lang=en) for five large blocks.
+The six commands are `panda.observe`, `panda.capture`, `panda.analyze`, `panda.plan`, `panda.pick` and `panda.place`. The template saves the photo reference in `foto`, the detections in `detection` and the plan in `plan`. For example, use `$detection.found` in a condition and read `$plan.yaw` in degrees. A new arrangement requires a fresh photo.
 
-Click any node to edit it. The side panel edits the first Copilot node. The folder menu lets you import and export workflows, lift without placing, inspect only or sort three parts with three independent queries. Templates replace the current workflow. The browser remembers edits per demo. Changing language reloads the scene. The gallery holds up to 20 photos until reload, so download any images you want to keep.
+## Run FANUC R03 locally from the web
 
-## Choose a model
+1. On the Windows GPU computer, follow [the one-time engine setup](../tools/physical-ai/README.md) and register **Instalar conector Codex.cmd** from the same updated project folder. R03 requires no Codex account or credits.
+2. Start from [Line 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) or center the view on free floor space in your scene and choose **Add → AI robot (FANUC)**. The added station includes the wrist camera, conveyor, carton and pallet. Keep its original scale.
+3. Click **Connect GPU**. Approve only the Easy Twin connection you just requested in the browser and Windows. Once connected, choose an initial carton angle, such as +18°, and click **Run** or **Step**. You can also launch **Iniciar R03 local.cmd** for the local editor.
+4. In **Robot**, review the photo, prompt, response and timings. Cosmos locates the carton in the RGB image. Simulated depth and calibration provide a metric pose. cuRobo receives that pose, the robot configuration and the modeled obstacles. **Monitor** shows the planned path in yellow and the actual tool path in turquoise.
+5. Choose **Workflow** in the added station or **Line 07** in Nova Cola. The template checks `$detection.found` before planning. A failed detection stops the pick. After placement, click **Repeat test** in the new station or **Resume line** in the factory.
 
-Open **Model settings** next to the Copilot selector. **Codex** uses your local sign-in and the default model unless you enter another ID. For **NVIDIA Cosmos**, select a local NIM preset or the NVIDIA catalog. You need a running service and, where required, an API key. For **Other server**, supply the base URL of a vision-capable Chat Completions endpoint. Use HTTPS for remote providers. Local HTTP works on localhost or 127.0.0.1.
+For the R03 session, **Disconnect GPU** or closing R03 revokes access. Authorization expires after 30 minutes of inactivity. Verify the project path under the shared GitHub Pages origin. See [connector permissions and setup in English](CODEX-WEB.md#english).
 
-Use **List models** or enter the precise model ID, then **Save and use**. Provider configuration lives in the server process. Exported workflows contain prompts and model references and exclude keys and endpoint URLs. Check the recipient under the prompt before running. Each inference sends a numbered JPEG and instructions to the chosen provider and may count toward your usage. Mixed 50 includes close-ups in the same JPEG. The model must return JSON with a short `answer` and an ordered array of integer `ids`. The built-in prompt describes the format. Local vision uses simple shape, color and location filters without AI.
+Built on NVIDIA Cosmos.
 
-## How the workflow works
+## Inspect any camera in a workflow
 
-| Node | Output or action |
+Choose **Add → Camera** and select the camera, or use the current viewport. Open **Workflows → … → Camera and vision**. The template contains two nodes.
+
+| Node | Settings and result |
 | --- | --- |
-| Move robot | Moves the simulated tool center to a specified position in the robot base frame. |
-| Take photo | Captures the virtual D405 view at 640 × 480 and stores a reference in `$foto.handle`. |
-| Copilot | Resolves numbered parts selected by the model to measured targets in `$vision`. |
-| Plan motion | Selects the requested result by rank, calculates the approach and wrist angle, checks reach and stores `$plan`. |
-| Pick part | Follows the plan, closes the fingers and lifts the selected part. |
-| Place part | Aligns the part with a free or specified slot in the three-position tray. |
+| **Take photo** (`camera.capture`) | Set `id` to a scene camera or leave it empty to use the selected camera or current view. The optional vertical `fov` is 1–90°. The template saves `$foto.handle`, `$foto.camera` and `$foto.frame`. |
+| **Analyze photo with AI** (`camera.analyze`) | Keep `handle` set to `$foto.handle`. Edit the prompt (1–500 characters) and choose `cosmos` or `codex` in `model`. Later steps can read `$vision.response`, `$vision.model` and `$vision.elapsedMs`. |
 
-The frame is segmented from pixels. Camera projection and known part heights give metric coordinates. Mixed 50 estimates orientation from silhouette fits. Plan motion uses inverse kinematics and checks the scene revision. It stops on an empty target list or an unreachable path. A result rank of 1 means the first returned target, regardless of the number printed on that part.
+On the website, click **Connect GPU** for local Cosmos or **Connect Codex** for Codex. The [Windows connector](CODEX-WEB.md#english) uses your Codex sign-in only for Codex requests. Codex may send the photo and prompt to a remote service and use account quota. The Panda workflow sends a numbered image for the selected parts task. Check the prompt and provider before running. Vision nodes use still images. The camera template analyzes the latest editor photo, so capture again if the photo has changed.
 
-This is a kinematic simulation with a single layer of parts, a simulated grasp and a known support plane. It does not simulate full contact forces or collision planning for stacked objects and has no hardware control. See [SimReady asset provenance](../assets/nvidia/NOTICE.md). The editor at [Easy Twin](http://127.0.0.1:4288/index.html?lang=en) also supports scene cameras and `camera.capture`. The robot workflow nodes are specific to Physical AI. Some specialized editor content remains in Spanish.
+**Run one step** opens its result. Click the **eye** on a completed node or use **Results** and the arrows to revisit earlier steps. A capture shows the image. An analysis shows the prompt, a Markdown response, model and elapsed milliseconds. The inspector retains the latest result per node in memory with a shared 12 MiB image budget. Completing the first step of another run, loading a graph or changing its commands clears the inspector. Download the workflow to keep its instructions and parameters. The photos are excluded.
 
-The included MP4 records the three workflows. Current vision nodes send still images. For video input, see the NVIDIA references for [Cosmos Reason 2](https://huggingface.co/nvidia/Cosmos-Reason2-8B) and [Cosmos 3 Reasoner](https://docs.nvidia.com/nim/vision-language-models/1.7.0/examples/cosmos-reason3/api.html).
+## Simulation and saved scenes
+
+Panda uses a calibrated camera, a known support plane and a single layer of parts. It simulates grasping and uses inverse kinematics. R03 plans against the obstacles modeled for its station. Adding nearby scene objects does not automatically include them in the plan. Neither workflow controls hardware. See [SimReady asset provenance](../assets/nvidia/NOTICE.md).
+
+Easy Twin saves station transforms and configuration markers on USD `Xform` prims. On reopening, it reconstructs the FANUC station, the Panda bin type and any deformable bodies. The markers do not contain a baked animation or the randomized part poses. Other USD viewers need support for these custom attributes to rebuild the components.
+
+For a separate physics exercise in the same editor, try the [deformable ball](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en) or [rubber bumper](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper&lang=en). Choose **Physics → Soft bodies**, adjust falling mass, height, stiffness and damping, then click **Drop**. **Pin curve** lets you compare compression, force or dissipated energy after a change. Choose **Workflows → … → Impact test** with a soft body selected to repeat the test and inspect each step. Without a selected soft body, the template adds a new bumper on each run. The three-second test models axial contact on a local plane. Material presets are illustrative.
+
+## Additional providers in the original demo
+
+The original Panda demo remains available through **Iniciar Physical AI.cmd** in a local checkout. Its **Model settings** support a running NVIDIA NIM service or a vision-capable Chat Completions endpoint. Enter the endpoint and model ID, supply a key if required and check the recipient before running. These provider settings belong to that local demo. The main editor offers the choices in the table above.
 
 ## Development
 

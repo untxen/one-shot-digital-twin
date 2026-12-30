@@ -3,6 +3,7 @@ import {buildUSDScene} from '@openusd-wasm/three-loader'
 import {unzipSync,strFromU8} from 'fflate'
 import {readLight} from '../rendering/lighting.js'
 import {installCurtain} from '../physics/curtain.js'
+import {readSoft} from '../physics/soft/config.js'
 import {tankOptics} from '../physics/fluids/water-optics.js'
 import {installCables} from '../robots/cables.js'
 import {boxFields,conveyorFields,restoreBox,restoreConveyor} from '../factory/logistics/conveyor.js'
@@ -60,6 +61,14 @@ function unpack(source){
  return {files,path}
 }
 function body(mode='fixed',mass=1){return {mode,shape:'box',mass:mass>0?mass:1,friction:.5,bounce:.05}}
+function restoreMarkers(o,softBody,station,cell){
+ const u=o.userData
+ if(u.kind!=='Xform')return
+ const soft=readSoft(softBody)
+ if(soft){u.softBody=soft;u.softOriginal=JSON.stringify(soft)}
+ if(station===true){u.aiStation={version:1};u.stationOriginal=true}
+ if(['mezcla','formas','color'].includes(cell)){u.pandaCell={mode:cell};u.pandaOriginal=cell}
+}
 function joint(j,lookup){
  const rotation=a=>a&&[a[1],a[2],a[3],a[0]]
  return {a:lookup(j.body0)?.uuid||'',b:lookup(j.body1)?.uuid||'',type:j.jointType,enabled:j.enabled!==false,axis:j.axis||'X',min:Number.isFinite(j.lowerLimit)?j.lowerLimit:-180,max:Number.isFinite(j.upperLimit)?j.upperLimit:180,pos0:j.localPos0||[0,0,0],pos1:j.localPos1||[0,0,0],rot0:rotation(j.localRot0),rot1:rotation(j.localRot1),drive:!!j.drive,target:j.drive?.targetPosition??0,stiffness:j.drive?.stiffness,damping:j.drive?.damping,contact:!!j.collisionEnabled,
@@ -149,6 +158,7 @@ export function nativeScene(data,source,variants){
  for(const p of data.view.prims){
   const o=obj(p.path)
   o.userData={orig:p.path,kind:p.typeName||'Xform',label:p.label,apis:p.apis}
+  restoreMarkers(o,p.softBody,p.aiStation,p.pandaCell)
   const light=index.lightsByPath.get(p.path)
   if(light){
    o.userData.light=readLight(light)
@@ -226,7 +236,13 @@ async function basicScene(source){
    else{
     const txt=texts[name]=strFromU8(v)
     if(!txt.trimStart().startsWith('#usda'))throw Error('El archivo no contiene una cabecera USDA o USDC válida.')
-    assets[name]=new USDAParser().parseData(txt.replace(/^(\s*)over\s+"/gm,'$1def "'))
+    // THREE treats "custom" as the type and prefixes the property name with
+    // "int"/"string". Keep these paths identical to USDC for layer overrides.
+    const compatible=txt.replace(/^(\s*)over\s+"/gm,'$1def "')
+     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
+     // Preserve deactivation metadata that THREE otherwise drops from overs.
+     .replace(/^([ \t]*)active([ \t]*=[ \t]*(?:true|false)\b)/gm,'$1bool _axisMetadata:active$2')
+    assets[name]=new USDAParser().parseData(compatible)
    }
   }catch(e){if(name===path)throw e;warnings.push('No se pudo interpretar '+name)}
  }
@@ -248,9 +264,11 @@ async function basicScene(source){
  root.rotation.set(0,0,0);root.scale.setScalar(1)
  const info=specsByPath['/']?.fields||{},index=new Map()
  function mark(o,p){
-  for(const c of o.children){
+  for(const c of [...o.children]){
    const k=p+'/'+c.name
    const sp=specsByPath[k]?.fields||{}
+   const active=specsByPath[k+'._axisMetadata:active']?.fields.default??sp.active
+   if(active===false||active==='false'){o.remove(c);continue}
    if(c.isBone)continue
    c.userData={orig:k,kind:sp.typeName||'Xform'}
    index.set(k,c);mark(c,k)
@@ -260,6 +278,7 @@ async function basicScene(source){
  for(const [p,o] of index){
   const meta=specsByPath[p]?.fields
   const get=n=>specsByPath[p+'.'+n]?.fields?.default
+  restoreMarkers(o,get('easyTwin:softBody'),get('easyTwin:fanucStation')===1,get('easyTwin:pandaCell'))
   // USDComposer ignores application-suffixed static matrix ops. Without
   // this, a saved load, its belt and every stop all reopen at the origin.
   const order=meta?.xformOpOrder??get('xformOpOrder')

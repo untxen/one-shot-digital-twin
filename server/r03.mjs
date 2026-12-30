@@ -23,7 +23,8 @@ function valid(op,v){
  if(!object(v))return false
  if(op==='status')return Object.keys(v).length===0
  if(op==='vision'){
-  if(!only(v,['image','prompt'])||typeof v.image!=='string'||typeof v.prompt!=='string'||
+  if(!only(v,['image','prompt','task'])||(Object.hasOwn(v,'task')&&v.task!=='describe')||
+     typeof v.image!=='string'||typeof v.prompt!=='string'||
      !v.prompt.trim()||v.prompt.length>500||v.prompt.includes('<|')||v.prompt.includes('|>'))return false
   const prefix=/^data:image\/(?:png|jpeg);base64,/.exec(v.image)
   if(!prefix)return false

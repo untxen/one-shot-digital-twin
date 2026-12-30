@@ -100,7 +100,10 @@ export function makeArm(rootGLB, precision = false) {
     joints.forEach((joint, i) => { joint.rotation.z = q[i] })
     left.position.y = opening / 2
     right.position.y = -opening / 2
-    return tcp.getWorldPosition(actual).distanceTo(target.set(x, y, z))
+    // The IK target is specified relative to this robot's base in metres.
+    tcp.getWorldPosition(actual)
+    if (rootGLB.parent) rootGLB.parent.worldToLocal(actual)
+    return actual.distanceTo(target.set(x, y, z))
   }
   const canReach=(x,y,z,opening,yaw=0)=>Number.isFinite(opening)&&opening>=0&&opening<=.08&&
     z>=(precision ? .008 : .010)&&!!inverse(x,y,z,yaw,gripCenter)

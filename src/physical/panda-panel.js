@@ -1,0 +1,237 @@
+import * as T from 'three'
+import {interpolate} from '../copilot/commands.js'
+import {assertCodexAccess} from './camera-analysis.js'
+import {rememberStep} from './step-details.js'
+import {placeCell} from './station-panel.js'
+
+export const pandaModes=[['mezcla','Mezcla de 50 piezas'],['formas','Piezas por forma'],['color','Piezas por color']]
+const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
+const load=async(view,mode)=>(await import('./cell.js')).createPandaCell(view,mode)
+const unavailable=()=>Error(tr('Selecciona el Panda en el árbol de la escena.','Select the Panda in the scene tree.'))
+const running=()=>Error(tr('Detén antes el flujo.','Stop the workflow first.'))
+const modeOf=o=>o?.userData.pandaCell?.mode
+
+// Each stage marker owns its own workcell, camera, measurements and plan.
+// Only the mode and transform persist. Reopening a project rebuilds the rig.
+export function mountPandas({$,view,doc,objects,selected,select,add,blocked,notice,prepare,flow,create=load}){
+ const bank=new Map(),root=view.pandaRoot=new T.Group()
+ // Flow keeps one AbortSignal across all its steps, including manual pauses.
+ // Bind that run to the live cell, not a UUID that undo can recreate.
+ const runs=new WeakMap()
+ root.name='Panda';view.scene.add(root)
+ let adding=false,active,lastMode
+ function clear(e){
+  e.photo=e.vision=e.plan=null
+  e.cell?.clearPlan()
+ }
+ function track(e){
+  if(!e.cell)return
+  const {marker,anchor}=e
+  marker.updateWorldMatrix(true,false)
+  let visible=true
+  for(let o=marker;o;o=o.parent)if(!o.visible){visible=false;break}
+  if(anchor.visible===visible&&anchor.matrix.equals(marker.matrixWorld))return
+  e.controller?.abort()
+  clear(e)
+  anchor.visible=visible;anchor.matrix.copy(marker.matrixWorld)
+  anchor.updateMatrixWorld(true)
+  e.feed=null;view.invalidate()
+ }
+ function attach(e,cell){
+  e.cell=cell
+  e.anchor=new T.Group();e.anchor.matrixAutoUpdate=false
+  e.anchor.add(cell.root);root.add(e.anchor)
+  track(e)
+  e.anchor.updateMatrixWorld(true)
+  view.invalidate()
+ }
+ function remove(e){
+  e.controller?.abort()
+  e.anchor?.removeFromParent()
+  e.cell?.dispose();bank.delete(e.marker)
+ }
+ function reset(){
+  for(const e of bank.values())remove(e)
+  lastMode=null
+ }
+ function restore(marker){
+  const e={marker,mode:modeOf(marker)}
+  bank.set(marker,e)
+  e.pending=create(view,e.mode).then(cell=>{
+   if(bank.get(marker)!==e)return cell.dispose()
+   attach(e,cell)
+  }).catch(error=>{
+   if(bank.get(marker)!==e)return
+   e.error=error;notice(error.message)
+  })
+ }
+ function refresh(){
+  const map=objects()
+  for(const e of bank.values()){
+   if(map.get(e.marker.uuid)!==e.marker||modeOf(e.marker)!==e.mode)remove(e)
+   else track(e)
+  }
+  for(const o of map.values())if(modeOf(o)&&!bank.has(o))restore(o)
+ }
+ async function ready(bound){
+  const selection=selected()
+  const marker=modeOf(selection)?selection:bound?.marker||(bank.size===1?bank.keys().next().value:null)
+  if(bound&&bank.get(marker)!==bound)
+   throw Error(tr('Ha cambiado el Panda. Selecciona la célula y vuelve a iniciar el flujo.','The Panda changed. Select the workcell and restart the workflow.'))
+  if(!marker)throw unavailable()
+  if(bank.get(marker)?.error)restore(marker)
+  const e=bank.get(marker)
+  if(!e)throw unavailable()
+  await e.pending
+  if(e.error)throw e.error
+  if(!e.cell||bank.get(marker)!==e||selected()!==selection)throw unavailable()
+  track(e)
+  if(!e.anchor.visible)throw unavailable()
+  return e
+ }
+ function focus(marker=selected()){
+  if(!bank.has(marker))return
+  if(view.camera.isOrthographicCamera){view.setCamera('perspective');$('#vname').textContent='Perspectiva'}
+  const c=view.camera,span=Math.max(1,1.42/c.aspect)/doc().unit
+  const target=marker.localToWorld(new T.Vector3(.22,0,.24))
+  const dir=new T.Vector3(.74,-1.45,.84).transformDirection(marker.matrixWorld)
+  c.zoom=1;c.near=.002*span;c.far=Math.max(c.far,span*100)
+  c.position.copy(target).addScaledVector(dir,.58*span/Math.tan(T.MathUtils.degToRad(c.fov/2)))
+  view.orbit.target.copy(target);c.updateProjectionMatrix();view.orbit.update();view.invalidate()
+ }
+ function show(e,fresh){
+  select(e.marker);view.setTool('select')
+  const graph=flow.action('get').graph
+  if(fresh||(lastMode&&lastMode!==e.mode)||!graph.nodes.some(n=>n.command.startsWith('panda.')))flow.action('panda',{mode:e.mode})
+  else flow.open()
+  lastMode=e.mode
+  requestAnimationFrame(()=>{if(selected()===e.marker)focus(e.marker)})
+ }
+ async function open(mode){
+  if(active||adding||flow.status().running)throw running()
+  prepare()
+  if(!mode)return show(await ready(),false)
+  if(!pandaModes.some(([key])=>mode===key))throw unavailable()
+  const scene=doc(),marker=new T.Group(),e={marker,mode}
+  marker.name='Panda_'+mode;marker.userData.pandaCell={mode}
+  placeCell(marker,scene,view,new T.Box3(new T.Vector3(-.5,-.65,.045),new T.Vector3(.96,.65,1.65)))
+  marker.position.addScaledVector(view.up,.395/scene.unit)
+  adding=true
+  try{
+   const cell=await create(view,mode)
+   if(scene!==doc()||blocked()||flow.status().running){cell.dispose();throw unavailable()}
+   bank.set(marker,e)
+   try{attach(e,cell);add(marker)}catch(error){remove(e);throw error}
+   show(e,true)
+  }finally{adding=false}
+ }
+ async function restart(shuffle){
+  if(active||flow.status().running)throw running()
+  prepare()
+  const e=await ready()
+  if(flow.status().next)flow.action('stop')
+  clear(e);e.cell.reset(shuffle)
+ }
+ function pick(){
+  let selected=null
+  for(const e of bank.values()){
+   if(!e.anchor?.visible)continue
+   const meshes=[]
+   e.anchor.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+   const hit=view.ray.intersectObjects(meshes,false)[0]
+   if(hit&&hit.distance<(view.pickedFace?.distance??Infinity)){
+    view.pickedFace=hit;selected=e.marker
+   }
+  }
+  return selected
+ }
+ function tick(now){
+  for(const e of bank.values())track(e)
+  const e=bank.get(selected())
+  if(!e?.cell||!e.anchor.visible)return
+  const feed=$('#pandaFeed'),photo=$('#pandaPhoto')
+  if(!feed||!photo)return
+  const image=e.vision?.marked||e.photo?.image
+  if(e.preview!==feed||e.image!==image){
+   e.preview=feed;e.image=image
+   photo.hidden=!image;feed.hidden=!!image
+   if(image)photo.src=image
+   else photo.removeAttribute('src')
+  }
+  if(image)return
+  // The main viewer owns the sole animation loop. Read back only a visible,
+  // changed wrist view, and avoid competing with software rendering.
+  if(!feed.clientWidth||(e.feed===feed&&(!e.cell.pending||now<e.next)))return
+  e.feed=feed;e.next=now+(view.software?900:160)
+  try{feed.getContext('2d').drawImage(e.cell.preview(),0,0,feed.width,feed.height)}
+  catch(error){e.next=Infinity;notice(error.message)}
+ }
+ async function command(name,p={},external){
+  external?.throwIfAborted()
+  if(name==='observe')prepare()
+  const e=await ready(runs.get(external)),{cell}=e
+  if(active||blocked())throw running()
+  const scale=e.marker.getWorldScale(new T.Vector3()).multiplyScalar(doc().unit)
+  if(scale.distanceTo(new T.Vector3(1,1,1))>.0001)throw Error(tr('Restaura la escala original del Panda.','Restore the original Panda scale.'))
+  const controller=e.controller=new AbortController()
+  const signal=external?AbortSignal.any([controller.signal,external]):controller.signal
+  active=e
+  try{
+   signal.throwIfAborted()
+   if(external)runs.set(external,e)
+   const robot=e.marker.userData.label||e.marker.name
+   if(name==='observe'){
+    clear(e)
+    if(flow.status().running){
+     const slots=flow.action('get').graph.nodes.filter(n=>n.command==='panda.place').map(n=>n.params.slot).filter(Number.isInteger)
+     cell.checkSlots(slots)
+    }
+    const position=[.345,0,.32]
+    await cell.move(position,1,signal)
+    return {robot,position,mode:e.mode}
+   }
+   if(name==='capture'){
+    clear(e)
+    const photo=await cell.photo()
+    signal.throwIfAborted();e.photo=photo
+    return rememberStep({robot,camera:'D405',width:640,height:480,id:photo.id},{image:photo.image})
+   }
+   if(name==='analyze'){
+    const {prompt,engine='local'}=p
+    if(!e.photo||e.photo.revision!==cell.rev)throw Error(tr('Toma una foto nueva.','Take a new photo.'))
+    e.vision=e.plan=null;cell.clearPlan()
+    if(engine==='codex')assertCodexAccess()
+    else if(engine!=='local')throw Error('Panda · '+engine)
+    const before=performance.now(),vision=await cell.analyze(e.photo,prompt,engine,signal)
+    signal.throwIfAborted();e.vision=vision
+    const {targets,ids,model,answer,marked}=vision,elapsedMs=Math.round(performance.now()-before)
+    return rememberStep({robot,found:!!targets.length,ids,targets,model,elapsedMs},{image:marked,model,prompt,response:answer,elapsedMs})
+   }
+   if(name==='plan'){
+    const target=e.vision?.targets[0]
+    if(!target)throw Error(tr('No hay una pieza seleccionada. Revisa el análisis.','No part selected. Check the analysis.'))
+    const plan=cell.plan(target,.17,e.vision.revision)
+    await interpolate(.65,()=>{},signal)
+    e.plan=plan
+    return {robot,id:target.id,pick:[target.x,target.y,target.z],yaw:T.MathUtils.radToDeg(plan.yaw)}
+   }
+   if(name==='pick'){
+    if(!e.plan)throw Error(tr('Calcula el movimiento antes de recoger la pieza.','Plan the motion before picking the part.'))
+    const {plan}=e
+    e.photo=e.vision=e.plan=null
+    await cell.pick(plan,.18,signal)
+    return {robot,id:plan.target.id,held:cell.held}
+   }
+   if(name==='place'){
+    if(!Number.isInteger(p.slot)||p.slot<0||p.slot>3)throw Error(tr('Elige un hueco de la bandeja.','Choose a tray slot.'))
+    const slot=await cell.place(p.slot,signal)
+    return {robot,slot,deposited:true,count:cell.count}
+   }
+   throw Error('panda.'+name)
+  }catch(error){
+   if(signal.aborted)clear(e)
+   throw error
+  }finally{e.controller=null;active=null}
+ }
+ return {open,focus,restart,pick,refresh,reset,tick,command,get available(){return bank.size>0}}
+}

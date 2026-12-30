@@ -1,4 +1,7 @@
 import {createR03Rig} from './r03-rig.js'
+import {rememberStep} from './step-details.js'
+import {analyzePhoto} from './camera-analysis.js'
+import {showMarkdown} from '../copilot/markdown.js'
 import {webCodex,createWebGPU} from '../copilot/web-codex.js'
 
 const names=['prepare','capture','analyze','plan','pick','place']
@@ -55,11 +58,12 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  let rig,owner,mode='robot',status,probe,checking,controller,op='',reason='',phase='',next=0,inspect=0
  let gpu
  const requestGPU=(op,data,signal)=>gpu?gpu.request(op,data,signal):localGPU(op,data,signal)
- let captured,detection,target,plan,attempts=0,split=0,planMs=0,showPath=true,failed=false
+ let captured,detection,target,plan,attempts=0,split=0,planMs=0,showPath=true,failed=false,analysis,firstPhoto
  const act=(id,g,text,disabled=false,cls='')=>`<button type="button" class="${cls}" data-r="${id}" ${disabled?'disabled':''} title="${esc(text)}" aria-label="${esc(text)}">${icon(g,15)}<span>${esc(text)}</span></button>`
  function photo(){
-  const b=detection?.found&&detection.bbox
-  return captured?`<div class="r03Photo"><img alt="R03 · RGB" src="${captured.image}">${b?`<i style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"><span>${tr('Caja','Box')} 01</span></i>`:''}</div>`:
+  const b=inspect!==1&&detection?.found&&detection.bbox
+  const frame=inspect===1&&firstPhoto?firstPhoto:captured
+  return frame?`<div class="r03Photo"><img alt="R03 · RGB" src="${frame.image}">${b?`<i style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"><span>${tr('Caja','Box')} 01</span></i>`:''}</div>`:
    `<div class="r03Photo waiting">${icon('Camera',25)}${tr('Cámara de muñeca','Wrist camera')} · RGB-D</div>`
  }
  function message(){
@@ -88,13 +92,15 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
   const coords=target?row('X / Y / Z · mm',target.pick.map(x=>Math.round(x*1000)).join(' / '))+row(tr('Giro','Yaw'),target.yaw.toFixed(1)+'°'):''
   const facts=(detection?row('Cosmos',detection.elapsedMs+' ms'):'')+coords+(ready?row('cuRobo',planMs+' ms')+row(tr('Trayectoria','Path'),plan.steps.length+' · '+fps.toFixed(2)+' s'):'')
   const controls=act('path','Route',showPath&&ready?tr('Ocultar ruta','Hide path'):tr('Ver ruta','Show path'),!ready)
-  const resume=next===6?act('resume','Play',tr('Reanudar línea','Resume line'),working,'accent'):''
+  const portable=owner?.doc?.station
+  const resume=next===6?(portable?act('reset','RotateCcw',tr('Repetir ensayo','Repeat test'),working,'accent'):act('resume','Play',tr('Reanudar línea','Resume line'),working,'accent')):''
   const statusLine=(name,ok)=>`<span class="${ok?'yes':status?'no':''}">${icon(ok?'CircleCheck':status?'CircleAlert':'Clock3',13)} ${name}</span>`
   panel.innerHTML=`<div class="r03Head">${icon('ScanEye',17)} R03 · Physical AI ${act('close','X',tr('Cerrar','Close'),false,'r03Icon')}</div>
    <div class="r03Scroll">
     <div class="r03Sub">FANUC M-710iC/50E · CV-03</div>
     <div class="r03PhotoBar">${tr('Cámara de muñeca','Wrist camera')} <small>${captured?captured.width+' × '+captured.height:'RGB-D'}</small></div>
     ${photo()}${state}
+    ${analysis&&inspect!==1?`<details class="r03Answer" ${inspect===2||next===3?'open':''}><summary>${tr('Resultado de la IA','AI result')} · ${analysis.elapsedMs} ms</summary><b>${esc(analysis.model)}</b><small>Prompt</small><p>${esc(analysis.prompt)}</p><small>${tr('Respuesta','Response')}</small><div class="r03Reply"></div></details>`:''}
     <div class="r03Details">${facts}</div>
     ${ready?`<div class="r03Key"><span>${tr('Plan','Plan')}</span><span>${tr('Recorrido','Actual path')}</span></div>`:''}
     <div class="r03Config">
@@ -110,10 +116,12 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
     ${warning?`<div class="r03Warning">${esc(localError({message:warning}))}</div>`:''}
     <small class="r03Credit">Built on NVIDIA Cosmos · ${tr('Solo simulación','Simulation only')}</small>
    </div>`
+  const reply=panel.querySelector('.r03Reply')
+  if(reply)showMarkdown(reply,analysis.response)
   pop.hidden=mode!=='floor'&&innerWidth>850
   pop.innerHTML=`<div class="r03Head">${icon('Camera',15)} R03 · CV-03 ${act('close','X',tr('Cerrar','Close'),false,'r03Icon')}</div>${photo()}${state}${coords}`
   dock.innerHTML=`<div class="r03Bar">
-    <div class="r03Tabs">${[['robot','Bot',tr('Robot','Robot')],['line','Workflow',tr('Línea 07','Line 07')],['floor','Box',tr('Supervisión','Monitor')]].map(([m,g,title])=>act(m,g,title,false,m===mode?'selected':'')).join('')}</div>
+    <div class="r03Tabs">${[['robot','Bot',tr('Robot','Robot')],['line','Workflow',portable?tr('Flujo','Workflow'):tr('Línea 07','Line 07')],['floor','Box',tr('Supervisión','Monitor')]].map(([m,g,title])=>act(m,g,title,false,m===mode?'selected':'')).join('')}</div>
     <div class="grow"></div>${controls}${act('reset','RotateCcw',tr('Reiniciar','Reset'),working,'r03Icon')}
     ${resume||(working?act('stop','Square',tr('Detener','Stop'),false,'danger'):
       act('step','StepForward',tr('Paso a paso','Step'),runDisabled||offline&&next>=2&&!ready)+
@@ -156,7 +164,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  }
  function clear(){
   next=0;inspect=0;attempts=0;phase=reason=op='';failed=false
-  captured=detection=target=plan=null
+  captured=detection=target=plan=analysis=firstPhoto=null
  }
  function close(restore=true){
   if(!rig)return
@@ -194,16 +202,16 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  }
  const check=signal=>{if(signal.aborted||!rig)throw new DOMException('R03','AbortError')}
  function take(){
-  detection=target=plan=null
+  detection=target=plan=analysis=null
   captured=rig.capture();attempts++
-  return {width:captured.width,height:captured.height,attempts}
+  return rememberStep({width:captured.width,height:captured.height,attempts},{image:captured.image})
  }
  async function perform(i,p,signal){
   check(signal)
   if(i!==next)throw Error(tr('Orden de nodos incorrecto. Reinicia R03.','Invalid step order. Reset R03.'))
   op=names[i];inspect=i;phase=reason='';draw()
   let result
-  if(i===1)result=take()
+  if(i===1){result=take();firstPhoto=captured}
   if(i===2){
    op='vision';draw()
    await probe;check(signal)
@@ -211,17 +219,19 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    let fail
    for(let j=0;j<((p.retry??config.retry)?2:1);j++){
     if(j)take()
-    const {data}=await requestGPU('vision',{image:captured.image,prompt},signal)
+    const {data,ms}=await requestGPU('vision',{image:captured.image,prompt},signal)
     check(signal);detection=data
+    analysis={image:captured.image,prompt,model:data.model||'Cosmos Reason2 2B',elapsedMs:data.elapsedMs??ms,
+     response:data.response??JSON.stringify({found:data.found,bbox:data.bbox}),attempts}
     if(data.found){
      try{target=rig.locate(data);break}catch(e){fail=e.message}
     }
    }
    if(!target){
     reason=fail||tr('Sin detección. CV-03 detenida.','No detection. CV-03 stopped.')
-    next=1;return {found:false,attempts}
+    next=1;return rememberStep({found:false,attempts,model:analysis.model,elapsedMs:analysis.elapsedMs},analysis)
    }
-   result={found:true,attempts,...target,model:detection.model,bbox:detection.bbox}
+   result=rememberStep({found:true,attempts,...target,model:detection.model,bbox:detection.bbox,elapsedMs:analysis.elapsedMs},analysis)
   }
   if(i===3){
    const reply=await requestGPU('plan',rig.request(target),signal)
@@ -265,6 +275,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  }
  async function resume(){
   if(next!==6||!rig||controller)throw Error(tr('Confirma el depósito antes de reanudar.','Confirm placement before resuming.'))
+  if(!owner.resume)return reset()
   const handoff=owner.resume
   close(false)
   await handoff()
@@ -275,7 +286,8 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    if(!rig)open($('#flow').hidden?'robot':'line',true)
    else reset()
    if(name==='prepare')return {robot:'R03',conveyor:'CV-03',ready:true}
-   return run(5,p,signal)
+   const result=await run(5,p,signal)
+   return analysis?rememberStep(result,analysis):result
   }
   const i=names.indexOf(name)
   if(i!==next||!rig||i<1)throw Error(tr('Inicia el flujo con R03 · Esperar caja.','Start with R03 · Wait for box.'))
@@ -298,7 +310,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    else if(k.startsWith('node-')){
     const i=Number(k.slice(5))
     if(i===next)await run(next)
-    else if(i===2){switchMode('robot');$('#r03Prompt')?.focus()}
+    else if(i===2||i===1){inspect=i;switchMode('robot');panel.querySelector('.r03Scroll').scrollTop=0}
     else if(i===3&&plan){showPath=!showPath;rig.showPath(showPath);draw()}
     else {inspect=i;draw()}
    }
@@ -308,7 +320,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  panel.addEventListener('input',e=>{
   if(e.target.id==='r03Prompt'){
    config.prompt=e.target.value
-   if(next===3){target=detection=null;next=inspect=2}
+   if(next===3){target=detection=analysis=null;next=inspect=2}
   }else if(e.target.id==='r03Angle'){
    config.yawDeg=+e.target.value
    if(mode==='line')flow.action('stop')
@@ -320,5 +332,5 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  button.onclick=()=>{try{open()}catch(e){notice(e.message)}}
  document.addEventListener('easy-twin-language',draw)
  window.addEventListener('resize',()=>{if(rig)pop.hidden=mode!=='floor'&&innerWidth>850})
- return {open,close,command,get active(){return !!rig}}
+ return {open,close,command,analyzePhoto,get active(){return !!rig}}
 }

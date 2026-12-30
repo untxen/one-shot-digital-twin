@@ -1,0 +1,27 @@
+#flow .flowWorkspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
+#board{min-width:0}
+#flowResults{flex:none;color:#91dec3}
+#flowResults[aria-expanded=true]{background:#85e6ce16}
+#flow .node:has(.flowEye)>small{padding-right:25px}
+#flow .node .flowEye{position:absolute;bottom:8px;right:9px;width:25px;height:24px;padding:0;background:#85e6ce16}
+#flow .flowEye svg{color:#91dec3}
+#flow .flowEye:hover,#flow .flowEye[aria-pressed=true]{background:#92e4c9}
+#flow .flowEye:is(:hover,[aria-pressed=true]) svg{color:#17322d}
+#flowResult{display:flex;flex-direction:column;flex:none;width:clamp(246px,36%,370px);min-height:0;container-type:size;background:#202127;border-left:1px solid #393b45;font-size:12px}
+#flowResult .resultBar{display:flex;align-items:center;gap:2px;flex:none;padding:4px 6px 4px 12px;border-bottom:1px solid #34353d}
+#flowResult .resultBar strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#flowResult .resultBar button{width:24px;height:25px;flex:none;padding:0}
+#flowResult .resultBody{overflow:auto;overscroll-behavior:contain;min-height:0;padding:10px 12px 14px;line-height:1.5;overflow-wrap:anywhere;user-select:text}
+#flowResult .resultBody:focus-visible{outline:1px solid #8ad8bf;outline-offset:-1px}
+#flowResult .resultMeta{display:flex;align-items:baseline;gap:8px;justify-content:space-between;margin-bottom:8px;font-weight:550;color:#9be0ca}
+#flowResult .resultMeta b{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500;color:#ffc090}
+#flowResult .resultLabel{margin:10px 0 3px;color:#acb3c5;font-size:11px;font-weight:570}
+#flowResult .resultPrompt{white-space:pre-wrap}
+#flowResult img{display:block;width:100%;max-height:max(95px,100cqh - 85px);object-fit:contain;background:#15161a;border-radius:6px;margin-top:8px}
+#flowResult dl{margin:8px 0 0;display:grid;grid-template-columns:fit-content(48%) minmax(0,1fr);gap:4px 10px}
+#flowResult dt{color:#adb3c0}
+#flowResult dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+@container(max-width:540px){
+ #flowResult{position:absolute;inset:0 0 0 auto;z-index:1;width:min(310px,100%);box-shadow:-10px 0 20px #0005}
+ #flowResults span{display:none}
+}

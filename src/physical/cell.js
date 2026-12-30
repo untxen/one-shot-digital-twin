@@ -8,14 +8,13 @@ import {createClamp} from '../physics/clamp.js'
 import {interpolate} from '../copilot/commands.js'
 import {makeArm,graspYaw} from './arm.js'
 import {makeSensor} from './sensor.js'
-import {expose,mm,inZone} from './perception.js'
+import {ask,expose,markPhoto,mm,inZone,validateSelection} from './perception.js'
 import {makeMix} from './mix-bin.js'
-import {shapes,mixed} from './mode.js'
+import {mode as demoMode,workcellMode} from './mode.js'
 import {makeBin} from './bin.js'
 
-const top=mixed ? .018 : shapes ? .032 : .054,open=mixed ? .027 : shapes ? .056 : .08,grip=mixed ? .017 : shapes ? .036 : .054
 const V=T.Vector3, dark='#222832',alu='#9daab6',gun='#47525d'
-const start=[.319,-.048,.307,open,0],slotY=.26,deck=.008
+const slotY=.26,deck=.008
 export const lensAngle=2*Math.atan(1.8/2.9553065)*180/Math.PI
 const homeLayout=[[.335,-.15],[.345,.036],[.429,-.055],[.515,-.16],[.52,.08]]
 const slotX=[.36,.45,.54]
@@ -39,7 +38,7 @@ function surface(w,h,paint,metal=.12){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  return new T.MeshStandardMaterial({map,metalness:metal,roughness:.65})
 }
-function table(group){
+function table(group,colorMode){
  const steel=material(alu,.74,.36),edge=material(gun,.65,.38)
  box(group,.255,0,-.046,.99,.86,.078,edge,.015)
  box(group,.255,0,-.011,.984,.852,.018,steel,.008)
@@ -66,7 +65,7 @@ function table(group){
  }
  box(group,0,0,.005,.264,.252,.01,edge,.005)
  for(const x of [-.112,.112])for(const y of [-.105,.105])bolt(group,x,y,.011,.008)
- const panel=surface(720,888,(ctx,w,h)=>{
+ if(colorMode)box(group,.43,-.055,.0002,.375,.462,.0004,surface(720,888,(ctx,w,h)=>{
   ctx.fillStyle='#adb5bc';ctx.fillRect(0,0,w,h)
   ctx.strokeStyle='#939da6';ctx.lineWidth=1
   for(let i=0;i<20;i++){
@@ -76,8 +75,7 @@ function table(group){
   for(const x of [18,w-18])for(const y of [18,h-18]){
    ctx.beginPath();ctx.moveTo(x,y+(y===18?55:-55));ctx.lineTo(x,y);ctx.lineTo(x+(x===18?55:-55),y);ctx.stroke()
   }
- })
- if(!shapes&&!mixed)box(group,.43,-.055,.0002,.375,.462,.0004,panel)
+ }))
  // Three slots in a single low-sided aluminium receiver.
  box(group,.45,slotY,.004,.306,.16,deck,edge,.003)
  for(const dir of [-1,1]){
@@ -105,7 +103,7 @@ function part(parent,color,name){
  box(g,0,0,.0252,.043,.043,.0036,material(color,0,.68),.0014)
  return g
 }
-function installCamera(arm,model){
+function installCamera(arm,model,mixed){
  const mount=new T.Group();arm.tcp.add(mount)
  mount.position.set(.085,0,.073)
  mount.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new V(0,-1,0),new V(-1,0,0),new V(0,0,-1)))
@@ -120,73 +118,74 @@ function installCamera(arm,model){
  mount.add(camera)
  return camera
 }
-export async function makeCell(host,onPose){
+// One independent rig per marker. The host owns the viewer, document,
+// animation loop, selection and world placement of the returned group.
+export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
+ const {shapes,mixed}=workcellMode(mode)
+ const top=mixed ? .018 : shapes ? .032 : .054,open=mixed ? .027 : shapes ? .056 : .08,grip=mixed ? .017 : shapes ? .036 : .054
+ const start=[.319,-.048,.307,open,0]
  const loader=new GLTFLoader()
  const [{scene:panda},{scene:d405}]=await Promise.all(['panda.glb','d405.glb'].map(file=>loader.loadAsync(file)))
- const view=new Viewer(host,{}),root=new T.Group()
- root.add(panda);table(root)
- const arm=makeArm(panda,mixed),camera=installCamera(arm,d405)
+ const root=new T.Group()
+ root.name='Panda · '+mode
+ root.add(panda);table(root,mode==='color')
+ const arm=makeArm(panda,mixed),camera=installCamera(arm,d405,mixed)
  const bin=mixed?makeMix(root):shapes?makeBin(root):null
  const blocks=bin?.blocks??[part(root,'#095cfa','azul'),part(root,'#f3292e','roja'),part(root,'#ffaa05','amarilla'),part(root,'#02b363','verde'),part(root,'#095cfa','azul')]
- const lighting={...studio('studio'),key:2.05,fill:.75,rim:1.55,environment:.78,ev:-.24}
- arm.pose(...start)
- view.load({root,axis:'Z',unit:1,lighting});view.lock(true)
- view.grid.visible=false;view.floor.position.z=-.4;view.floor.material.opacity=.19
- view.orbit.minDistance=.27;view.orbit.maxDistance=4;view.orbit.maxPolarAngle=Math.PI*.495
- view.key.shadow.normalBias=.0004
- const grid=new T.GridHelper(12,75,0x69717d,0x69717d);grid.rotation.x=Math.PI/2;grid.position.z=-.399
- grid.material.transparent=true;grid.material.opacity=.19;grid.material.depthWrite=false
- view.scene.add(grid)
- const overlay=new T.Group(),route=new T.Group()
- view.sensorOverlay=new T.Group()
- view.sensorOverlay.add(overlay,route)
- view.scene.add(view.sensorOverlay)
- let frustum=false,pending=true,rev=0,pose=start.slice(),layout=bin?.layout??homeLayout,hold,mode='general',seq=0
- const render=makeSensor(view),preview=document.querySelector('#feed')
- const ctx=preview.getContext('2d')
+ root.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
+ const guides=new T.Group(),overlay=new T.Group(),route=new T.Group()
+ guides.add(overlay,route);root.add(guides)
+ let frustum=false,pending=true,rev=0,pose=start.slice(),layout=bin?.layout??homeLayout,hold,seq=0
+ let render,disposed=false
  function drawFrustum(){
   for(const o of overlay.children){o.geometry.dispose();o.material.dispose()}
   overlay.clear()
   if(!frustum)return
   camera.updateWorldMatrix(true,false)
-  const origin=camera.getWorldPosition(new V()),lines=[]
+  const frame=root.matrixWorld.clone().invert().multiply(camera.matrixWorld)
+  const origin=new V().setFromMatrixPosition(frame),lines=[]
   const ends=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([x,y])=>{
-   const d=new V(x,y,0).unproject(camera).sub(origin)
+   const d=new V(x,y,0).applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(frame).sub(origin)
    return origin.clone().addScaledVector(d,-origin.z/d.z)
   })
   ends.forEach((v,i)=>lines.push(origin,v,v,ends[(i+1)%4]))
   overlay.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(lines),new T.LineBasicMaterial({color:'#69ebff',transparent:true,opacity:.8})))
  }
- function draw(){
-  if(!view.dirty&&!pending)return
-  if(pending){
-   drawFrustum()
-   ctx.drawImage(render(camera),0,0)
-   pending=false
-  }
-  view.draw()
+ function renderFrame(){
+  if(disposed)throw Error(t('La celda se ha eliminado.','The workcell was removed.'))
+  render??=makeSensor(view)
+  root.updateWorldMatrix(true,false)
+  // THREE removes scale from the camera view matrix. Clip in document units.
+  const scale=root.matrixWorld.getMaxScaleOnAxis()
+  camera.near=.04*scale;camera.far=10*scale;camera.updateProjectionMatrix()
+  guides.visible=false
+  try{return render(camera)}finally{guides.visible=true}
  }
- function redraw(){draw();requestAnimationFrame(redraw)}
- function orient(next=mode){
-  mode=next
-  const aspect=host.clientWidth/Math.max(1,host.clientHeight)
-  const c=view.camera,t=view.orbit.target
-  const [offset,size]=mode==='top'?[[0,-.001,1],1.14]:mode==='tool'?[[.8,-1,.44],.56]:[[.74,-1.45,.84],1.125]
-  if(mode==='top')t.set(.25,0,.04)
-  else if(mode==='tool')t.set(...pose.slice(0,3))
-  else t.set(.22,0,.302)
-  const radius=size*Math.max(1,1.42/aspect)/(2*Math.tan(c.fov*Math.PI/360))
-  c.position.copy(t).add(new V(...offset).setLength(radius))
-  view.orbit.update();view.invalidate()
+ function preview(){
+  const image=renderFrame()
+  pending=false
+  return image
+ }
+ async function analyze(photo,prompt,engine='local',signal,model){
+  if(!photo||photo.mode!==mode||photo.cell!==root.uuid)throw Error(t('Toma una foto con esta cámara.','Take a photo with this camera.'))
+  signal?.throwIfAborted()
+  const result=await ask(photo,prompt,engine,signal,model)
+  signal?.throwIfAborted()
+  const targets=validateSelection(photo,result,prompt)
+  const marked=markPhoto(photo.raw,photo.items,result.ids,mode).toDataURL('image/jpeg',.92)
+  return {...result,targets,revision:photo.revision,marked}
  }
  function set(next){
+  if(disposed)throw Error(t('La celda se ha eliminado.','The workcell was removed.'))
   const residual=arm.pose(...next)
   if(!(residual<.001))throw Error(t('Objetivo fuera del alcance del Panda.','Target out of reach.'))
   pose=next;hold?.clamp.update()
   onPose([...pose.slice(0,4).map(mm),Math.round(180*pose[4]/Math.PI)])
+  if(frustum)drawFrustum()
   view.invalidate();pending=true
  }
  function reset(mix=false){
+  clearPlan()
   hold?.clamp.release();hold=null
   if(mix&&bin)layout=bin.shuffle()
   else if(mix){
@@ -208,7 +207,7 @@ export async function makeCell(host,onPose){
   if(to.length===4)to=[...to,0]
   await interpolate(seconds/speed,t=>set(to.map((v,i)=>from[i]+(v-from[i])*t)),signal)
  }
- async function move(position,seconds,signal){
+ async function move(position=[.345,0,.32],seconds=1,signal){
   if(hold)throw Error(t('Deposita primero la pieza que está en la pinza.','Place the part in the gripper first.'))
   const [x,y,z]=position
   if(x<.31||x>.5||Math.abs(y)>.2||z<.16||z>.39)throw Error(t('La pose de observación supera los límites de la celda.','The observation pose exceeds the workcell limits.'))
@@ -218,7 +217,7 @@ export async function makeCell(host,onPose){
   for(const item of route.children){item.geometry.dispose();item.material.dispose()}
   route.clear();view.invalidate()
  }
- function plan(target,approach,revision){
+ function plan(target,approach=.17,revision){
   if(hold)throw Error(t('La pinza ya está ocupada.','The gripper is already holding a part.'))
   if(revision!==rev)throw Error(t('La mesa ha cambiado. Toma una foto nueva.','The workbench has changed. Take a new photo.'))
   if(!target)throw Error(t('Sin objetivo seleccionado. Revisa la foto y el prompt.','No target selected. Check the photo and prompt.'))
@@ -242,7 +241,7 @@ export async function makeCell(host,onPose){
   marker.position.set(x,y,top+.002);route.add(marker)
   return {target,revision,yaw,path}
  }
- async function pick({target,revision,path,yaw},height,signal){
+ async function pick({target,revision,path,yaw},height=.18,signal){
   if(revision!==rev||hold)throw Error(t('Vuelve a calcular el movimiento.','Recalculate the motion plan.'))
   const {x,y,z,color}=target
   await go(path[0],1.05,signal)
@@ -260,7 +259,7 @@ export async function makeCell(host,onPose){
   hold={block,clamp:createClamp({target:block,anchor:arm.tcp})};rev++
   await go([x,y,height,grip,yaw],1.05,signal)
  }
- async function place(index,signal){
+ async function place(index=0,signal){
   if(!hold)throw Error(t('La pinza está vacía.','The gripper is empty.'))
   const free=i=>!blocks.some(b=>b.userData.slot===i)
   const slot=index?index-1:slotX.findIndex((_,i)=>free(i))
@@ -283,12 +282,74 @@ export async function makeCell(host,onPose){
    taken.add(slot)
   }
  }
- reset();orient();redraw()
- return {view,orient,reset,move,plan,pick,place,checkSlots,clearPlan,
-  photo:()=>expose(render(camera),camera,++seq,rev),
-  optics(fov){camera.fov=fov;camera.updateProjectionMatrix();pending=true;view.invalidate()},
-  cone(show){frustum=show;pending=true;view.invalidate()},
+ async function photo(){
+  // Taking a still cannot consume a pending live update at the end of a move.
+  const capture=await expose(renderFrame(),camera,++seq,rev,mode,root)
+  capture.cell=root.uuid
+  return capture
+ }
+ function dispose(){
+  if(disposed)return
+  disposed=true
+  hold?.clamp.release();hold=null
+  render?.dispose()
+  root.removeFromParent()
+  const resources=new Set()
+  root.traverse(o=>{
+   if(o.geometry)resources.add(o.geometry)
+   for(const mat of [].concat(o.realMat||o.material||[])){
+    resources.add(mat)
+    for(const value of Object.values(mat))if(value?.isTexture)resources.add(value)
+   }
+  })
+  for(const resource of resources)resource.dispose()
+  root.clear();view.invalidate()
+ }
+ reset()
+ return {view,root,camera,mode,reset,move,plan,pick,place,checkSlots,clearPlan,preview,photo,analyze,dispose,
+  optics(fov){camera.fov=fov;camera.updateProjectionMatrix();drawFrustum();pending=true;view.invalidate()},
+  cone(show){frustum=show;drawFrustum();view.invalidate()},
+  get pending(){return pending},get pose(){return pose.slice()},
   get rev(){return rev},get held(){return !!hold},
   get count(){return blocks.filter(b=>b.userData.slot!=null).length},
   set speed(x){speed=x},get speed(){return speed}}
+}
+
+// Compatibility shell for the original dedicated demo pages. No second
+// viewer, render loop, grid or studio is created in the editor.
+export async function makeCell(host,onPose){
+ const view=new Viewer(host,{})
+ const cell=await createPandaCell(view,demoMode,onPose)
+ const lighting={...studio('studio'),key:2.05,fill:.75,rim:1.55,environment:.78,ev:-.24}
+ view.load({root:cell.root,axis:'Z',unit:1,lighting});view.lock(true)
+ view.grid.visible=false;view.floor.position.z=-.4;view.floor.material.opacity=.19
+ view.orbit.minDistance=.27;view.orbit.maxDistance=4;view.orbit.maxPolarAngle=Math.PI*.495
+ view.key.shadow.normalBias=.0004
+ const grid=new T.GridHelper(12,75,0x69717d,0x69717d);grid.rotation.x=Math.PI/2;grid.position.z=-.399
+ grid.material.transparent=true;grid.material.opacity=.19;grid.material.depthWrite=false
+ view.scene.add(grid)
+ const ctx=document.querySelector('#feed').getContext('2d')
+ let frame,angle='general'
+ function redraw(){
+  if(cell.pending)ctx.drawImage(cell.preview(),0,0)
+  view.draw()
+  frame=requestAnimationFrame(redraw)
+ }
+ function orient(next=angle){
+  angle=next
+  const aspect=host.clientWidth/Math.max(1,host.clientHeight)
+  const c=view.camera,t=view.orbit.target
+  const [offset,size]=angle==='top'?[[0,-.001,1],1.14]:angle==='tool'?[[.8,-1,.44],.56]:[[.74,-1.45,.84],1.125]
+  if(angle==='top')t.set(.25,0,.04)
+  else if(angle==='tool')t.set(...cell.pose.slice(0,3))
+  else t.set(.22,0,.302)
+  const radius=size*Math.max(1,1.42/aspect)/(2*Math.tan(c.fov*Math.PI/360))
+  c.position.copy(t).add(new V(...offset).setLength(radius))
+  view.orbit.update();view.invalidate()
+ }
+ const dispose=cell.dispose
+ cell.dispose=()=>{cancelAnimationFrame(frame);dispose();grid.removeFromParent();grid.dispose()}
+ cell.orient=orient
+ orient();redraw()
+ return cell
 }

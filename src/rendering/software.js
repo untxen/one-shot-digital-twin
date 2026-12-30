@@ -31,7 +31,7 @@ export class SoftwareViewer{
   const pos=new T.Vector3(),normal=new T.Vector3(),sun=new T.Vector3(),p1=new T.Vector3(),p2=new T.Vector3()
   const set=(a,i)=>p1.fromBufferAttribute(a,i)
   const frustum=v.walkRoot?new T.Frustum().setFromProjectionMatrix(vp):null
-  const subtrees=v.wiringOnly?[v.wiringRoot]:[v.root,v.trialRoot,v.walkRoot,v.wiringRoot,v.safetyPreview]
+  const subtrees=v.wiringOnly?[v.wiringRoot]:[v.root,v.trialRoot,v.walkRoot,v.wiringRoot,v.safetyPreview,v.softRoot,v.aiRoot,v.pandaRoot]
   const bottles=[],eye=new T.Vector3(),forward=camera.getWorldDirection(new T.Vector3()).negate()
   const petFrustum=frustum||new T.Frustum().setFromProjectionMatrix(vp)
   // The PET has to be drawn after its contents and label. Reuse the
