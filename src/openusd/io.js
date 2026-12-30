@@ -4,6 +4,7 @@ import {unzipSync,strFromU8} from 'fflate'
 import {readLight} from '../rendering/lighting.js'
 import {installCurtain} from '../physics/curtain.js'
 import {readSoft} from '../physics/soft/config.js'
+import {isTool,lookupTool} from '../catalog/effectors.js'
 import {tankOptics} from '../physics/fluids/water-optics.js'
 import {installCables} from '../robots/cables.js'
 import {boxFields,conveyorFields,restoreBox,restoreConveyor} from '../factory/logistics/conveyor.js'
@@ -12,13 +13,24 @@ import {projectArchive} from './stage-archive.js'
 import {texturePaths} from '../rendering/surfaces.js'
 export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
 const usd=/\.usd[ac]?$/i
+let toolWorker,toolIdle,toolQueue=Promise.resolve()
 function native(data){
  return new Promise((resolve,reject)=>{
-  const w=new Worker(new URL('./usd-worker.js',import.meta.url),{type:'module'})
-  const done=()=>{clearTimeout(timer);w.terminate()}
+  const tool=data.op==='tool'
+  if(tool)clearTimeout(toolIdle)
+  const w=tool&&toolWorker||new Worker(new URL('./usd-worker.js',import.meta.url),{type:'module'})
+  const terminate=()=>{if(w===toolWorker)toolWorker=null;w.terminate()}
+  const done=ok=>{
+   clearTimeout(timer)
+   if(tool&&ok){
+    toolWorker=w
+    toolIdle=setTimeout(terminate,15000)
+    toolIdle.unref?.()
+   }else terminate()
+  }
   const timer=setTimeout(()=>{done();reject(Error('Se agotó el tiempo de carga de OpenUSD.'))},120000)
   w.onerror=e=>{done();reject(Error(e.message||'Error de inicialización de OpenUSD.'))}
-  w.onmessage=({data})=>{done();data.error?reject(Error(data.error)):resolve(data.result)}
+  w.onmessage=({data})=>{done(!data.error);data.error?reject(Error(data.error)):resolve(data.result)}
   w.postMessage({...data,files:Object.fromEntries(Object.entries(data.files).map(([k,v])=>[k,/\.usd[acz]?$/i.test(k)?v:null]))})
  })
 }
@@ -68,8 +80,8 @@ function restoreMarkers(o,softBody,station,cell,tool){
  if(soft){u.softBody=soft;u.softOriginal=JSON.stringify(soft)}
  if(station===true){u.aiStation={version:1};u.stationOriginal=true}
  if(['mezcla','formas','color'].includes(cell)){u.pandaCell={mode:cell};u.pandaOriginal=cell}
- if(['parallel','flex','vacuum','hand-e','pad4','pad6'].includes(tool)){
-  if(u.aiStation&&!['pad4','pad6'].includes(tool)||u.pandaCell&&tool.startsWith('pad'))return
+ if(isTool(tool)){
+  if(u.aiStation&&!['pad4','pad6'].includes(tool)&&!lookupTool(tool)||u.pandaCell&&tool.startsWith('pad'))return
   u.endTool=u.originalEndTool=tool
  }
 }
@@ -328,6 +340,14 @@ async function basicScene(source){
   originalPhysics(o)
  }
  return {root,axis:info.upAxis||'Y',unit:info.metersPerUnit||.01,dp:info.defaultPrim,start:info.startTimeCode||0,end:info.endTimeCode||0,fps:info.timeCodesPerSecond||24,engine:'USD · Compatible',warnings,layers:[...seen],stageMetadata:info}
+}
+// Reuse a single WASM runtime across catalog selections. Opening another
+// project or exporting a stage always gets its own, separate worker.
+export function readUSDTool(input){
+ const result=toolQueue.then(()=>native({...unpack(input),op:'tool'}))
+ // Preserve ordering without retaining the last result's geometry buffers.
+ toolQueue=result.then(()=>{},()=>{})
+ return result
 }
 export async function readStage(input,variants){
  const source=unpack(input)

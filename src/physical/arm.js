@@ -83,7 +83,7 @@ export function makeArm(rootGLB, precision = false, dimensions = {}) {
   }
   const joints = limits.map((_, i) => part('link' + (i+1)))
   const hand = part('hand'), left = part('leftfinger'), right = part('rightfinger')
-  const gripCenter = precision ? .1384 : .1034
+  let gripCenter = precision ? .1384 : .1034
   if (precision) fitPrecisionTips(left, right)
   const tcp = new Object3D()
   tcp.name = 'TCP'
@@ -93,28 +93,57 @@ export function makeArm(rootGLB, precision = false, dimensions = {}) {
 
   const spec = {open: precision ? .027 : .08, grip: precision ? .017 : .054,
     height: precision ? .018 : .054, ...dimensions, mount: gripCenter}
-  let tool, effector = 'parallel', form = '', gap = spec.open
+  let tool, effector = 'parallel', form = '', gap = spec.open, lastPose
+  function detach() {
+    if(tool){tool.root.removeFromParent();tool.dispose();tool=undefined}
+  }
   function setEffector(id, factory) {
     if (effector === id) return id
     // Keep the native slides and calibrated D405 in place. A failed
     // replacement must leave the current tool mounted and operational.
-    let next
+    let next, reach = spec.mount
     // Alternative tools replace the complete hand at the wrist flange.
-    if (id === 'hand-e' && typeof factory === 'function') next = factory({...spec})
-    else if (id === 'flex' || id === 'vacuum') next = createGripper(id, spec)
+    if (id === 'flex' || id === 'vacuum') next = createGripper(id, spec)
+    else if (id !== 'parallel' && typeof factory === 'function') next = factory({...spec})
     else if (id !== 'parallel') throw Error(t('Herramienta no disponible.', 'Tool unavailable.'))
     if (id !== 'parallel') {
       if (!next?.root?.isObject3D || typeof next.update !== 'function' || typeof next.dispose !== 'function')
         throw Error(t('Herramienta no válida.', 'Invalid tool.'))
-      try { next.update(gap, '') } catch (error) { next.dispose(); throw error }
+      try {
+        reach = next.mount ?? spec.mount
+        if (!Number.isFinite(reach) || reach <= 0) throw Error(t('Montaje no válido.', 'Invalid mount.'))
+        if (lastPose && !inverse(...lastPose,reach)) {
+          if (next.controller === 'opposed-slides') {
+            const {root,dispose} = next
+            next = {root,dispose,controller:'visual',canPick:false,update(){},
+              get toolWarning() {
+                return t('Montaje visual. El Panda no alcanza esta pose con la herramienta instalada.',
+                  'Visual mount only. The Panda cannot reach this pose with the mounted tool.')
+              }}
+          }
+          if (next.canPick !== false)
+            throw Error(t('Reinicia la celda para montar esta herramienta.', 'Reset the workcell to fit this tool.'))
+          // Oversize visual attachments can stay on the current flange.
+          // Do not move the wrist or pretend their tip is a reachable TCP.
+          next.root.position.z += gripCenter - reach
+          reach = gripCenter
+        }
+        next.update(next.opening ?? spec.open, '')
+      } catch (error) { next.dispose(); throw error }
     }
-    if (tool) { tool.root.removeFromParent(); tool.dispose() }
+    detach()
     tool = next
     if (tool) tcp.add(tool.root)
     left.visible = right.visible = !tool
     for (const child of hand.children) if (child.isMesh) child.visible = !tool
     form = ''
     effector = id
+    // Re-solve the arm with the measured flange-to-TCP distance. No mesh
+    // scaling or joint-limit changes are needed for a longer tool.
+    gripCenter = tcp.position.z = reach
+    gap = tool?.opening ?? spec.open
+    if (lastPose) pose(lastPose[0],lastPose[1],lastPose[2],gap,lastPose[3])
+    tcp.updateWorldMatrix(true,true,true)
     return id
   }
   function prepare(shape = '') {
@@ -132,6 +161,7 @@ export function makeArm(rootGLB, precision = false, dimensions = {}) {
     if (![x, y, z, opening, yaw].every(Number.isFinite) || z < (precision ? .008 : .010) || opening < 0 || opening > .08) return Infinity
     const q = inverse(x, y, z, yaw, gripCenter)
     if (!q) return Infinity
+    lastPose = [x,y,z,yaw]
     // El GLB define cada nodo como traslación · Rx(fija) · Rz(articular).
     joints.forEach((joint, i) => { joint.rotation.z = q[i] })
     left.position.y = opening / 2
@@ -145,7 +175,12 @@ export function makeArm(rootGLB, precision = false, dimensions = {}) {
   }
   const canReach=(x,y,z,opening,yaw=0)=>Number.isFinite(opening)&&opening>=0&&opening<=.08&&
     z>=(precision ? .008 : .010)&&!!inverse(x,y,z,yaw,gripCenter)
-  return {pose, hand, tcp, canReach, setEffector, prepare, release,
+  return {pose, hand, tcp, canReach, setEffector, prepare, release, dispose:detach,
     contact: block => tool?.contact?.(block) !== false,
+    confirm: block => tool?.confirm?.(block) !== false,
+    get canPick() { return tool?.canPick !== false },
+    get gripController() { return tool?.controller ?? 'builtin' },
+    get toolWarning() { return tool?.toolWarning ?? '' },
+    get opening() { return tool?.opening ?? spec.open },
     get effector() { return effector }}
 }

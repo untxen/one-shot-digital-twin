@@ -3,7 +3,8 @@ import {interpolate} from '../copilot/commands.js'
 import {assertCodexAccess} from './camera-analysis.js'
 import {rememberStep} from './step-details.js'
 import {placeCell} from './station-panel.js'
-import {handFactory,loadHand} from './hand-e.js'
+import {lookupTool} from '../catalog/effectors.js'
+import {prepareTool,originalTool} from './tool-source.js'
 
 export const pandaModes=[['mezcla','Mezcla de 50 piezas'],['formas','Piezas por forma'],['color','Piezas por color']]
 const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
@@ -28,20 +29,33 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
  }
  function equip(e,id){
   if((e.cell.effector||'parallel')===id)return
-  e.cell.setEffector(id,handFactory)
+  e.cell.setEffector(id,lookupTool(id)?options=>originalTool(id,options):undefined)
   clear(e);e.feed=e.image=null;view.invalidate()
  }
- async function change(marker,id,signal){
+ async function change(marker,id,signal,progress){
   const e=bank.get(marker)
   if(!e)throw unavailable()
   await e.pending
-  if(id==='hand-e')await loadHand()
-  signal?.throwIfAborted()
-  if(!e.cell||bank.get(marker)!==e)throw unavailable()
-  if(blocked()||active||(!signal&&flow.status().running))throw running()
-  if((e.cell.effector||'parallel')===id)return
-  if(e.cell.held)throw Error(tr('Deposita la pieza antes de cambiar de herramienta.','Place the part before changing tools.'))
-  if(!signal&&flow.status().next)flow.action('stop')
+  const manual=!signal||!!progress
+  const check=()=>{
+   signal?.throwIfAborted()
+   if(bank.get(marker)!==e)throw unavailable()
+   if(blocked()||active||manual&&flow.status().running)throw running()
+   if(e.cell?.held)throw Error(tr('Deposita la pieza antes de cambiar de herramienta.','Place the part before changing tools.'))
+  }
+  check()
+  await prepareTool(id,progress,signal)
+  check()
+  // A missing remote package must not strand the saved workcell offline.
+  // Rebuild it only after the user explicitly selects a different tool.
+  if(!e.cell&&e.error){
+   const cell=await create(view,e.mode)
+   try{check()}catch(error){cell.dispose();throw error}
+   e.error=null;attach(e,cell)
+  }
+  if(!e.cell)throw unavailable()
+  if((e.cell.effector||'parallel')===id&&(marker.userData.endTool||'parallel')===id)return
+  if(manual&&flow.status().next)flow.action('stop')
   edit(()=>{
    equip(e,id)
    if(id==='parallel')delete marker.userData.endTool
@@ -84,10 +98,14 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   bank.set(marker,e)
   e.pending=create(view,e.mode).then(async cell=>{
    const id=marker.userData.endTool
-   if(id==='hand-e')try{await loadHand()}catch(error){cell.dispose();throw error}
-   if(bank.get(marker)!==e)return cell.dispose()
-   attach(e,cell)
-   if(['hand-e','flex','vacuum'].includes(id))equip(e,id)
+   try{
+    await prepareTool(id)
+    if(bank.get(marker)!==e)return cell.dispose()
+    if(id!==marker.userData.endTool){cell.dispose();return restore(marker)}
+    e.cell=cell
+    if(id)equip(e,id)
+    attach(e,cell)
+   }catch(error){e.cell=null;cell.dispose();throw error}
   }).catch(error=>{
    if(bank.get(marker)!==e)return
    e.error=error;notice(error.message)
@@ -99,7 +117,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
    const desired=e.marker.userData.endTool||'parallel'
    if(map.get(e.marker.uuid)!==e.marker||modeOf(e.marker)!==e.mode)remove(e)
    else if(e.cell&&(e.cell.effector||'parallel')!==desired){
-    if(e.controller||e.cell.held)remove(e)
+    if(e.controller||e.cell.held||lookupTool(desired))remove(e)
     else equip(e,desired)
    }
    else track(e)
@@ -196,6 +214,17 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   for(const e of bank.values())track(e)
   const e=bank.get(selected())
   if(tracking!==e||view.camera?.isOrthographicCamera)tracking=null
+  if(e&&e.marker.userData.endTool){
+   const status=$('#pandaToolState')
+   if(status){
+    const text=e.error?.message||(!e.cell?tr('Cargando USD…','Loading USD…'):
+     e.cell.canPick===false?e.cell.toolWarning:e.cell.gripController==='opposed-slides'?
+     tr('Agarre disponible · dos correderas detectadas','Grasp available · two slides detected'):tr('Agarre disponible','Grasp available'))
+    if(status.textContent!==text){
+     status.textContent=text;status.classList.toggle('warn',!!e.error||e.cell?.canPick===false)
+    }
+   }
+  }
   if(!e?.cell||!e.anchor.visible)return
   if(tracking){
    e.cell.tcp.updateWorldMatrix(true,false)
@@ -235,7 +264,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   if(name==='tool'){
    await change(e.marker,p.tool,external)
    if(external)runs.set(external,e)
-   return {robot:e.marker.name,tool:cell.effector}
+   return {robot:e.marker.name,tool:cell.effector,...(cell.canPick===false?{warning:cell.toolWarning}:{})}
   }
   const scale=e.marker.getWorldScale(new T.Vector3()).multiplyScalar(doc().unit)
   if(scale.distanceTo(new T.Vector3(1,1,1))>.0001)throw Error(tr('Restaura la escala original del Panda.','Restore the original Panda scale.'))

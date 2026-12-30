@@ -2174,27 +2174,57 @@ body.walking #wiringPanel,#wiringPanel.ewMin>:is(.ewHead,#ewBody){display:none}
 .endToolButton span{flex:1;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .endToolButton small{display:block;color:#a6acb9;font-size:11px;font-weight:400;margin-bottom:3px}
 .endToolButton b{font-weight:550;font-size:11px}
+#pandaToolState:empty{display:none}
+#pandaToolState{font-size:12px;line-height:1.45;margin:4px 0 9px;color:#8ee4c8}
+#pandaToolState.warn{color:#ffb779}
 #modal:has(#effectorPicker) .content{background:#1b1d22;gap:0}
 #modal:has(#effectorPicker) .accent:disabled{background:#3a3b42;color:#b1b2b9;opacity:1}
-#effectorPicker .effRobot{display:flex;align-items:center;gap:18px;color:#c7cbd4;font-weight:500}
-#effectorPicker select{width:auto;min-width:0;flex:1;max-width:380px;color:#eee;font-size:13px;letter-spacing:0}
-.effOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0}
-.effOptions button{position:relative;display:grid;grid-template-columns:40% 1fr;width:100%;height:auto;min-height:138px;text-align:left;white-space:normal;line-height:1.35;gap:0;padding:0 12px 0 0;background:#25282e;overflow:hidden;border:1px solid #3b3e46;border-radius:9px}
-.effOptions button:hover{border-color:#747b88;background:#2c3037}
-.effOptions button[aria-pressed=true]{border-color:#ffa065;box-shadow:inset 0 0 0 1px #ff9a55;background:#302a28}
-.effImage{position:relative;display:grid;place-items:center;align-self:stretch;background:radial-gradient(ellipse at center,#434b58aa,transparent 71%);color:#9099a8}
-.effImage img{position:absolute;height:87%;max-width:153%;object-fit:contain;pointer-events:none}
+#modal:has(#effectorPicker) .content{max-height:calc(100dvh - 138px);padding-bottom:10px;grid-template-columns:minmax(0,1fr)}
+#effectorPicker{display:grid;gap:14px;min-width:0;font-size:13px}
+.effTop,.effSource,.effFilters,.effFilters label,.effLinks,.effLinks a,.effTop label,.effAxis{display:flex;align-items:center;gap:10px;min-width:0}
+.effTop{justify-content:space-between}
+.effTop label{color:#c3c6ce;width:min(440px,51%)}
+#effectorPicker select{width:auto;min-width:0;font-size:12px;letter-spacing:0}
+#effRobot,.effFilters label,.effFilters input,.effAxis label{flex:1}
+.effSource{background:#111317;padding:3px;border-radius:8px;gap:2px}
+.effSource button{font-size:12px;padding:0 12px;color:#b5bac6;border-radius:6px;gap:7px}
+.effSource button[aria-pressed=true]{background:#373a42;color:#fff;box-shadow:0 1px 3px #0005}
+.effSource span{color:#badb8c;font-weight:650;font-variant-numeric:tabular-nums}
+.effLayout{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 300px;gap:17px;height:clamp(345px,55vh,590px)}
+.effBrowse{display:grid;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:12px}
+.effFilters label{border-radius:6px;color:#9da4b2;padding-left:9px;background:#141519;border:1px solid #393c44}
+.effFilters label:focus-within{border-color:#f49859}
+#effQuery{min-width:0;color:#e8e9ed;font-size:13px;border:0;outline:none;padding:0 5px 0 0;background:none;height:32px}
+#effRefresh{border:1px solid #424550;background:#292c32;height:34px;width:36px}
+.effOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;grid-auto-rows:max-content;overflow-y:auto;gap:10px;padding:0 6px 6px 0;scrollbar-color:#555a63 transparent}
+.effOptions button{position:relative;display:grid;grid-template-columns:minmax(0,1fr);width:100%;height:auto;text-align:left;white-space:normal;line-height:1.35;gap:0;padding:0;background:#26292f;overflow:hidden;border:1px solid #3b3e46;border-radius:9px}
+.effOptions button:hover{border-color:#777e8d;background:#30343b}
+.effOptions button[aria-pressed=true]{border-color:#ffa065;box-shadow:inset 0 0 0 1px #ff9a55;background:#382c26}
+.effImage,.effHero{position:relative;display:grid;place-items:center;overflow:hidden;background:#37383c;color:#9099a8}
+.effImage{height:clamp(98px,14.4vh,146px);margin:2px;border-radius:6px 6px 0 0}
+.effImage img,.effHero img{position:absolute;height:100%;max-width:100%;object-fit:contain;pointer-events:none}
 .effImage small{position:absolute;top:7px;left:8px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:#1a3b36;color:#8ee4c8}
-.effDesc{display:flex;flex-direction:column;align-items:flex-start;padding:18px 4px 16px 3px;font-size:12px;color:#c3c6ce;font-weight:400}
-.effDesc strong{font-size:14px;color:#f5f6fa;font-weight:610;padding-right:16px}
-.effDesc small{font-size:11px;letter-spacing:.015em;color:#a4aab7;margin:4px 0 11px}
-.effOptions [data-tool=hand-e] .effDesc small{color:#adce78}
-.effCheck{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #565962;border-radius:50%;color:transparent}
-[aria-pressed=true] .effCheck{background:#ff9854;border-color:#ff9854;color:#221b16}
-.effNote{display:flex;gap:8px;color:#abb1bd;line-height:1.55;font-size:12px;align-items:baseline}
-.effNote svg{align-self:flex-start;margin-top:2px}
-.effNote a{color:#c3cbd6;white-space:nowrap;margin-left:6px}
-@media(max-width:740px){.effOptions{grid-template-columns:minmax(0,1fr)}.effOptions button{min-height:125px;grid-template-columns:min(38%,164px) 1fr}.effImage img{height:80%}}
+.effDesc{display:flex;flex-direction:column;align-items:flex-start;padding:8px 11px 10px;font-size:12px;color:#c3c6ce;font-weight:400;min-width:0}
+.effDesc strong,.effDesc small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.effDesc strong{font-size:13px;color:#f5f6fa;font-weight:610}
+.effDesc small{font-size:11px;color:#b4bac6;margin-top:3px}
+.effCheck{position:absolute;top:8px;right:8px;display:none;place-items:center;width:18px;height:18px;border-radius:50%;background:#ff9854;color:#221b16}
+[aria-pressed=true] .effCheck{display:grid}
+.effDetails{overflow:auto;background:#24272d;border:1px solid #383d46;border-radius:9px}
+.effDetails:empty{visibility:hidden}
+.effHero{height:clamp(119px,25vh,245px)}
+.effSpecs{display:grid;gap:8px;padding:15px 16px}
+.effMaker,.effLinks a{font-size:12px;color:#bedf93}
+.effSpecs h3{font-size:18px;line-height:1.18}
+.effSpecs p,.effAxis,.effStatus,.effEmpty{font-size:12px;line-height:1.52;color:#bdc3cf}
+.effAxis label{display:grid;gap:4px}
+.effLinks{margin-top:5px;justify-content:space-between}
+.effLinks a{color:#e0e6f4;gap:5px;text-decoration:none}
+.effLinks a:hover{text-decoration:underline}
+.effStatus{color:#adb5bf}.effStatus.warn{color:#ffb779}
+.effEmpty{grid-column:1/-1}
+@media(max-width:870px){.effLayout{grid-template-columns:minmax(0,1fr) 246px}.effOptions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.effTop{flex-direction:column;align-items:stretch}.effTop label{width:100%}.effSource button{flex:1}.effLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;height:auto}.effBrowse{height:38vh;min-height:230px}.effDetails{display:grid;grid-template-columns:27% 1fr}.effSpecs{padding:10px}.effHero{height:auto;min-height:100px}.effSpecs h3{font-size:15px}.effFilters{gap:6px}#effVendor{max-width:38%}.effImage{height:92px}.effBrowse{height:32vh}.effSpecs p{line-height:1.35}}
 
 #flow .flowWorkspace{display:flex;position:relative;flex:1;min-height:0;min-width:0}
 #board{min-width:0}

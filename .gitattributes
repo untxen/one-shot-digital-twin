@@ -1,0 +1,3 @@
+# Preserve hashes of the vendor notices on Windows as well as Unix.
+assets/nvidia/effectors/licenses/*.txt -text
+dist/effectors/licenses/*.txt -text

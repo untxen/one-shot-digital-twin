@@ -122,7 +122,8 @@ function installCamera(arm,model,mixed){
 // animation loop, selection and world placement of the returned group.
 export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  const {shapes,mixed}=workcellMode(mode)
- const top=mixed ? .018 : shapes ? .032 : .054,open=mixed ? .027 : shapes ? .056 : .08,grip=mixed ? .017 : shapes ? .036 : .054
+ const top=mixed ? .018 : shapes ? .032 : .054,grip=mixed ? .017 : shapes ? .036 : .054
+ let open=mixed ? .027 : shapes ? .056 : .08
  const start=[.319,-.048,.307,open,0]
  const loader=new GLTFLoader()
  const [{scene:panda},{scene:d405}]=await Promise.all(['panda.glb','d405.glb'].map(file=>loader.loadAsync(file)))
@@ -209,6 +210,8 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(hold||moving)throw Error(t('Detén el movimiento y libera la pieza antes de cambiar la herramienta.',
    'Stop motion and release the part before changing tools.'))
   arm.setEffector(id,factory)
+  open=start[3]=arm.opening
+  set([...pose.slice(0,3),open,pose[4]])
   rev++;pending=true;clearPlan()
   return id
  }
@@ -230,6 +233,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   route.clear();view.invalidate()
  }
  function plan(target,approach=.17,revision){
+  if(!arm.canPick)throw Error(arm.toolWarning)
   if(hold)throw Error(t('La pinza ya está ocupada.','The gripper is already holding a part.'))
   if(revision!==rev)throw Error(t('La mesa ha cambiado. Toma una foto nueva.','The workbench has changed. Take a new photo.'))
   if(!target)throw Error(t('Sin objetivo seleccionado. Revisa la foto y el prompt.','No target selected. Check the photo and prompt.'))
@@ -254,6 +258,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   return {target,revision,yaw,path}
  }
  async function pick({target,revision,path,yaw},height=.18,signal){
+  if(!arm.canPick)throw Error(arm.toolWarning)
   if(revision!==rev||hold)throw Error(t('Vuelve a calcular el movimiento.','Recalculate the motion plan.'))
   const {x,y,z,color}=target
   arm.prepare(target.form)
@@ -271,6 +276,11 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(!arm.contact(block))throw Error(t('La herramienta no hace contacto con la superficie. Repite la medición.',
    'The tool does not contact the surface. Measure again.'))
   await go(path[3],arm.effector==='flex'?.66:.38,signal)
+  if(!arm.confirm(block)){
+   await go(path[2],.3,signal)
+   throw Error(t('Las dos mordazas no hacen contacto. Vuelve a medir la pieza.',
+    'Both jaws must contact the part. Measure it again.'))
+  }
   hold={block,clamp:createClamp({target:block,anchor:arm.tcp})};rev++
   await go([x,y,height,grip,yaw],1.05,signal)
  }
@@ -308,7 +318,7 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(disposed)return
   disposed=true
   hold?.clamp.release();hold=null
-  arm.setEffector('parallel')
+  arm.dispose()
   render?.dispose()
   root.removeFromParent()
   const resources=new Set()
@@ -325,6 +335,8 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
  reset()
  return {view,root,camera,mode,reset,move,plan,pick,place,checkSlots,clearPlan,preview,photo,analyze,dispose,
   setEffector,get effector(){return arm.effector},tcp:arm.tcp,
+  get canPick(){return arm.canPick},get toolWarning(){return arm.toolWarning},
+  get gripController(){return arm.gripController},
   optics(fov){camera.fov=fov;camera.updateProjectionMatrix();drawFrustum();pending=true;view.invalidate()},
   cone(show){frustum=show;drawFrustum();view.invalidate()},
   get pending(){return pending},get pose(){return pose.slice()},

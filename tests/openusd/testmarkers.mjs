@@ -27,7 +27,8 @@ const markers={
  Stack:{softBody:configuration({mode:'stack',mass:14,count:5})},
  Motor:{softBody:configuration({mode:'isolation',stiffness:44,rpm:1050})},
  FANUC_R03:{aiStation:{version:1},endTool:'pad6'},
- Panda:{pandaCell:{mode:'mezcla'},endTool:'flex'}
+ Panda:{pandaCell:{mode:'mezcla'},endTool:'flex'},
+ Remote:{pandaCell:{mode:'formas'},endTool:'simready:+Z:90:onrobot/simready-grippers/4f6b0c091d6e1e28296527c8bc1884c8c1ad875a/onrobot_rg2/simready_usd/onrobot_rg2.usda'}
 }
 for(const [name,marker] of Object.entries(markers))add(world,name,marker)
 function check(doc,expected,offset=45){

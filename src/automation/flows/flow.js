@@ -4,6 +4,7 @@ import {mountResults} from './flow-results.js'
 import {cameraAccess} from '../../physical/camera-analysis.js'
 import {cameraFlow,pandaFlow,impactFlow} from './physical-templates.js'
 import {parseST} from './structured-text.js'
+import {cachedTools,discoverTools,lookupTool,publisher} from '../../catalog/effectors.js'
 import deposit from '../../../examples/deposito.axisflow.json' with {type:'json'}
 import line from '../../../examples/linea.axisflow.json' with {type:'json'}
 import r03 from '../../../examples/r03.axisflow.json' with {type:'json'}
@@ -157,6 +158,13 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const order=['id','action','seconds','distance','speed']
    const html=Object.entries(fields).sort(([a],[b])=>actor?order.indexOf(a)-order.indexOf(b):Number(Object.hasOwn(p,b))-Number(Object.hasOwn(p,a))).map(([k,f])=>{
     if(human&&k==='id')return choosePerson(p.id)
+    if(key==='panda.tool'&&k==='tool'){
+     const all=cachedTools(),old=lookupTool(p.tool)
+     if(old&&!all.some(item=>item.id===old.id))all.unshift(old)
+     const tools=[['parallel','Pinza paralela'],['flex','Pinza flexible'],['vacuum','Ventosa doble'],...all.map(o=>[o.id,o.name+' · '+publisher(o)])]
+     if(p.tool?.startsWith('$'))tools.push([p.tool,p.tool])
+     return `<label>Herramienta del robot<select data-param="tool">${tools.map(([id,text])=>`<option value="${esc(id)}" ${id===p.tool?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`
+    }
     if(k==='prompt')return `<label style="display:block">Prompt${f.startsWith('!')?' *':''}<textarea data-param="prompt" rows="4" style="display:block;width:100%;height:auto;line-height:1.45;margin:5px 0">${esc(p.prompt??'')}</textarea></label>`
     if(k==='id'&&(key==='camera.capture'||key.startsWith('soft.'))){
      const options=objectsFor(key).map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('')
@@ -174,13 +182,20 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     const value=typeof v==='object'?JSON.stringify(v):String(v)
     if(value.startsWith('$')||value==='null')opts?.push(value)
     const captions=human&&k==='action'?poses:human&&k==='sex'?{male:'Hombre',female:'Mujer'}:
-     key==='panda.tool'?{parallel:'Pinza paralela',flex:'Pinza flexible',vacuum:'Ventosa doble','hand-e':'Robotiq Hand-E'}:
      key==='soft.add'&&k==='mode'?{stack:'Apilado de cajas',isolation:'Amortiguadores',ball:'Pelota',bumper:'Tope de goma'}:{true:'Sí',false:'No'}
     const field=opts?`<select data-param="${k}"><option value="">—</option>${opts.map(s=>`<option value="${esc(s)}" ${s===value?'selected':''}>${esc(captions[s]||s)}</option>`).join('')}</select>`:
      `<input data-param="${k}" placeholder="${type==='vec'?'[x, y, z]':type==='color'?'#ff9900':esc(type)}" value="${esc(value)}">`
     return `<label>${esc(title)}${f.startsWith('!')?' *':''}${field}</label>`
    }).join('')
    $('#nodeForm').innerHTML=`<div class="info">${esc(spec.note)}</div>${html}`
+   if(key==='panda.tool'){
+    const menu=$('#nodeForm [data-param="tool"]')
+    discoverTools(AbortSignal.timeout(18000)).then(items=>{
+     if(!menu.isConnected)return
+     const known=new Set(Array.from(menu.options,o=>o.value))
+     for(const i of items)if(!known.has(i.id))menu.add(new Option(i.name+' · '+publisher(i),i.id))
+    }).catch(()=>{}) // Offline tools and the saved revision remain available.
+   }
    if($('#flowActor'))$('#flowActor').onchange=e=>{
     const manual=e.target.value===':manual'
     const field=$('#flowActorRef input')
@@ -307,7 +322,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    if(run!==engine)return
    if(owned&&simulating())stopSim()
    pauseOwned()
-   owned=false;run=null;selected=prior;status('Error en '+prior+' · '+e.message);notice(statusText,6000)
+   owned=false;run=null;selected=prior;status((document.documentElement.lang==='en'?'Error at ':'Error en ')+prior+' · '+e.message);notice(statusText,6000)
   }finally{if(run===engine||!run){playing=false;draw()}}
  }
  const state=()=>({name:graph.name,running:playing,next:run?.id||null,status:statusText,report})
