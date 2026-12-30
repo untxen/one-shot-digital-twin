@@ -76,6 +76,7 @@ export const helpEN={
  'joint.set':'Anchors in local coordinates.',
  'simulation.settings':'Gravity in scene units/s².',
  'robot.reaches':'List arms, radius in meters, shoulder coordinates in scene units, method and limitations.',
+ 'robot.path':'Run the saved path in this scene. The speed factor ranges from 0.1 to 4. Linked workflows always use their own robot.',
  'robot.reach':'Toggle the reach dome by group or link. Use all for every arm. Geometric reference only, with no safety function.',
  'light.create':'Position and target in world coordinates.',
  'light.set':'Move a light with object.transform.',

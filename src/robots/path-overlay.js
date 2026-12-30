@@ -1,4 +1,4 @@
-import {Matrix4,Vector2,Vector4} from 'three'
+import {Matrix4,Vector2,Vector3,Vector4} from 'three'
 import {t} from '../physical/language.js'
 
 const ink='#07202b',mint='#42f8db',orange='#ff9a54',red='#ff5a58'
@@ -59,6 +59,17 @@ export function createPathOverlay(view,onPick){
  }
  const route=stroke('route',mint,3.2),direction=stroke('direction','#eafffa',2.4)
  const error=stroke('error',red,2.4,{'stroke-dasharray':'5 5'})
+ const axes=svg('g',root,{'data-path':'orientation',display:'none'})
+ const directions=['#ff777d','#a0e674','#6cb7ff'].map((color,i)=>{
+  const bar=svg('path',axes,{stroke:ink,'stroke-width':5})
+  const line=svg('path',axes,{stroke:color,'stroke-width':2.5})
+  const text=svg('text',axes,{fill:color,stroke:ink,'stroke-width':3,'paint-order':'stroke',
+   'font-size':11,'font-weight':750,'text-anchor':'middle'})
+  text.textContent='XYZ'[i]
+  return {bar,line,text}
+ })
+ const alert=svg('g',root,{'data-path':'collision',display:'none'})
+ svg('circle',alert,{r:21,fill:'#ff35353b',stroke:red,'stroke-width':3})
  const tcp=svg('g',root,{'data-path':'tcp',display:'none'})
  const rim=svg('circle',tcp,{r:7,stroke:ink,'stroke-width':4})
  const ring=svg('circle',tcp,{r:7,stroke:'#fff','stroke-width':2})
@@ -78,7 +89,7 @@ export function createPathOverlay(view,onPick){
   return {g,hit,badge,label}
  }
  const matrix=new Matrix4(),next=new Matrix4()
- let points=[],samples=[],selected=-1,actual=null,target=null,handles=[]
+ let points=[],samples=[],selected=-1,actual=null,target=null,handles=[],rotation,collision
  let w,h,disposed=false
  function project(p){return new Vector4(p.x,p.y,p.z,1).applyMatrix4(matrix)}
  function screen(p){return new Vector2((1+p.x/p.w)*w/2,(1-p.y/p.w)*h/2)}
@@ -138,6 +149,23 @@ export function createPathOverlay(view,onPick){
  }
  function drawTCP(){
   const p=position(actual),q=position(target)
+  const hit=position(collision)
+  alert.setAttribute('display',hit?'inline':'none')
+  if(hit)alert.setAttribute('transform','translate('+xy(hit)+')')
+  axes.setAttribute('display',q&&rotation?'inline':'none')
+  if(q&&rotation){
+   // Draw a constant-size projection of the requested TCP axes.
+   const inv=view.camera.quaternion.clone().invert()
+   directions.forEach(({line,bar,text},i)=>{
+    const axis=new Vector3().setComponent(i,1).applyQuaternion(rotation).applyQuaternion(inv)
+    const v=new Vector2(axis.x,-axis.y),size=v.length()
+    const a=q.clone().addScaledVector(v,15),b=q.clone().addScaledVector(v,47)
+    const d=size<.16?'':'M'+xy(a)+'L'+xy(b)
+    line.setAttribute('d',d);bar.setAttribute('d',d)
+    text.setAttribute('display',size<.42?'none':'inline')
+    text.setAttribute('x',q.x+v.x*58);text.setAttribute('y',q.y+v.y*58+4)
+   })
+  }
   const missed=p&&q&&p.distanceToSquared(q)>9
   error(missed?'M'+xy(p)+'L'+xy(q):'')
   tcp.setAttribute('display',p?'inline':'none')
@@ -167,6 +195,8 @@ export function createPathOverlay(view,onPick){
   if('selected' in data)selected=data.selected
   if('actual' in data)actual=data.actual
   if('target' in data)target=data.target
+  if('rotation' in data)rotation=data.rotation
+  if('collision' in data)collision=data.collision
   sync(redraw,true)
  }
  return {update,sync,dispose(){disposed=true;root.remove()}}

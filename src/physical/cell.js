@@ -185,12 +185,16 @@ export async function createPandaCell(view,mode='mezcla',onPose=()=>{}){
   if(frustum)drawFrustum()
   view.invalidate();pending=true
  }
- // A temporary path preview retains the current wrist yaw and jaw opening
- // and leaves the workcell's stored pose, grasp and vision plan untouched.
- function pathPose(x,y,z){
+ // A preview retains the jaw opening. Only a completed workflow step
+ // advances the stored pose used by the next move or photo.
+ function pathPose(x,y,z,yaw=pose[4],commit=false){
   if(disposed||hold||moving)return Infinity
-  const error=arm.pose(x,y,z,pose[3],pose[4])
+  const error=arm.pose(x,y,z,pose[3],yaw)
   if(Number.isFinite(error)){
+   if(commit){
+    pose=[x,y,z,pose[3],yaw]
+    onPose([...pose.slice(0,4).map(mm),Math.round(180*yaw/Math.PI)])
+   }
    if(frustum)drawFrustum()
    pending=true;view.invalidate()
   }

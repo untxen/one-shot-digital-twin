@@ -78,7 +78,7 @@ La aplicación necesita HTTP local o HTTPS con aislamiento de origen para usar e
 
 El idioma inicial es inglés. Elige **Español** en el pie del editor para guardar tu preferencia. Con **Código → Structured Text · ST** puedes escribir, probar e incorporar lógica a un flujo. Abre la [guía de programación](https://untxen.github.io/one-shot-digital-twin/?guide=programming&lang=es) para ver cómo funcionan los nodos, las ecuaciones FMI y el código de escena USDA.
 
-Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 36 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
+Cuando abras [Easy Twin](https://untxen.github.io/one-shot-digital-twin/) por primera vez, pulsa **Empezar**. Las 37 tarjetas señalan las herramientas sobre el propio editor. Pasa de una a otra con **Anterior**, **Siguiente** o las flechas ← y →. Abre el selector **Paso** para saltar a un tema concreto.
 
 - Para explorar la fábrica, busca la barra de demos y la línea de tiempo al pie del visor. En la guía también verás cómo añadir modelos desde el catálogo y mover un robot.
 - Para revisar la instalación, busca **Análisis de seguridad**, **Cableado eléctrico** y **Operarios**. Puedes localizar hallazgos, seguir un conductor de la planta, ver el alcance de los robots y programar movimientos.
@@ -90,7 +90,7 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 74 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 75 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
 Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. En las fichas de **Cuerpos blandos** y **Mezcla 50**, pulsa **Pelota**, **Tope de goma** o **Añadir Panda** para trabajar en la escena actual. Las demás fichas tienen sus propios enlaces de apertura.
 
@@ -119,11 +119,14 @@ Abre el [brazo con cinco puntos](https://untxen.github.io/one-shot-digital-twin/
 
 1. Activa **Dibujar** y marca puntos en el plano XY, XZ o YZ. Ajusta la coordenada perpendicular en metros o selecciona **Superficie** para apoyar los puntos en la geometría.
 2. Arrastra un marcador para cambiar su posición. Con **Mayús** lo mueves en el eje perpendicular. También puedes editar X, Y y Z, insertar puntos, ordenarlos y deshacer cambios.
-3. Para enseñar posiciones al brazo, abre **Mover ejes y capturar TCP**. Ajusta una articulación y pulsa **Capturar TCP** para añadir la posición actual del centro de la herramienta.
-4. Elige **Rectas** o **Spline**, fija la velocidad en m/s y pulsa ▶ o arrastra el control de tiempo. El anillo blanco sigue al TCP. Revisa el error en milímetros y la separación roja cuando el robot se desvía.
-5. Pulsa **Guardar trayectoria**. Vuelve a seleccionar el robot para ver el trazado u ocultarlo. Guarda la escena USD para conservar los puntos relativos al robot.
+3. Selecciona un punto y activa **Orientación**. Introduce los grados de **Roll** (X), **Pitch** (Y) y **Yaw** (Z) respecto a la pose inicial de la pinza, sobre los ejes globales. **A todos** copia la orientación al resto. Desmarca la casilla para dejar un punto libre. El Panda simulado solo permite el giro vertical. En **Mover ejes y capturar TCP**, ajusta una articulación y pulsa **Capturar TCP** para guardar posición y orientación.
+4. Elige **Rectas** o **Spline**, fija la velocidad en m/s y pulsa ▶ o arrastra el control de tiempo. El anillo blanco sigue al TCP. La pinza interpola las orientaciones por el giro más corto, hasta 90°/s a velocidad normal. Para girar sin desplazarte, usa dos puntos en las mismas coordenadas con ángulos distintos.
+5. Pulsa **Comprobar** para verificar el alcance, las autocolisiones y los obstáculos durante la aproximación y entre puntos. En el [ejemplo con obstáculo](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=es) la pinza choca con un poste entre P03 y P04. El visor muestra el primer problema y selecciona P04. Sube **Z a 2,55 m** y vuelve a comprobar.
+6. Pulsa **Guardar trayectoria** para conservar una trayectoria por robot. Guarda la escena USD para mantener los puntos y orientaciones relativos al robot. **Guardar y abrir flujo** abre el nodo **Seguir trayectoria**. Si ya hay un flujo vinculado, se abre una vista previa que conserva el grafo existente. Puedes añadir el nodo al flujo original desde **Editar flujo → + Nodo → Seguir trayectoria**.
 
-La previsualización pausa la producción y recupera la pose inicial al salir. Calcula la posición de la herramienta por cinemática inversa. No fija la orientación, no verifica colisiones ni genera instrucciones para un controlador real.
+El nodo lee la última trayectoria guardada y la comprueba antes de mover el brazo. Una colisión, un salto articular o un error superior a 1 mm o 1° impiden la ejecución. Puedes variar la velocidad de 0,1× a 4×. Ejecuta un paso y revisa la distancia, los tiempos, las muestras, los errores máximos y la pose final del TCP. La previsualización recupera la pose inicial al salir. El flujo deja el brazo en el destino.
+
+**Límites de la simulación.** La comprobación toma muestras en la escena en pausa cada 10 mm o 1,5° como máximo, con más muestras donde las articulaciones cambian deprisa. Usa mallas rígidas visibles y excluye eslabones contiguos, cables y mallas con esqueleto o instancias. Puede omitir contactos entre muestras y obstáculos en movimiento. No certifica la seguridad de un robot real.
 
 ### Oclusión ambiental y cámaras de la planta
 
@@ -1028,7 +1031,7 @@ La tabla incluye además comprobaciones que se ejecutan por separado, entre ella
 | `node tests/visits/testvoice.mjs --room` | Voz 3D con muestras sintéticas entre dos clientes locales, sin micrófono real. |
 | `node tests/visits/testpeer.mjs` y `node tests/visits/testhost.mjs` | Sala de dos visitantes con transporte simulado y control de un servidor local con un conector de prueba. Estas comprobaciones no abren un túnel público. |
 | `node tests/editor/testgallery.mjs` | Capturas del README, enlaces de detalle, tarjetas interactivas y ejemplos de comandos de modelos, personas y guía. |
-| `node tests/editor/testonboarding.mjs` | Los 36 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
+| `node tests/editor/testonboarding.mjs` | Los 37 pasos de la guía, su posición según el tamaño de pantalla, el teclado y el registro de primera visita. |
 | `node tests/visits/testvisit.mjs` | Sala de visitas local, plazas, reloj, saludos, chat, reconexión, caducidad y separación respecto al editor. La prueba usa solo el equipo local. |
 | `node --disable-wasm-trap-handler tests/visits/testwalk.mjs` | Recorrido en primera persona, siete zonas de destino, movimientos y obstáculos fijos y móviles. |
 | `node tests/copilot/testwalkpilot.mjs` | Dictado y lectura simulados, alternativa escrita, selección de modelo, aislamiento de la consulta y cierre sin acceder al micrófono. |

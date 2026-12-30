@@ -11,6 +11,7 @@ import {mountWalk} from '../visits/walk.js'
 import {onboarding,firstVisit} from './onboarding.js'
 import {mountWorkspace} from './workspace.js'
 import {openPathEditor,savedPathOverlay} from './path-editor.js'
+import {runRobotPath} from '../robots/run-path.js'
 import {mountAmbient} from './ambient-panel.js'
 import {snapPanel} from './snap-panel.js'
 import {lidAndTube} from './snap-parts.js'
@@ -90,10 +91,10 @@ let doc,sel,view,snapUI,toggleAmbient,treeMode='tree',filter='',linked=false,sta
 let safetyUI,wiringUI,domes,recordUI,photoUI,r03UI,softUI,stationUI,pandaUI,rate=1
 let map=new Map(),moving=[],people=[],openPeople,footprints,clamps,openClamps,toastTimer,screenLayer
 let chosen=new Set(),rangeStart,robots,stationBefore
-let pathUI,savedPath
+let pathUI,savedPath,pathRun
 const hiddenPaths=new WeakSet()
 function syncSavedPath(){
- const object=!pathUI&&!play&&!sim&&!trace&&!walkUI?.active&&!snapUI?.active&&!r03UI?.active&&
+ const object=!pathUI&&!pathRun&&!play&&!sim&&!trace&&!walkUI?.active&&!snapUI?.active&&!r03UI?.active&&
   !view.wiringOnly&&sel&&chosen.size===1&&robotFor()?.object
  let show=object?.userData?.robotPath&&!hiddenPaths.has(object)
  for(let o=object;show&&o;o=o.parent)if(!o.visible)show=false
@@ -119,8 +120,8 @@ function editRobotPath(example=false){
  try{
   savedPath?.dispose();savedPath=null
   pathUI=openPathEditor({view,doc,map,owners,owner,hardware:{station:stationUI,panda:pandaUI,tools:endTools},
-   icon,esc,notice,example:example&&(doc.demo?'arm':doc.factory&&owner===r03?'r03':false),
-   finish(item,data){
+   icon,esc,notice,example:example&&(doc.demo?'arm':doc.factory&&owner===r03?'r03':false),checkOnOpen:example==='blocked',
+   finish(item,data,workflow=false){
     pathUI=null
     if(data!==undefined){
      hiddenPaths.delete(item.object)
@@ -129,8 +130,40 @@ function editRobotPath(example=false){
      notice(data?t('Trayectoria guardada en el robot.','Path saved on the robot.'):t('Trayectoria eliminada.','Path removed.'))
     }
     view.layout();view.invalidate()
+    if(workflow)route('pathFlow')
    }})
  }catch(e){notice(e.message)}
+}
+async function followRobotPath(params,signal){
+ if(busy||trace||modal.open||sim?.line||writingProject||pathRun)throw Error(t('Detén la reproducción y vuelve al editor.','Stop playback and return to the editor.'))
+ const owner=robotFor(objectBy(params.id))
+ if(!owner)throw Error(t('Selecciona el robot que tiene la trayectoria.','Select the robot that owns the path.'))
+ if(!owner.object.userData.robotPath)throw Error(t('Guarda una trayectoria en este robot.','Save a path on this robot first.'))
+ if(r03UI?.active)r03UI.close()
+ pause();trackDriver=false;snapUI?.close()
+ savedPath?.dispose();savedPath=null
+ const source=doc,manual=robot,controller=pathRun=new AbortController()
+ const valid=()=>doc===source&&robot===manual&&map.get(owner.object.uuid)===owner.object
+ const panels=$$('header,#workspaceBar,#left,#right,#timeline,#tour,#tools,.topview')
+ const inactive=panels.filter(el=>!el.inert)
+ const locked=view.locked
+ busy=true
+ try{
+  for(const el of inactive)el.inert=true
+  view.lock(true)
+  return await runRobotPath({doc,view,map,owner,hardware:{station:stationUI,panda:pandaUI,tools:endTools},
+   manual,valid,signal:signal?AbortSignal.any([signal,controller.signal]):controller.signal,factor:params.factor,
+   onFrame:()=>{if(manual){target.position.copy(manual.worldTip());syncRig()}else updateTF()}})
+ }finally{
+  busy=false;pathRun=null
+  for(const el of inactive)el.inert=false
+  if(valid()){
+   view.lock(locked)
+   if(manual){target.position.copy(manual.worldTip());view.tr.attach(target);syncRig()}
+   else updateTF()
+  }
+  view.invalidate()
+ }
 }
 function robotFor(object=sel){
  if(!object)return null
@@ -301,7 +334,16 @@ function setup(){
   const root=group('');group('World',root)
   install({name:'Nova_Cola_Linea_07.usda',root,axis:'Z',unit:1,start:0,end:240,fps:24})
  }else if(['empty','snap'].includes(options.get('demo')))emptyScene()
- else install(assembly())
+ else{
+  const arm=assembly()
+  if(showPathObstacle(options)){
+   const post=new T.Mesh(new T.BoxGeometry(.14,.14,2.30),material(['Signal red','#dc4051',.15,.42]))
+   post.position.set(.85,-1.42,1.15)
+   post.name=t('Poste','Post');post.userData.kind='Mesh'
+   post.castShadow=post.receiveShadow=true;arm.root.children[0].add(post)
+  }
+  install(arm)
+ }
  machineUI=machiningPanel({$,icon,esc,state:cncState,openCycle:step=>replayCNC(step).catch(error),focus:index=>station(index)})
  dispatchUI=dispatchPanel({$,esc,icon,state:dispatchState,replay:()=>replayPallets().catch(error)})
  processUI=processPanel({$,icon,esc,view,config:curtainEditor,ride:f=>plantModule.followCase(view,f),replay:(key,slow,detail)=>processReplay(key,slow,detail).catch(error)})
@@ -374,7 +416,7 @@ function setup(){
    if(options.get('pallets')==='1')return replayPallets()
    if(options.has('impact'))return impact({mode:modes.includes(options.get('impact'))?options.get('impact'):'all',slow:options.get('slow')==='1'})
   }
-  if(!visitMode&&panel==='path')return editRobotPath(options.get('example')==='1')
+  if(!visitMode&&panel==='path')return editRobotPath(showPathObstacle(options)?'blocked':options.get('example')==='1')
   if(panel==='soft')return openSoft(options.get('mode'))
   if(panel==='station')return addStation()
   if(panel==='panda'){
@@ -406,6 +448,9 @@ function setup(){
  Promise.resolve().then(boot).catch(error)
  sampleViewport=viewportMeter($('#viewportFPS'),view.renderer.domElement)
  requestAnimationFrame(animate)
+}
+function showPathObstacle(options){
+ return options.get('demo')==='arm'&&options.get('panel')==='path'&&options.get('example')==='blocked'
 }
 function emptyScene(){
  const root=group('');group('World',root)
@@ -673,6 +718,7 @@ function inspector(){
  if(owner&&!j)html+=block('workflow',t('Flujo del robot','Robot workflow'),
   '<div class="info" translate="no">'+esc(owner.label)+' · '+esc(owner.object.userData.robotFlow?.name||t('Plantilla','Template'))+'</div>'+
   act('robotPath',t('Trayectoria del robot','Robot path')+(owner.object.userData.robotPath?' · '+owner.object.userData.robotPath.points.length:''),'Route','wide')+
+  (owner.object.userData.robotPath?act('pathFlow',t('Flujo de trayectoria','Path workflow'),'Workflow','wide authorPrimary'):'')+
   (owner.object.userData.robotPath?act('showRobotPath',hiddenPaths.has(owner.object)?t('Mostrar trayectoria','Show path'):t('Ocultar trayectoria','Hide path'),hiddenPaths.has(owner.object)?'Eye':'EyeOff','wide'):'')+
   act('robotFlow',owner.object.userData.robotFlow?t('Editar flujo','Edit workflow'):t('Abrir flujo con IA','Open AI workflow'),'Workflow','wide authorPrimary')+
   (owner.object.userData.robotFlow?'':act('blankFlow',t('Nuevo flujo vacío','New blank workflow'),'Plus','wide')))
@@ -1265,10 +1311,10 @@ function animate(now){
   if(n>doc.end&&!loop){if(sim?.line)stopSim();else pause(true)}
  }
  if(pathUI)pathUI.tick(dt)
- else modelsUI?.tick(dt)
+ else if(!pathRun)modelsUI?.tick(dt)
  // An FMI mapping may take control of an axis during tick. The production
  // world has already advanced, so manual stepping begins on the next frame.
- if(sim&&sim!==lineWorld){
+ if(sim&&sim!==lineWorld&&!pathRun){
   if(sim.step(dt)){updateTF();view.invalidate()}
   if(doc.factory)contacts()
  }
@@ -1279,13 +1325,13 @@ function animate(now){
   station(id,t*2-1)
  }
  const physicsDt=(play||sim?.line)&&!preview?.trial?dt*rate*(processUI?.rate||1):visitMode ? dt*.45 : dt
- if(!trace&&doc?.curtain?.step(physicsDt)){view.invalidate();if(camIndex===14)processUI?.update(doc,frame)}
+ if(!trace&&!pathRun&&!pathUI&&doc?.curtain?.step(physicsDt)){view.invalidate();if(camIndex===14)processUI?.update(doc,frame)}
  if(!trace&&doc?.cables?.step(physicsDt))view.invalidate()
  if(clamps?.size&&view.dirty){clamps.update();footprints?.update()}
  walkUI?.tick(dt)
- if(!trace)softUI?.tick(dt,{frame,play,sim:!!sim})
+ if(!trace&&!pathRun&&!pathUI)softUI?.tick(dt,{frame,play,sim:!!sim})
  if(!trace)stationUI?.tick(dt)
- if(!trace&&!pathUI)pandaUI?.tick(now)
+ if(!trace&&!pathUI&&!pathRun)pandaUI?.tick(now)
  if(!trace)endTools?.tick()
  if(view.dirty){wiringUI?.update();safetyUI?.paint();domes?.update()}
  const draw=!trace&&view.dirty
@@ -1567,6 +1613,9 @@ function route(a,b){
  if(trace){if(a==='exittrace'){trace.stop();trace=null;view.invalidate()}else if(a==='savetrace')trace.save();return}
  if(a==='ambient')return toggleAmbient()
  if(a==='robotPath')return editRobotPath()
+ if(a==='pathFlow'){
+  try{return flowUI.robot(sel,{path:true})}catch(e){return notice(e.message)}
+ }
  if(a==='showRobotPath'){
   const obj=robotFor()?.object
   if(obj){if(hiddenPaths.has(obj))hiddenPaths.delete(obj);else hiddenPaths.add(obj);inspector();view.invalidate()}
@@ -1768,6 +1817,7 @@ function renderChoice(){
 function keyDown(e){
  if(visitMode||walkUI?.active)return
  if(pathUI)return pathUI.key(e)
+ if(pathRun){if(e.key==='Escape'){e.preventDefault();pathRun.abort()}return}
  if($('#toolIndex')?.open||$('#stLab')?.open||$('#models').open||$('#io').open||$('#gallery').open||$('#onboarding')?.open||$('#peoplePanel')?.open||$('#sharePanel')?.open||$('#clampPanel')?.open||$('#safetyPanel')?.open)return
  if(snapUI?.active&&!modal.open&&!e.target.closest('#objectSnapPanel')&&['Escape','Enter'].includes(e.key)){
   e.preventDefault();if(e.key==='Escape')snapUI.close();else snapUI.apply()
@@ -2377,11 +2427,13 @@ function approveChange(){
 async function execute(name,p={},signal){
  check(name,p)
  if(pathUI&&!['scene.info','help'].includes(name))throw Error(t('Cierra el editor de trayectorias.','Close the robot path editor first.'))
+ if(pathRun&&!['scene.info','help','workflow.status','workflow.stop'].includes(name))throw Error(t('Trayectoria en ejecución.','A robot path is running.'))
  if(signal?.aborted)throw Error('Detenido.')
  if(visitMode)throw Error('Esta sala es de solo visita.')
  if(walkUI?.active&&!['scene.info','help','factory.walk'].includes(name))throw Error('Sal del paseo antes de editar la escena.')
  if(name==='help')return {rules:catalog.help.note,commands:Object.fromEntries(Object.entries(catalog).filter(([k])=>k.startsWith(p.prefix||'')).map(([k,{title,fields,note,sample}])=>[k,{title,fields,note,sample}]))}
  if(name==='scene.info')return sceneInfo()
+ if(name==='robot.path')return followRobotPath(p,signal)
  if(name==='station.add')return addStation(signal)
  if(name.startsWith('panda.'))return pandaUI.command(name.slice(6),p,signal)
  if(name==='camera.analyze')return r03UI.analyzePhoto(photoUI.latest(),p,signal)
@@ -2721,6 +2773,7 @@ try{
  signalsUI=mountSignals({$,esc,icon,notice,download,scene:()=>doc,objects:()=>map,find:objectBy,path:pathOf,simulating:()=>!!sim,run:()=>simulate(),apply:applySignal})
  modelsUI=mountModels({$,esc,icon,notice,download,signals:signalsUI,find:objectBy,path:pathOf,simulating:()=>!!sim,apply:applySignal,run:()=>simulate(),selected:()=>sel})
  function objectsFor(command){
+  if(command==='robot.path')return [...map.values()].filter(o=>o.userData.robotPath).map(o=>({id:pathOf(o),label:label(o),selected:o===robotFor()?.object}))
   const camera=command==='camera.capture'
   return [...map.values()].filter(o=>camera?kind(o)==='Camera':o.userData.softBody)
    .map(o=>({id:camera?pathOf(o):o.name,label:label(o),selected:o===sel}))

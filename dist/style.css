@@ -2556,6 +2556,24 @@ body.pathEditing #view{isolation:isolate}
 #pathPanel #rpPlay{background:var(--teal);color:#0e2725}
 #rpStatus{font-size:12px;color:#88e1ce;min-height:17px}
 #rpStatus.rpWarn{color:#ffab8b}
+#pathPanel .rpGroup{gap:8px;padding-block:11px}
+#pathPanel .rpFoot{gap:7px;padding-block:10px}
+#pathPanel #rpList{max-height:clamp(94px,17vh,168px)}
+#pathPanel .rpOrient{margin:8px 0 4px}
+#pathPanel .rpOrient #rpFixed{accent-color:#70ddd2;margin:0;width:16px;height:16px;padding:0;flex:none;cursor:pointer}
+#pathPanel .rpOrient label{cursor:pointer;color:#eef3f8;font-weight:550}
+#pathPanel #rpAll{font-size:11px;min-height:24px;height:24px}
+#pathPanel .rpAngles label{display:grid;grid-template-columns:1fr;gap:4px;font-size:11px}
+#pathPanel .rpAngles label:nth-child(1){color:#fc838c}
+#pathPanel .rpAngles label:nth-child(2){color:#a4d68b}
+#pathPanel .rpAngles label:nth-child(3){color:#88b9fc}
+#pathPanel #rpRef{font-size:11px;margin-top:5px}
+#pathPanel #rpWorkflow{border-color:#43746c;color:#8ce5d8;background:#183331}
+#pathPanel #rpCheck{color:#dce7ff;background:#303846;flex-shrink:0}
+#rpCheckResult{font-size:11.5px;line-height:1.35;color:#bcc4d3;overflow-wrap:anywhere;max-height:53px;overflow:auto}
+#rpCheckResult.rpClear{color:#82e7d0}
+#rpCheckResult.rpWarn{color:#ff9e82}
+#pathRunHud{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:7;color:#9beadd;font-size:12px;border:1px solid #428d82;background:#0f2324f5;box-shadow:0 2px 6px #0006;padding:8px 12px;border-radius:6px;max-width:90%;width:max-content;pointer-events:none}
 #pathPanel #rpSave{background:#ff904f;color:#221407;font-size:13px;flex:1;height:34px}
 #pathPanel #rpCancel{height:34px;flex:.6}
 #rpConfirm{position:absolute;inset:auto 0 0;background:#28292f;padding:28px 20px;box-shadow:0 -10px 30px #0004}
@@ -2564,15 +2582,15 @@ body.pathEditing #view{isolation:isolate}
 #pathPanel #rpDiscard{color:#ffae8b}
 @media(max-width:720px) and (orientation:portrait){
  body.pathEditing main{flex-direction:column}
- #pathPanel{width:100%;height:49%;min-height:235px;max-height:65%}
+ #pathPanel{width:100%;height:55%;min-height:275px;max-height:65%}
  #pathPanel .rpTitle{min-height:38px}
  #pathPanel .rpGroup,#pathPanel .rpFoot{padding:9px 12px;gap:6px}
  #pathPanel .rpFoot{display:grid;grid-template-columns:1fr 1fr}
- #pathPanel .rpFoot .rpRow{grid-column:span 2}
+ #pathPanel .rpFoot .rpRow,#pathPanel #rpWorkflow{grid-column:span 2}
  #pathPanel .rpFoot #rpStatus{grid-column:span 2}
  #pathHud{top:7px;left:7px}
 }
-@media(max-height:520px){#pathPanel{width:300px}#pathPanel .rpGroup,#pathPanel .rpFoot{padding:6px 10px;gap:5px}#pathPanel .rpTitle{min-height:35px}}
+@media(max-height:590px){#pathPanel{width:300px;overflow:auto}#pathPanel .rpScroll{flex:none}#pathPanel .rpGroup,#pathPanel .rpFoot{padding:6px 10px;gap:5px}#pathPanel .rpTitle{min-height:35px}}
 
 body.snapping #right>:not(#objectSnapPanel,.resize){display:none!important}
 body.snapping #view canvas#stage{cursor:crosshair}

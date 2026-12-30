@@ -1,9 +1,10 @@
 import '../openusd/node-usd.mjs'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Object3D,Quaternion,Vector3} from 'three'
+import {pathMotion,inspectMotion} from '../../src/robots/path-motion.js'
 import {strToU8,unzipSync} from 'fflate'
 import {assembly} from '../../src/robots/robot.js'
-import {maxPathPoints,samplePath,sanitizePath} from '../../src/robots/robot-path.js'
+import {maxPathPoints,samplePath,sanitizePath,localPath,worldPath} from '../../src/robots/robot-path.js'
 import {restoreObjectSettings,writeObjectSettings} from '../../src/openusd/object-settings.js'
 
 const points=[[0,0,0],[1,0,0],[1,3,0],[1,3,-4]]
@@ -46,11 +47,45 @@ for(let i=1;i<=200;i++){
  const step=curve.at(i/200).distanceTo(curve.at((i-1)/200))
  assert.ok(Math.abs(step-curve.length/200)<.002)
 }
+for(const bad of [{},[],[0,0,0],[0,0,0,0],[1,2,3,Infinity]])
+ assert.equal(sanitizePath({...path,orientations:[bad,null,null,null]}),null)
+assert.equal(sanitizePath({...path,orientations:[null]}),null)
+const body=new Object3D(),parent=new Object3D()
+parent.add(body)
+parent.rotation.set(.5,.2,.3);body.rotation.set(-.6,.5,-.4);body.position.set(1,2,3)
+const placed=worldPath({...path,orientations:[[0,0,0,2],null,null,[0,0,1,0]]},body)
+const round=localPath(placed,body.matrixWorld,body.getWorldQuaternion(new Quaternion()))
+for(const [i,p] of points.entries())assert.ok(new Vector3(...round.points[i]).distanceTo(new Vector3(...p))<1e-10)
+assert.ok(new Quaternion(...round.orientations[3]).angleTo(new Quaternion(0,0,1,0))<1e-7)
+assert.equal(round.orientations[1],null)
+assert.equal(pathMotion(worldPath(path,body)).pose(.7).rotation,null)
+const yaw=d=>new Quaternion().setFromAxisAngle(new Vector3(0,0,1),d*Math.PI/180)
+const spin=pathMotion({...path,points:[new Vector3(),new Vector3()],orientations:[yaw(170),yaw(-170)]})
+assert.equal(spin.length,0)
+assert.ok(Math.abs(spin.duration-20/90)<1e-9)
+assert.ok(spin.pose(.5).rotation.angleTo(yaw(180))<1e-7)
+let pos=new Vector3(-.05,0,0),rot=yaw(170)
+const rig={axes:[],tcp:()=>pos,orientation:()=>rot,snapshot:()=>[pos,rot],restore:([p,r])=>{pos=p;rot=r},
+ reset(){pos=new Vector3();rot=yaw(170)},move(p,q){pos=p;rot=q||yaw(170)}}
+const mixed=pathMotion({...path,rig,points:[new Vector3(),new Vector3(1,0,0)],orientations:[null,yaw(-170)]})
+assert.equal(mixed.pose(0).rotation,null)
+assert.ok(mixed.pose(.5).rotation.angleTo(yaw(180))<1e-7)
+const checked=await inspectMotion({motion:spin,rig,unit:1,detector:{check:()=>null},retain:true})
+assert.equal(checked.issue,null)
+assert.equal(checked.approachSeconds,.2)
+for(let i=1;i<checked.frames.length;i++){
+ const [a,b]=checked.frames.slice(i-1,i+1)
+ assert.ok(a.rotation.angleTo(b.rotation)<=Math.PI/120+1e-7&&a.target.distanceTo(b.target)<=.010001)
+}
+const hit=await inspectMotion({motion:spin,rig,unit:1,detector:{check:()=>pos.x>-.03&&pos.x<-.01}})
+assert.ok(hit.issue.approach&&hit.issue.collision)
+assert.equal(pos.x,-.05)
 const arm=assembly(),name='Brazo_robotico',owner=doc=>doc.root.getObjectByName(name)
 // Keep the real five joints and transforms. The decorative meshes are not
 // needed for exercising the layer stack and both readers.
 for(const child of owner(arm).children)child.clear()
 const local={mode:'spline',speed:.175,points:Array.from({length:80},(_,i)=>[Math.cos(i/25),Math.sin(i/25),1+i/80])}
+local.orientations=local.points.map((_,i)=>i%2?[0,0,Math.sin(i/50),Math.cos(i/50)]:null)
 owner(arm).userData.robotPath=local
 const attrs=[]
 writeObjectSettings(owner(arm).userData,false,attrs)

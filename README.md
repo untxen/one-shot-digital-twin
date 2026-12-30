@@ -119,11 +119,18 @@ When you reopen the USD, Easy Twin rebuilds the tests and robot stations from sa
 
 1. Choose **Draw**. Click points on the **XY**, **XZ** or **YZ** plane at the specified offset. Choose **Surface** to pick points on visible geometry. Orbit by dragging the background.
 2. Drag a marker in the current plane. Hold **Shift** while dragging to move along the perpendicular axis. You can also type world XYZ coordinates in metres, insert a point, reorder the list or use **Ctrl+Z**.
-3. To teach positions with an articulated arm, expand **Jog joints and record TCP**. Move a joint and click **Record TCP** to append the current tool center point. The path stores positions, so multiple joint configurations can reach the same point.
-4. Choose **Linear** for straight segments or **Spline** for a smooth curve through the waypoints. Set the speed in m/s. Press **▶** or drag the time slider. The white ring follows the actual TCP. Check the reported error in millimetres and the red gap if the tool misses the target.
-5. Click **Save path** to keep one path per robot. Selecting that robot displays the path. **Hide path** hides it. Save the scene to retain the robot-relative waypoints in USD.
+3. Select a waypoint. Enable **Tool orientation** and set **Roll** (X), **Pitch** (Y) and **Yaw** (Z) in degrees relative to the starting tool pose, about world axes. Use **Apply to all** to hold one orientation or clear the checkbox to leave a point free. The Panda simulation supports yaw only. Under **Jog joints and record TCP**, move a joint and click **Record TCP** to capture both position and orientation.
+4. Choose **Linear** or **Spline** and set the speed in m/s. Press **▶** or drag the time slider. The white ring follows the tool center point (TCP). The tool takes the shortest rotation between specified orientations at up to 90°/s at normal speed. Use two points at the same XYZ with different angles for a turn in place.
+5. Click **Check path**. The editor checks the approach and the motion between waypoints, including reach, self-collisions and obstacles. It stops at the first problem and selects the next waypoint for editing. In the [blocked example](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=en), the gripper strikes a post between P03 and P04. Raise **P04 → Z** to **2.55 m** and check again.
+6. Click **Save path** to keep one path per robot. Save the scene to persist positions and orientations relative to the robot in USD. **Save and open workflow** also opens a **Follow robot path** node. Use **Step** to inspect the result or **Run** to play the workflow. If a workflow is already linked, this shortcut opens a preview and preserves the existing graph. To use the path in that graph, open **Edit workflow → + Node → Follow robot path**.
 
-Preview pauses production and restores the original pose on exit. It solves TCP position using inverse kinematics. It does not enforce a fixed tool orientation, check collisions or generate a controller program.
+| [Find the collision](https://untxen.github.io/one-shot-digital-twin/?demo=arm&panel=path&example=blocked&play=0&lang=en) | [Run the path on R03](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=path&example=1&play=0&lang=en) |
+| --- | --- |
+| ![Gripper contacting the post between two waypoints](examples/robot-path-blocked.jpg) | ![Follow robot path node with timing and TCP errors on R03](examples/path-workflow-r03.jpg) |
+
+The node reads the robot’s latest saved path and checks it again before moving. A collision, a joint jump or a target error over 1 mm or 1° blocks playback. Adjust the node’s speed factor from 0.1× to 4×. The result shows travel, timing, samples, maximum errors and the final TCP pose. Preview restores the original pose on exit. The workflow leaves the arm at its destination.
+
+**Simulation limits.** Checks sample the paused scene at intervals of up to 10 mm of tool travel or 1.5° of tool rotation, with extra samples for large joint changes. They use visible rigid meshes and exclude adjacent links, cables, skinned and instanced meshes. Thin contacts between samples and moving obstacles can be missed. These checks cannot certify a real robot motion.
 
 ### Ambient occlusion
 
@@ -157,7 +164,7 @@ The editor opens in English. Use the footer selector to remember a different lan
 
 [![All tools grouped by task in the editor](examples/workspace-tools.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en)
 
-The **Quick guide** introduces the editor in 36 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
+The **Quick guide** introduces the editor in 37 steps on your first visit. Jump to a topic or reopen it from **Help → Quick guide**.
 
 Click **Demos** next to **Factory** in the top bar and search by name or topic, such as `R02`. The **Safety** category groups reviews, findings and robot reach envelopes. Choose **Safety review** on the workspace toolbar to [locate a finding on the palletizer](https://untxen.github.io/one-shot-digital-twin/?panel=safety&profile=robots&locate=2&lang=en) and download a preliminary report.
 
@@ -220,7 +227,7 @@ The plant gives 36 pallets, 159 cartons and 48 bottles individual placements tha
 
 During each **50-second simulation cycle**, four FANUC M-710iC/50E robots and one Addverb Syncro10 cobot coordinate 30 axes. Three MiR 100 robots travel through the plant. Production follows programmed routes. Rapier calculates contact between loose loads.
 
-[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 74 demos. This page includes 115 screenshots and an animated GIF, with links to the views and guides.
+[Tour the running line](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1&lang=en) or choose from **45 cameras** below the viewport. Drag the background to orbit. The [web gallery](https://untxen.github.io/one-shot-digital-twin/?gallery=1&lang=en) contains 75 demos. This page includes 117 screenshots and an animated GIF, with links to the views and guides.
 
 The factory starts at **0.45×** speed. Open the **fps** menu on the timeline and choose 0.25×, 0.45×, 1× or 2×. The **¼×** button in a process panel slows the current speed by another factor of four. **Impact** has its own speed control.
 
