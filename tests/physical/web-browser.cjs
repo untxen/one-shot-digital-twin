@@ -16,6 +16,7 @@ const headers={
  try{
   const context=await browser.newContext({viewport:{width:1440,height:920},serviceWorkers:'block',offline:true})
   const errors=[],calls=[]
+  let gpuAttempts=0
   context.setDefaultTimeout(20000)
   context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)))
   // Custom protocols don't go through route(). Stop even programmatic clicks
@@ -40,6 +41,11 @@ const headers={
      calls.push(url.pathname)
      if(url.pathname==='/api/connect'){
       assert.equal(h.authorization,undefined)
+      if(data.scope==='r03'){
+       assert.deepEqual(data,{scope:'r03',language:'en'})
+       if(++gpuAttempts===1)return route.fulfill({status:403,headers,json:{reason:'denied'}})
+       return route.fulfill({headers,json:{key,scope:'r03'}})
+      }
       if(data.scope==='editor'){
        assert.deepEqual(data,{scope:'editor',language:'es'})
        return route.fulfill({status:403,headers,json:{reason:'denied'}})
@@ -48,6 +54,12 @@ const headers={
       return route.fulfill({headers,json:{key,scope:'vision'}})
      }
      assert.equal(h.authorization,'Bearer '+key)
+     if(url.pathname==='/api/r03/status')return route.fulfill({headers,json:{ok:true,data:{vision:{ok:true},planning:{available:true}}}})
+     if(url.pathname==='/api/r03/vision'){
+      assert.match(data.image,/^data:image\/(png|jpeg);base64,/)
+      assert.match(data.prompt,/cardboard box/i)
+      return route.fulfill({status:401,headers,json:{error:'R03_SESSION_EXPIRED'}})
+     }
      if(url.pathname==='/api/models')return route.fulfill({headers,json:{models:['mock-default',model]}})
      if(url.pathname==='/api/physical'){
       assert.equal(data.engine,'codex')
@@ -120,7 +132,30 @@ const headers={
   assert.match(await p.getAttribute('#cpSettings a','href'),/CODEX-WEB\.md$/)
   await checkStorage()
   assert.deepEqual(calls,['/api/connect','/api/models','/api/physical','/api/disconnect','/api/connect'])
+  calls.length=0
+  await p.goto(base+'?demo=factory&panel=r03&play=0&lang=en')
+  const action=k=>p.locator('#r03Dock [data-r="'+k+'"]')
+  await action('step').click()
+  await p.waitForSelector('#r03Panel img')
+  assert.deepEqual(calls,[])
+  assert.equal(await action('connect').innerText(),'Connect GPU')
+  await action('connect').click()
+  await p.waitForSelector('#r03Panel .r03Error')
+  assert.match(await p.innerText('#r03Panel .r03Error'),/not authorized/i)
+  await action('connect').click()
+  await action('disconnect').waitFor()
+  assert.equal(await p.locator('#r03Panel .r03Health .yes').count(),2)
+  await checkStorage()
+  await action('step').click()
+  await action('connect').waitFor()
+  assert.match(await p.innerText('#r03Panel .r03Error'),/Connect GPU/)
+  await action('connect').click()
+  await action('disconnect').waitFor()
+  await Promise.all([p.waitForResponse(connector+'/api/disconnect'),action('close').click()])
+  await checkStorage()
+  assert.deepEqual(calls,['/api/connect','/api/connect','/api/r03/status','/api/r03/vision','/api/connect','/api/r03/status','/api/disconnect'])
   assert.deepEqual(errors,[])
+  console.log('Offline Pages · R03 camera without authorization, refusal, session expiry, reconnect and close OK')
   console.log('Offline Pages · mock Codex, selected model, photo, six nodes, tray 1/3, disconnect and editor denial OK')
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

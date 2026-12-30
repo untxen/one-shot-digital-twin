@@ -1,4 +1,5 @@
 import {createR03Rig} from './r03-rig.js'
+import {webCodex,createWebGPU} from '../copilot/web-codex.js'
 
 const names=['prepare','capture','analyze','plan','pick','place']
 const glyphs=['RadioTower','Camera','ScanEye','Route','Grab','PackageCheck']
@@ -7,6 +8,21 @@ const labels=()=>tr(['Esperar caja','Tomar foto','Analizar con IA','Calcular mov
 const defaults=()=>tr('Localiza la caja de cartón sobre los rodillos.','Locate the cardboard box on the rollers.')
 const phaseNames={approach:['Aproximación','Approach'],pick:['Vacío activo','Vacuum on'],lift:['Elevación','Lift'],transfer:['Traslado','Transfer'],place:['Liberación','Release'],retreat:['Retirada','Retreat']}
 const key='easy-twin.r03.v1'
+const guide='https://github.com/untxen/one-shot-digital-twin/blob/main/tools/physical-ai/README.md'
+const gpuErrors={
+ R03_SESSION_EXPIRED:['Pulsa «Conectar GPU» para usar Cosmos y cuRobo.','Click “Connect GPU” to use Cosmos and cuRobo.'],
+ R03_GPU_BUSY:['La GPU está ocupada. Inténtalo en unos segundos.','The GPU is busy. Try again in a few seconds.'],
+ R03_INVALID_REQUEST:['Comprueba los datos del paso de R03.','Check the R03 step inputs.'],
+ R03_STATUS_FAILED:['No se ha podido comprobar la GPU.','Could not check the GPU.'],
+ R03_VISION_FAILED:['Cosmos no pudo analizar la foto. Comprueba el modelo local.','Cosmos could not analyze the photo. Check the local model.'],
+ R03_PLAN_FAILED:['cuRobo no pudo calcular la ruta. Comprueba la pose y los obstáculos.','cuRobo could not plan a path. Check the pose and obstacles.']
+}
+function localError(e){
+ if(e.message==='R03_NOT_INSTALLED')return webCodex?
+  tr('Prepara el motor de R03 en la carpeta del conector de este PC.','Set up R03 in the connector folder on this PC.'):
+  tr('Abre «Iniciar R03 local» en este PC para usar la GPU.','Run “Iniciar R03 local” on this PC to use the GPU.')
+ return Object.hasOwn(gpuErrors,e.message)?tr(...gpuErrors[e.message]):e.message
+}
 
 export async function localGPU(op,data,signal){
  if(location.protocol!=='http:'||location.hostname!=='127.0.0.1')throw Error('R03_NOT_INSTALLED')
@@ -36,29 +52,37 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
   if(typeof c?.retry==='boolean')config.retry=c.retry
  }catch{}
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(config))}catch{}}
- let rig,owner,mode='robot',status,probe,controller,op='',reason='',phase='',next=0,inspect=0
+ let rig,owner,mode='robot',status,probe,checking,controller,op='',reason='',phase='',next=0,inspect=0
+ let gpu
+ const requestGPU=(op,data,signal)=>gpu?gpu.request(op,data,signal):localGPU(op,data,signal)
  let captured,detection,target,plan,attempts=0,split=0,planMs=0,showPath=true,failed=false
  const act=(id,g,text,disabled=false,cls='')=>`<button type="button" class="${cls}" data-r="${id}" ${disabled?'disabled':''} title="${esc(text)}" aria-label="${esc(text)}">${icon(g,15)}<span>${esc(text)}</span></button>`
- const localError=e=>e.message==='R03_NOT_INSTALLED'?tr('Abre «Iniciar R03 local» en este PC para usar la GPU.','Run “Iniciar R03 local” on this PC to use the GPU.'):e.message
  function photo(){
   const b=detection?.found&&detection.bbox
   return captured?`<div class="r03Photo"><img alt="R03 · RGB" src="${captured.image}">${b?`<i style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"><span>${tr('Caja','Box')} 01</span></i>`:''}</div>`:
    `<div class="r03Photo waiting">${icon('Camera',25)}${tr('Cámara de muñeca','Wrist camera')} · RGB-D</div>`
  }
  function message(){
+  if(gpu&&checking)return gpu.linked?tr('Comprobando Cosmos y cuRobo…','Checking Cosmos and cuRobo…'):tr('Autoriza la conexión en el navegador y en Windows.','Allow the connection in your browser and in Windows.')
   if(reason)return reason
   if(phase)return tr(...phaseNames[phase])
   if(op==='vision')return tr('Cosmos está analizando la foto…','Cosmos is analyzing the photo…')
   if(op==='plan')return tr('cuRobo está calculando la ruta…','cuRobo is planning a path…')
   if(next===6)return tr('Caja depositada · CV-03 lista','Box placed · CV-03 ready')
   if(next===4)return tr('Trayectoria validada','Trajectory validated')
+  if(gpu&&!gpu.linked&&next>=2)return tr(...gpuErrors.R03_SESSION_EXPIRED)
   return tr('Siguiente · ','Next · ')+labels()[next]
  }
  const row=(k,v)=>`<div class="r03Row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`
  function draw(){
   if(!rig)return
   const working=!!controller,ready=!!plan,txt=message()
-  const runDisabled=working||next===6||failed
+  const offline=gpu&&!gpu.linked
+  const runDisabled=working||next===6||failed||!!(gpu&&checking)
+  const link=!gpu?'':checking?act('cancel','X',tr('Cancelar','Cancel'),working):
+   offline?act('connect','Cpu',tr('Conectar GPU','Connect GPU'),working,'accent'):
+   act('disconnect','Unplug',tr('Desconectar GPU','Disconnect GPU'),working,'r03Icon r03Linked')
+  const warning=status?.error||status?.vision?.error||status?.planning?.error
   const state=`<div role="status" class="r03State ${reason?'r03Error':''}">${esc(txt)}</div>`
   const fps=plan?.steps?.at(-1)?.t
   const coords=target?row('X / Y / Z · mm',target.pick.map(x=>Math.round(x*1000)).join(' / '))+row(tr('Giro','Yaw'),target.yaw.toFixed(1)+'°'):''
@@ -80,9 +104,10 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
     <label class="r03Row"><span>${tr('Reintentar una vez','Retry once')}</span><input id="r03Retry" type="checkbox" ${config.retry?'checked':''} ${working?'disabled':''}></label>
     <label class="r03Row"><span>${tr('Velocidad','Speed')}</span><select id="r03Speed" ${working?'disabled':''}>${[.5,1,1.5,2].map(n=>`<option value="${n}" ${config.speed===n?'selected':''}>${n}×</option>`).join('')}</select></label>
     </div>
-    <div class="r03Health">${statusLine('Cosmos 2B',status?.vision?.ok)}${statusLine('cuRobo',status?.planning?.available)}${act('check','RefreshCw',tr('Comprobar','Check'),working||!!probe,'r03Icon')}</div>
-    <small>${esc(status?.vision?.gpu||status?.planning?.gpu||tr('Inferencia local','Local inference'))}</small>
-    ${status?.error||status?.planning?.error||status?.vision?.error?`<div class="r03Warning">${esc(status.error||status.vision?.error||status.planning?.error)}</div>`:''}
+    <div class="r03Health">${statusLine('Cosmos 2B',status?.vision?.ok)}${statusLine('cuRobo',status?.planning?.available)}${offline?'':act('check','RefreshCw',tr('Comprobar','Check'),working||!!probe,'r03Icon')}</div>
+    <small>${offline?tr('La foto se analiza en tu PC.','The photo is analyzed on your PC.'):esc(status?.vision?.gpu||status?.planning?.gpu||tr('Inferencia local','Local inference'))}</small>
+    ${gpu&&(offline||warning)?`<a class="r03Guide" href="${guide}" target="_blank" rel="noopener noreferrer">${tr('Configurar GPU','GPU setup')}</a>`:''}
+    ${warning?`<div class="r03Warning">${esc(localError({message:warning}))}</div>`:''}
     <small class="r03Credit">Built on NVIDIA Cosmos · ${tr('Solo simulación','Simulation only')}</small>
    </div>`
   pop.hidden=mode!=='floor'&&innerWidth>850
@@ -91,16 +116,35 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
     <div class="r03Tabs">${[['robot','Bot',tr('Robot','Robot')],['line','Workflow',tr('Línea 07','Line 07')],['floor','Box',tr('Supervisión','Monitor')]].map(([m,g,title])=>act(m,g,title,false,m===mode?'selected':'')).join('')}</div>
     <div class="grow"></div>${controls}${act('reset','RotateCcw',tr('Reiniciar','Reset'),working,'r03Icon')}
     ${resume||(working?act('stop','Square',tr('Detener','Stop'),false,'danger'):
-      act('step','StepForward',tr('Paso a paso','Step'),runDisabled)+act('run','Play',tr('Ejecutar','Run'),runDisabled,'accent'))}
+      act('step','StepForward',tr('Paso a paso','Step'),runDisabled||offline&&next>=2&&!ready)+
+      ((offline||gpu&&checking)&&!ready?'':act('run','Play',tr('Ejecutar','Run'),runDisabled,'accent')))}
+    ${link}
     ${act('close','X',tr('Cerrar','Close'),false,'r03Icon')}
    </div>
    <div class="r03Steps">${names.map((n,i)=>`<button data-r="node-${i}" class="${i===next?'current':''} ${i<next?'done':''} ${i===inspect?'focused':''}" ${working||i>next||failed?'disabled':''}><b>${icon(glyphs[i],15)} <small>${i<next?'✓':'0'+(i+1)}</small></b>${labels()[i]}</button>`).join('')}</div>
    <div class="r03Foot"><span>R03 · ${tr('Simulación','Simulation')} · ${mode==='line'?'CV-03':tr('Solo GPU local','Local GPU only')}</span>${esc(txt)}</div>`
  }
- function refresh(){
-  if(probe||!rig)return
-  probe=localGPU('status',{}).then(r=>{status=r.data},e=>{status={error:localError(e)}}).finally(()=>{probe=null;draw()})
+ function refresh(connect=false){
+  if(probe||!rig||gpu&&!gpu.linked&&!connect)return
+  const task=checking=new AbortController()
+  const {signal}=task
+  if(gpu){reason='';status=null}
+  probe=(async()=>{
+   if(connect)await gpu.connect(signal)
+   signal.throwIfAborted()
+   const reply=await requestGPU('status',{},signal)
+   if(!signal.aborted)status=reply.data
+  })().catch(e=>{
+   if(signal.aborted)return
+   status={error:localError(e)}
+   if(gpu)reason=status.error
+  }).finally(()=>{if(task===checking){probe=checking=null;draw()}})
   draw()
+ }
+ function disconnect(){
+  checking?.abort();probe=checking=null
+  gpu?.disconnect()
+  status=null
  }
  function switchMode(m,fromFlow=false){
   mode=m;document.body.dataset.r03=m
@@ -117,6 +161,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
  function close(restore=true){
   if(!rig)return
   controller?.abort();controller=null
+  disconnect();gpu=null
   const release=owner.release,old=rig
   rig=owner=null
   if((flow.status().running||flow.status().next)&&flow.action('get').graph.nodes.some(n=>n.command.startsWith('r03.')))flow.action('stop')
@@ -131,6 +176,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    const session=acquire()
    try{rig=createR03Rig({doc:session.doc,view,yawDeg:config.yawDeg})}catch(e){session.release(true);throw e}
    owner=session
+   if(webCodex)gpu=createWebGPU()
    clear();next=1;inspect=1
    document.body.classList.add('r03Active')
    panel.hidden=dock.hidden=false
@@ -165,7 +211,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    let fail
    for(let j=0;j<((p.retry??config.retry)?2:1);j++){
     if(j)take()
-    const {data}=await localGPU('vision',{image:captured.image,prompt},signal)
+    const {data}=await requestGPU('vision',{image:captured.image,prompt},signal)
     check(signal);detection=data
     if(data.found){
      try{target=rig.locate(data);break}catch(e){fail=e.message}
@@ -178,7 +224,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    result={found:true,attempts,...target,model:detection.model,bbox:detection.bbox}
   }
   if(i===3){
-   const reply=await localGPU('plan',rig.request(target),signal)
+   const reply=await requestGPU('plan',rig.request(target),signal)
    check(signal);const data=reply.data
    if(data.provider!=='cuRobo'||!data.gpu||!Array.isArray(data.steps))throw Error('cuRobo · Invalid plan')
    const n=data.steps.findLastIndex(s=>s.phase==='lift')
@@ -244,6 +290,8 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire}){
    else if(k==='stop'){controller?.abort();if(flow.status().running)flow.action('stop')}
    else if(k==='reset'){if(mode==='line')flow.action('stop');reset()}
    else if(k==='check')refresh()
+   else if(k==='connect'&&gpu&&!controller&&e.isTrusted)refresh(true)
+   else if((k==='disconnect'||k==='cancel')&&gpu&&!controller){disconnect();reason='';draw()}
    else if(k==='path'){showPath=!showPath;rig.showPath(showPath);draw()}
    else if(['line','robot','floor'].includes(k))switchMode(k)
    else if(k==='run'||k==='step')await run(k==='run'?5:next)
