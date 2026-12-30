@@ -77,6 +77,15 @@ function validate(plan,rig,robot,request){
     placeIndex>=steps.length-1||steps[pickIndex]?.phase!=='pick'||steps[placeIndex]?.phase!=='place')invalid()
  const base=new M().copy(robot.matrixWorld).invert().multiply(rig.axes[0].a.matrixWorld)
  const rot=new M(),fk=new M(),p=new V(),seen=new Set()
+ // The kinematic solver stores joint translations in scene units. cuRobo
+ // always returns TCP samples in metres relative to the robot base.
+ const scale=robot.getWorldScale(new V()).x
+ function metric(m){
+  const out=m.clone()
+  for(const k of [12,13,14])out.elements[k]/=scale
+  return out
+ }
+ const links=rig.axes.map(e=>[metric(e.frameA),metric(e.attachment)])
  let prev=-1
  for(const [i,step] of steps.entries()){
   const {q,t:time,tcp,phase}=step||{}
@@ -90,7 +99,7 @@ function validate(plan,rig,robot,request){
    const delta=Math.abs(q[j]-(i?steps[i-1].q[j]:request.q[j]))
    if(i?delta>Math.min(30,(time-steps[i-1].t)*600+.03):delta>.05)invalid()
    rot.makeRotationAxis(e.axis,rad((q[j]-e.home)*e.direction))
-   fk.multiply(e.frameA).multiply(rot).multiply(e.attachment)
+   fk.multiply(links[j][0]).multiply(rot).multiply(links[j][1])
   }
   p.copy(rig.tip).applyMatrix4(fk)
   if(p.distanceTo(new V(...tcp))>.002)invalid()
@@ -176,7 +185,11 @@ export function createR03Rig({doc,view,yawDeg=0,sensorFactory=makeSensor}){
   rig=makeRobot({root:robot,axis:'Z',unit:1},map)
   if(rig?.axes.length!==6||rig.end.b!==wrist||rig.axes.some((e,i)=>e.b!==links[i]))invalid()
   doc.cables?.reset()
-  station=stationModel({root,robot,carton,belt,pallet})
+  station=stationModel({root,robot,carton,belt,pallet,portable:!!doc.station})
+  if(doc.station){
+   const scale=root.getWorldScale(new V()).x
+   camera.near*=scale;camera.far*=scale;camera.updateProjectionMatrix()
+  }
   mount.matrixAutoUpdate=false
   view.scene.add(mount,path)
   redraw()
@@ -191,7 +204,7 @@ export function createR03Rig({doc,view,yawDeg=0,sensorFactory=makeSensor}){
   root.updateMatrixWorld(true)
   redraw()
   const image=sensor(camera).toDataURL('image/jpeg',.94)
-  depth=wristDepth(root,camera)
+  depth=wristDepth(root,camera,doc.station?root.matrixWorld.clone().invert():null)
   return {image,width,height,world:camera.matrixWorld.toArray(),projection:camera.projectionMatrix.toArray()}
  }
  function locate(detection){
@@ -199,7 +212,8 @@ export function createR03Rig({doc,view,yawDeg=0,sensorFactory=makeSensor}){
   if(started||!depth)invalid()
   target=requestData=source=verified=marker=null
   releaseChildren(path);view.invalidate()
-  const plane=belt.getWorldPosition(new V()).z+.319
+  const origin=belt.getWorldPosition(new V())
+  const plane=(doc.station?root.worldToLocal(origin):origin).z+.319
   target=station.target(locateCarton(depth,detection,plane))
   station.verifyPickup(target)
   return structuredClone(target)

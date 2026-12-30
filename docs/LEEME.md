@@ -1,8 +1,8 @@
 # Easy Twin · Guía del editor Axis
 
-En **Fábrica → R03 · AI** puedes programar el paletizador en la propia escena Nova Cola. Para probarlo con Cosmos y cuRobo, sigue la [instalación local en Windows](../tools/physical-ai/README.md). Abre **Iniciar R03 local.cmd**, selecciona el giro de la caja y pulsa **Paso a paso**. En **Línea 07** puedes editar las conexiones y la condición de detección. **Reanudar línea** devuelve el control a la animación de fábrica después del depósito.
+En el visor principal puedes [soltar una pelota deformable](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball), [recoger piezas con un Panda](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla) o [probar un FANUC con cámara](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0). Usa **Añadir** para incorporar esos objetos al documento abierto y **Física** para volver al ensayo o al flujo del robot seleccionado.
 
-En **Demos → Physical AI** abre [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla). Pulsa **Paso a paso** para ver la captura, la selección y la trayectoria de la pinza antes de recoger una pieza. Puedes usar visión local o [conectar tu Codex desde la web](CODEX-WEB.md). Para NVIDIA y otros modelos usa el [servidor local de Physical AI](PHYSICAL-AI.md).
+El [R03 de la Línea 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0) trabaja en la fábrica Nova Cola. Para usar Cosmos y cuRobo desde la web, [prepara la GPU y el conector en Windows](../tools/physical-ai/README.md) una vez. Pulsa **Conectar GPU**, acepta solo los permisos que acabas de solicitar y pulsa **Ejecutar**. El cálculo es local y no consume créditos de Codex.
 
 [Abrir Easy Twin](https://untxen.github.io/one-shot-digital-twin/) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Modelos FMI](FMI.md) · [Fábrica en movimiento](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) · [Línea 07](LINEA.md) · [Señales](SENALES.md) · [Descargar el ZIP actual](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip)
 
@@ -15,7 +15,8 @@ Empieza por la fábrica para ver una instalación completa o por el [brazo de ap
 | Explorar una escena, crear un flujo o probar el generador de señales | [Abre la web](https://untxen.github.io/one-shot-digital-twin/). El navegador procesa los archivos USD en el equipo. |
 | [Visitas remotas](VISITAS.md) | En la fábrica, abre **Compartir → Crear visita**. Copia la invitación y envíala en privado. Con WebRTC basta con dos navegadores. Cada participante puede elegir nombre y avatar, saludar con **H**, escuchar y activar su micrófono. |
 | Trabajar sin WebGL 2 | Usa el [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu). Abre la fábrica en pausa con sombreado simplificado. Pulsa Espacio para reproducirla. |
-| Usar [Copilot con IA](#elegir-proveedor-y-modelo) o conectar un cliente MCP | Inicia el servidor local incluido en la descarga. Para las preguntas en lenguaje natural elige Codex o Claude Code con sesión activa en tu PC. |
+| Usar Codex desde la web | [Registra el conector en Windows](CODEX-WEB.md). En el chat pulsa **Conectar mi Codex**. En un flujo de visión pulsa **Conectar Codex**. |
+| Usar [Claude Code o MCP](#elegir-proveedor-y-modelo) | Abre la copia local. Para Claude Code necesitas una sesión activa en tu PC. |
 | Explorar un servidor OPC UA o leer protocolos industriales | Sigue la [guía de conexiones](SENALES.md). Los controladores usan un proceso Python en la copia local. |
 
 Usa el ZIP de la rama `main` para seguir esta guía. **v1.0.0** corresponde a la primera versión publicada y conserva las funciones de aquel momento.
@@ -37,9 +38,9 @@ Puedes pulsar **Ir al editor**, **Omitir** o **Esc**. El navegador recuerda si c
 
 ## Galería y accesos directos
 
-Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 64 demos por **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
+Pulsa **Demos** junto a **Fábrica** en la barra superior. También puedes abrir **Ayuda → Galería de demos** o entrar en la [galería del navegador](https://untxen.github.io/one-shot-digital-twin/?gallery=1). Filtra las 65 demos por **Physical AI**, **Fábrica**, **Seguridad**, **Física**, **Programación** o **Editor 3D**. En **Seguridad** encontrarás el análisis de la escena, la localización de hallazgos y las cúpulas de alcance.
 
-Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. **Abrir demo** lleva la prueba a otra pestaña.
+Escribe un nombre o tema en **Buscar demos**. La búsqueda admite varias palabras y funciona sin tildes. Por ejemplo, `cupulas R02` encuentra la vista del paletizador. Pulsa una captura para verla ampliada. **Volver** recupera los filtros y la posición en la lista. En las fichas de **Cuerpos blandos** y **Mezcla 50**, pulsa **Pelota**, **Tope de goma** o **Añadir Panda** para trabajar en la escena actual. Las demás fichas tienen sus propios enlaces de apertura.
 
 En la ficha **Visita para dos** puedes abrir el panel de invitaciones o pulsar **Ver guía** para consultar las instrucciones. La ficha **AGIBOT G2** permite abrir directamente los anclajes al timón. En **Render por CPU y GPU** puedes iniciar el visor CPU.
 
@@ -256,6 +257,8 @@ Puedes consultar el [calendario por fotograma](PALETS.md) y las [trayectorias pr
 3. En **Archivo → Editar código USDA** puedes revisar y modificar el texto de la escena compuesta. **Aplicar como escena** valida el contenido y abre el resultado aplanado como un proyecto nuevo.
 4. Pulsa **Ctrl+S** y elige nombre y formato. Revisa las dependencias incluidas antes de compartir el resultado.
 
+Easy Twin guarda los cuerpos blandos y las estaciones de robots como objetos `Xform` con su transformación y atributos propios. Al abrir el USD, reconstruye la estación FANUC, el modo de bandeja del Panda y la configuración del cuerpo blando. Puedes mover los objetos y editar el material. Guarda el flujo por separado si quieres conservar el programa. Las fotos, el instante del impacto y la distribución aleatoria de las piezas no forman parte del marcador. Otros visores USD necesitan interpretar esos atributos para reconstruir los componentes.
+
 | Formato de salida | Cuándo usarlo |
 | --- | --- |
 | USDZ | Para llevar la escena y sus dependencias. Incluye la capa de edición, los archivos compatibles cargados, materiales, referencias y mapas disponibles. Una carpeta puede contener más archivos de los que usa la escena. |
@@ -426,6 +429,29 @@ Desde Copilot usa `/catalog.categories {}`. Cada entrada de `children` incluye u
 La clasificación y los recursos adicionales proceden de [NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) en Hugging Face. Las consultas y las solicitudes de descarga van al proveedor. Los archivos USD que seleccionas en tu equipo permanecen locales durante la búsqueda. Comprueba la licencia de cada activo antes de redistribuirlo.
 
 ## Robots y física
+
+### Cuerpos blandos
+
+1. Elige **Añadir → Pelota deformable** o **Añadir → Tope de goma**. También puedes abrir [la pelota](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o [el tope](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Con **Física → Cuerpos blandos** puedes seleccionar un objeto existente o añadir otro en el mismo visor.
+2. Prueba **Caucho**, **Silicona** o **Espuma**. Ajusta la **Rigidez** y la **Amortiguación** de 0 a 100 %, la **Altura de caída** de 0,10 a 1,20 m y la **Masa en caída** de 0,20 a 3 kg. La masa corresponde a la pelota o al impactador que cae sobre el tope de base fija. **Mostrar banco de ensayo** controla la representación del banco.
+3. Pulsa **Soltar**. Cambia la velocidad de 0,1× a 2×, pausa o arrastra el cursor de la gráfica. Activa **Deformación** para ver en qué zonas cambia más la forma. **Ir al máximo** salta al pico de la magnitud seleccionada.
+4. Escoge **Compresión**, **Fuerza de contacto** o **Energía disipada**. Pulsa **Fijar curva**, cambia la amortiguación y compara el nuevo ensayo con la curva anterior. El panel también indica la altura de rebote. **Exportar CSV** descarga tres segundos de datos a 120 Hz, con la compresión como fracción y el rebote en metros.
+
+Para repetir el ensayo, selecciona el cuerpo y abre **Flujos → … → Ensayo de impacto**. Si no has seleccionado un cuerpo blando al cargar la plantilla, el primer nodo crea un tope de goma en cada ejecución. Avanza paso a paso para consultar la compresión, la fuerza y la energía.
+
+Para configurarlo a mano, añade **Crear cuerpo blando** (`soft.add`) y guarda la salida en `pieza`. En **Material deformable** (`soft.configure`) y **Ensayar impacto** (`soft.run`), usa `$pieza.id` como objeto. La rigidez y la amortiguación del flujo van de 0 a 1. Guarda el ensayo como `impacto` y conecta una condición que compare `$impacto.peakCompression` con `0.30` para detectar más de un 30 % de compresión. **Medir deformación** (`soft.read`) consulta el estado y los máximos.
+
+El modelo calcula la compresión axial y la expansión lateral de un sólido de revolución. La pelota cae sobre su plano local y el tope recibe un impacto vertical. Los ajustes de material son orientativos. Los objetos que coloques alrededor no participan en el contacto de este ensayo.
+
+### Physical AI en una escena
+
+- **FANUC**. Centra la vista en una zona libre y elige **Añadir → Robot con IA (FANUC)**. La [estación de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0) incluye cinta, caja, cámara RGB-D y palé. Mantén su escala original. Abre **Física → Physical AI** con la estación seleccionada. Usa **Robot** para avanzar paso a paso, **Flujo** para editar el grafo y **Supervisión** para comparar la trayectoria prevista con el recorrido. Tras depositar la caja, pulsa **Repetir ensayo**.
+- **R03 en Nova Cola**. En la [instalación existente](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0), la pestaña del flujo se llama **Línea 07**. Prueba un giro inicial de +18° o −18°. Cosmos localiza la caja y la profundidad simulada permite calcular la posición y el giro. Si la condición `$detection.found` es verdadera, **Calcular movimiento** pide el plan a cuRobo. Si falla la detección, se detiene la recogida. **Reanudar línea** devuelve el control a la animación tras el depósito.
+- **Panda**. En **Añadir → Panda** elige [Mezcla de 50 piezas](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla), [Piezas por forma](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas) o [Piezas por color](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color). Pulsa **Añadir Panda**. En **Propiedades → Panda · Physical AI** puedes ver la cámara de muñeca, mezclar piezas, reiniciar o volver al flujo. Para probar otra bandeja añade otro Panda y selecciónalo antes de ejecutar.
+
+En el flujo del Panda, pulsa **Ejecutar un paso** para observar, fotografiar, analizar, calcular el movimiento, recoger y depositar. Cambia la instrucción en **Panda · Analizar con IA**. El campo `engine` admite `local` para filtrar los píxeles en el navegador o `codex` para enviar la foto numerada y la instrucción tras pulsar **Conectar Codex**. El cuarto paso calcula el giro de la pinza para la primera pieza elegida. En **Panda · Depositar**, usa `slot` de 1 a 3 o 0 para el primer hueco libre.
+
+El Panda supone una sola capa de piezas y simula el agarre. El plan de R03 considera la geometría prevista de la estación. Comprueba el espacio alrededor de cada célula cuando añadas otros objetos. Todas las maniobras son simuladas. [Guía de Physical AI en inglés](PHYSICAL-AI.md).
 
 ### Preparar una escena
 
@@ -713,11 +739,23 @@ El lenguaje **Structured Text** de un nodo admite asignaciones `:=`, bloques `IF
 
 Un flujo admite hasta 150 nodos y 1000 pasos por ejecución. Las esperas y los movimientos individuales duran hasta 120 segundos. Los nodos ST se interpretan en el navegador y sirven para cálculos locales. El editor no ejecuta programas IEC completos, JavaScript arbitrario ni flujos anidados. Python se utiliza para los conectores industriales locales.
 
+### Cámara y visión
+
+1. En **Añadir → Cámara**, crea una cámara, oriéntala y déjala seleccionada. También puedes usar la vista actual. Abre **Flujos → … → Cámara y visión**. El menú está en el botón de tres puntos del editor de flujos.
+2. **Tomar foto** (`camera.capture`) usa la cámara indicada en `id`, la cámara seleccionada o la vista del visor. La plantilla guarda la salida en `foto`. Entre las variables disponibles están `$foto.handle`, `$foto.camera` y `$foto.frame`.
+3. Abre **Analizar foto con IA** (`camera.analyze`). Conserva `$foto.handle` en `handle`, escribe la instrucción de 1 a 500 caracteres en `prompt` y selecciona `cosmos` o `codex` en `model`. Pulsa **Aplicar**. El nodo solo analiza la última foto del editor. Si tomaste otra foto, vuelve a ejecutar la captura del flujo.
+4. Desde la web, pulsa **Conectar GPU** para [usar Cosmos en tu PC](../tools/physical-ai/README.md) o **Conectar Codex** para [autorizar el envío a Codex](CODEX-WEB.md). El conector de Windows se registra una sola vez desde la copia actualizada del proyecto. Con Codex, la foto y la instrucción pueden procesarse en el servicio remoto y consumir cuota de tu cuenta.
+5. Pulsa **Ejecutar un paso** dos veces. El primer resultado muestra la imagen. El segundo presenta la instrucción, la respuesta en Markdown, el modelo y el tiempo de análisis en milisegundos. Puedes leer `$vision.response` en otro nodo. Para una decisión programable pide una salida concreta, por ejemplo «Responde únicamente SI o NO. ¿Ves una caja?», y compara el texto en una condición. Reserva la rama alternativa para las respuestas inesperadas.
+
+**Resultados** abre el último paso registrado. Usa las flechas o pulsa el **ojo** de un nodo completado para recuperar su resultado sin volver a ejecutar el comando. Pulsa el cuerpo del nodo para editarlo. En un bucle se conserva el último resultado de cada nodo. Las fotos del inspector se mantienen en memoria con un límite compartido de 12 MiB por flujo. Al completar el primer paso de otra ejecución, editar el grafo o cargar un programa se borra el historial del inspector. El archivo del flujo guarda las instrucciones y los parámetros.
+
 ## Copilot y MCP
 
 Las respuestas de Copilot muestran Markdown mientras se reciben. Puedes pedir una tabla, una lista de pasos o un ejemplo de código. Los bloques de código conservan los caracteres literales. Tus mensajes y los resultados de comandos mantienen su formato original. Los enlaces web se abren en otra pestaña y las imágenes externas no se descargan automáticamente.
 
 ### Elegir proveedor y modelo
+
+Desde GitHub Pages puedes [registrar el conector de Windows](CODEX-WEB.md) una vez y pulsar **Conectar mi Codex** en Copilot. La autorización del análisis de fotos en **Flujos** es independiente. Para trabajar desde el editor local, sigue estos pasos.
 
 1. Inicia sesión en **Codex** o en **Claude Code** en tu PC. Basta con tener disponible el proveedor que vayas a utilizar.
 2. Abre **Iniciar Axis.cmd** y entra en el [panel local de Copilot](http://127.0.0.1:4173/?panel=copilot). También puedes pulsar **V** en el [paseo individual](http://127.0.0.1:4173/?walk=1&guide=1).
@@ -782,7 +820,7 @@ Abre **Copilot** en el panel derecho. Pulsa el botón del terminal para consulta
 /light.create {"type":"spot","name":"Principal","position":[2,-2,4],"aim":[0,0,1],"temperature":4300,"intensity":30}
 ```
 
-Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse la selección. Los índices de caras y vértices empiezan en cero. Los índices de ejes y los de las fichas del catálogo empiezan en uno. El [registro de 120 comandos](../src/copilot/commands.js) incluye campos, ejemplos y valores admitidos. Un signo de admiración ante el tipo indica que el campo es obligatorio.
+Identifica objetos por UUID, ruta o nombre único. Si se omite `id` suele usarse la selección. Los índices de caras y vértices empiezan en cero. Los índices de ejes y los de las fichas del catálogo empiezan en uno. El [registro de comandos](../src/copilot/commands.js) incluye campos, ejemplos y valores admitidos. Un signo de admiración ante el tipo indica que el campo es obligatorio.
 
 | Familia | Operaciones |
 | --- | --- |
@@ -857,7 +895,7 @@ Un cliente puede invocar `initialize`, `notifications/initialized`, `tools/list`
 
 ## Desarrollo y pruebas
 
-El código fuente está en `src` y las dependencias se fijan en `pnpm-lock.yaml`. Para reconstruir y ejecutar las 76 pruebas de `pnpm test` desde la raíz del proyecto usa los comandos siguientes.
+El código fuente está en `src` y las dependencias se fijan en `pnpm-lock.yaml`. Para reconstruir y ejecutar las pruebas de `pnpm test` desde la raíz del proyecto usa los comandos siguientes.
 
 ```sh
 pnpm install --frozen-lockfile

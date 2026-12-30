@@ -2,7 +2,7 @@ import {Vector3,Matrix4} from 'three'
 import {webCodex,webVision} from '../copilot/web-codex.js'
 import {frameJPEG} from '../copilot/capture.js'
 import {detectMix,localMix,checkMix} from './mix-vision.js'
-import {shapes,mixed,promptLimit} from './mode.js'
+import {mode as demoMode,workcellMode} from './mode.js'
 import {en,t} from './language.js'
 import {detectShapes,localShapes,checkShapes,positionScore,exclude} from './shapes.js'
 
@@ -13,9 +13,12 @@ export const inZone=(x,y)=>x>=.310&&x<=.55&&y>=-.23&&y<=.15
 
 // The only inputs to detection are the photograph, the known height of the
 // identical parts and calibration frozen at exposure. No object or scene lookup.
-export function calibration(camera){
+export function calibration(camera,base){
  camera.updateWorldMatrix(true,false)
- return {world:camera.matrixWorld.toArray(),projection:camera.projectionMatrixInverse.toArray()}
+ // Express the camera in the Panda's metre frame, even in a rotated Y-up
+ // document or an editor whose stage units are millimetres.
+ const world=base?base.matrixWorld.clone().invert().multiply(camera.matrixWorld):camera.matrixWorld
+ return {world:world.toArray(),projection:camera.projectionMatrixInverse.toArray()}
 }
 export function toWorld({world,projection},u,v,w,h){
  const frame=new Matrix4().fromArray(world)
@@ -64,7 +67,8 @@ export function detect({data,width:w,height:h},cal){
  }
  return candidates.sort((a,b)=>a.u-b.u||a.v-b.v).map((p,i)=>({...p,id:i+1}))
 }
-export function markPhoto(raw,items,ids=[]){
+export function markPhoto(raw,items,ids=[],mode=demoMode){
+ const {shapes,mixed}=workcellMode(mode)
  const c=document.createElement('canvas')
  c.width=raw.width;c.height=raw.height
  const ctx=c.getContext('2d')
@@ -107,7 +111,7 @@ function detailSheet(raw,items){
  c.width=960;c.height=720
  const ctx=c.getContext('2d')
  ctx.fillStyle='#19212a';ctx.fillRect(0,0,c.width,c.height)
- ctx.drawImage(markPhoto(raw,items),0,0)
+ ctx.drawImage(markPhoto(raw,items,[],'mezcla'),0,0)
  ctx.imageSmoothingQuality='high';ctx.font='bold 16px Arial'
  for(const [i,p] of items.entries()){
   const col=i<24?8+i%4:(i-24)%12,row=i<24?Math.floor(i/4):6+Math.floor((i-24)/12)
@@ -120,16 +124,17 @@ function detailSheet(raw,items){
  return c
 }
 
-export async function expose(canvas,camera,id,revision){
- const cal=calibration(camera),{image,thumb}=frameJPEG(canvas),time=new Date()
+export async function expose(canvas,camera,id,revision,mode=demoMode,base){
+ const {shapes,mixed}=workcellMode(mode)
+ const cal=calibration(camera,base),{image,thumb}=frameJPEG(canvas),time=new Date()
  const raw=new Image()
  raw.src=image;await raw.decode()
  const tmp=document.createElement('canvas');tmp.width=raw.width;tmp.height=raw.height
  const ctx=tmp.getContext('2d');ctx.drawImage(raw,0,0)
  const items=(mixed?detectMix:shapes?detectShapes:detect)(ctx.getImageData(0,0,tmp.width,tmp.height),cal)
- const labeled=frameJPEG(markPhoto(raw,items)).image
+ const labeled=frameJPEG(markPhoto(raw,items,[],mode)).image
  const sheet=mixed?frameJPEG(detailSheet(raw,items)).image:labeled
- return {id,image,thumb,raw,cal,items,labeled,sheet,time,revision}
+ return {id,image,thumb,raw,cal,items,labeled,sheet,time,revision,mode}
 }
 
 const colorWords=[/\b(?:azul(?:es)?|blues?)\b/,/\b(?:roj[oa]s?|reds?)\b/,
@@ -156,6 +161,7 @@ export function localVision(items,prompt){
  return respond(t('Localicé ','I found ')+targets.map(p=>'#'+p.id+' ('+label(p.color)+')').join(t(' y ',' and '))+'.',targets)
 }
 export function validateSelection(photo,result,prompt){
+ const {shapes,mixed}=workcellMode(photo.mode??demoMode)
  if(!Array.isArray(result?.ids)||new Set(result.ids).size!==result.ids.length)
   throw Error(t('Selección ambigua.','The selection is ambiguous.'))
  const found=result.ids.map(id=>photo.items.find(p=>p.id===id))
@@ -170,6 +176,7 @@ export function validateSelection(photo,result,prompt){
 }
 
 export async function ask(photo,prompt,engine,signal,model){
+ const {shapes,mixed,promptLimit}=workcellMode(photo.mode??demoMode)
  if(!prompt.trim())throw Error(t('Escribe una pregunta para el análisis.','Enter a question for the analysis.'))
  if(prompt.length>promptLimit)throw Error(t('Usa una pregunta de hasta '+promptLimit+' caracteres.',
   'Use a question of up to '+promptLimit+' characters.'))

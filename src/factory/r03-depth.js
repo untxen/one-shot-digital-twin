@@ -7,7 +7,7 @@ import {t} from './r03-station.js'
 // The same rays work in the WebGL and software viewers. Keep the temporary
 // acceleration structure local to the wrist's field of view.
 const width=192,height=144
-export function wristDepth(root,camera){
+export function wristDepth(root,camera,worldToMetric){
  camera.updateWorldMatrix(true,false)
  const vp=new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
  const frustum=new Frustum().setFromProjectionMatrix(vp),box=new Box3()
@@ -36,7 +36,13 @@ export function wristDepth(root,camera){
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   ray.direction.set((x+.5)*2/width-1,1-(y+.5)*2/height,.5).applyMatrix4(inverse).sub(ray.origin).normalize()
   const hit=tree.raycastFirst(ray,DoubleSide,camera.near,camera.far)
-  if(hit&&Math.abs(hit.face.normal.z)>.98)hit.point.toArray(xyz,3*(y*width+x))
+  if(hit){
+   if(worldToMetric){
+    hit.face.normal.transformDirection(worldToMetric)
+    hit.point.applyMatrix4(worldToMetric)
+   }
+   if(Math.abs(hit.face.normal.z)>.98)hit.point.toArray(xyz,3*(y*width+x))
+  }
  }
  geometry.dispose()
  return xyz

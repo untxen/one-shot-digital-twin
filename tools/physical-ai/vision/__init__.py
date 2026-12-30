@@ -1,4 +1,4 @@
-"""Ground cartons in R03 camera frames with local NVIDIA Cosmos Reason2 on CUDA."""
+"""Analyze camera frames and ground cartons with local NVIDIA Cosmos Reason2 on CUDA."""
 from __future__ import annotations
 
 import base64
@@ -112,17 +112,23 @@ def _detection(content: str) -> dict:
             "center": [(x1 + x2) / 2000, (y1 + y2) / 2000]}
 
 
-def _generate(frame, prompt: str) -> tuple[str, str]:
+def _generate(frame, prompt: str, *, free_text: bool = False) -> tuple[str, str]:
     torch, processor, model = _load()
-    # Keep the query short. The bbox_2d task uses Cosmos's native 0..1000 grid.
-    question = prompt.strip() + ' Return a JSON array with bbox_2d and label "carton". Return [] if missing.'
+    if free_text:
+        question = ("Answer briefly based on the visible image. Use the language requested, "
+                    "or the language of the question if none is specified. Give only the answer.\n"
+                    + prompt.strip())
+    else:
+        # Keep the query short. The bbox_2d task uses Cosmos's native 0..1000 grid.
+        question = prompt.strip() + ' Return a JSON array with bbox_2d and label "carton". Return [] if missing.'
     # Pass a PIL image directly. No URL, file path, template, or model supplied by the UI.
     messages = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": question}]}]
     text = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     with torch.inference_mode():
         inputs = processor(text=[text], images=[frame], return_tensors="pt").to("cuda:0")
         generated = model.generate(
-            **inputs, do_sample=False, temperature=None, top_p=None, top_k=None, max_new_tokens=128
+            **inputs, do_sample=False, temperature=None, top_p=None, top_k=None,
+            max_new_tokens=512 if free_text else 128
         )
         tokens = generated[0, inputs["input_ids"].shape[1]:]
         eos = model.generation_config.eos_token_id
@@ -133,13 +139,27 @@ def _generate(frame, prompt: str) -> tuple[str, str]:
         return processor.decode(tokens, skip_special_tokens=True), torch.cuda.get_device_name(0)
 
 
-def detect(image: str, prompt: str) -> dict:
-    """Ground a carton in an RGB frame. All output coordinates are in [0,1]."""
+def _analyze(image: str, prompt: str, *, free_text: bool) -> dict:
     if (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 800
             or "<|" in prompt or "|>" in prompt):
         raise ValueError("Expected 1–800 characters of plain text for the vision instruction.")
     started = time.monotonic()
     with _frame(image) as frame:
-        content, gpu = _generate(frame, prompt)
-    return {**_detection(content), "model": MODEL, "gpu": gpu,
+        content, gpu = _generate(frame, prompt, free_text=free_text)
+    if free_text:
+        content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL | re.IGNORECASE)
+        if not content.strip() or re.search(r"</?think>", content, re.IGNORECASE):
+            raise RuntimeError("Missing or incomplete Cosmos description.")
+    detection = {} if free_text else _detection(content)
+    return {**detection, "model": MODEL, "gpu": gpu, "response": content.strip(),
             "elapsedMs": round((time.monotonic() - started) * 1000)}
+
+
+def detect(image: str, prompt: str) -> dict:
+    """Ground a carton in an RGB frame. All output coordinates are in [0,1]."""
+    return _analyze(image, prompt, free_text=False)
+
+
+def describe(image: str, prompt: str) -> dict:
+    """Answer an image question without interpreting the answer as a robot target."""
+    return _analyze(image, prompt, free_text=True)

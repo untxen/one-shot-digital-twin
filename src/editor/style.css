@@ -559,8 +559,9 @@ article.programming #timeline{display:none}
 #mdGraph{width:100%;height:clamp(100px,18vh,182px);fill:#989eaf;font:11px Inter,sans-serif}
 .mdFoot{border-top:1px solid #31333a;min-height:36px;font-variant-numeric:tabular-nums}
 #mdStatus.bad{color:#ff9c88}#mdClock{white-space:nowrap}
-@media(max-width:1440px){header{gap:9px}.actions .modebtn{padding-inline:6px}.file{padding-right:0}}
-@media(max-width:1280px){.actions .modebtn span{display:none}.actions .modebtn{width:32px;padding:0}}
+@media(max-width:1630px){header{gap:9px}header .actions .modebtn,header nav button{padding-inline:6px}.file{padding-right:0}}
+@media(max-width:1450px){header .actions .modebtn span{display:none}header .actions .modebtn{width:32px;padding:0}}
+body:has(#pandaFeed) article.programming #tour,.softOpen article.programming #softDock{display:none!important}
 @media(max-width:840px){#models .title,.mdStrip,.mdName,.mdRun,.mdFoot{flex-wrap:wrap;height:auto;gap:5px;padding:7px}.mdTag{display:none}#models .mdScroll{margin-inline:6px}}
 
 body.visitMode header,body.visitMode footer,body.visitMode main>aside,body.visitMode article>:not(#view),body.visitMode #view>:not(#stage,#walkHud){display:none!important}

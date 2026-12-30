@@ -1,6 +1,7 @@
 import {PerspectiveCamera} from 'three'
 import {frameJPEG} from '../copilot/capture.js'
 import {makeSensor} from '../physical/sensor.js'
+import {rememberStep} from '../physical/step-details.js'
 
 const width=640,height=480,aspect=width/height
 
@@ -100,7 +101,7 @@ export function mountPhoto({view,icon,notice,openPilot}){
   const data={handle,camera:name,id:source?.uuid??null,width,height,projection,fov:camera.fov??null,
    position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),frame,simulating}
   cancel()
-  latest={...jpeg,label:name,description:'Fotografía de la escena en el fotograma '+Math.round(frame)+' · '+width+' × '+height}
+  latest={...jpeg,handle,label:name,description:'Fotografía de la escena en el fotograma '+Math.round(frame)+' · '+width+' × '+height}
   title.translate=!source
   title.textContent=name
   title.title=name
@@ -110,7 +111,7 @@ export function mountPhoto({view,icon,notice,openPilot}){
   save.download=handle+'.jpg'
   panel.hidden=false
   // Only metadata reaches workflow variables, the tool log or external MCP.
-  return data
+  return rememberStep(data,{image:jpeg.image})
  }
  function reset(){
   close.onclick()
@@ -123,5 +124,5 @@ export function mountPhoto({view,icon,notice,openPilot}){
   cancel()
   return latest
  }
- return {capture,reset,cancel,takePending,show(){if(latest)panel.hidden=false},available:()=>!!latest}
+ return {capture,reset,cancel,takePending,latest:()=>latest,show(){if(latest)panel.hidden=false},available:()=>!!latest}
 }

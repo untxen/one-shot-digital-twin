@@ -3,16 +3,17 @@ import {MathUtils,Quaternion,Vector3} from 'three'
 // Unlike the standalone demo the factory can change languages mid-session.
 export const t=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
 const deg=MathUtils.radToDeg
-const heading=o=>{
- const x=new Vector3(1,0,0).applyQuaternion(o.getWorldQuaternion(new Quaternion()))
- return deg(Math.atan2(x.y,x.x))
-}
 const wrap=a=>((a+180)%360+360)%360-180
 
 // The planner uses robot-base metres, with positive rotation about +Z.
 // Yaw zero is the vacuum tool orientation in the R03 pickup keyframe:
 // the carton's long side runs parallel to the conveyor's X axis.
-export function stationModel({root,robot,carton,belt,pallet}){
+export function stationModel({root,robot,carton,belt,pallet,portable=false}){
+ const toMetric=portable?root.getWorldQuaternion(new Quaternion()).invert():new Quaternion()
+ function heading(o){
+  const x=new Vector3(1,0,0).applyQuaternion(o.getWorldQuaternion(new Quaternion())).applyQuaternion(toMetric)
+  return deg(Math.atan2(x.y,x.x))
+ }
  const local=(o,p)=>robot.worldToLocal(o.localToWorld(new Vector3(...p))).toArray()
  const baseAngle=heading(robot)
  const yaw=a=>wrap(a-baseAngle+90)
@@ -32,7 +33,7 @@ export function stationModel({root,robot,carton,belt,pallet}){
    const edge=sign*(half[1]+.048)
    box(belt,[0,edge,.085],[length,.043,.17])
    for(const module of belt.children.filter(o=>/^SimReady_A05_01_CV0[23]$/.test(o.name))){
-    box(module,[length/3*.422,edge,.21],[.076,.09,.243])
+    box(module,[(belt.userData.moduleLength??length/3)*.422,edge,.21],[.076,.09,.243])
     box(module,[-.45,sign*(half[1]+.13),-.149],[.186,.15,.13])
    }
   }
@@ -58,7 +59,8 @@ export function stationModel({root,robot,carton,belt,pallet}){
   return {place:local(pallet,[.286,.188,.144+.319]),placeYaw:yaw(heading(pallet))}
  }
  function target({point,yaw:angle}){
-  return {pick:robot.worldToLocal(point.clone()).toArray(),yaw:yaw(angle)}
+  const world=portable?root.localToWorld(point.clone()):point.clone()
+  return {pick:robot.worldToLocal(world).toArray(),yaw:yaw(angle)}
  }
  function verifyPickup(goal){
   // Ground truth is used only as a simulation interlock after perception,

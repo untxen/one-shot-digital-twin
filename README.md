@@ -12,28 +12,44 @@ El FANUC de la escena principal fotografía la caja de CV-03. Cosmos Reason2 2B 
 
 [![Plan de recogida de la caja girada en R03](examples/r03-local.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
 
-Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. También puedes abrir **Iniciar R03 local.cmd** para usar el editor local. Solo simulación.
+Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. Tras el depósito, **Reanudar línea** devuelve el control a la fábrica.
+
+**En tu propia escena**, elige **Añadir → Robot con IA (FANUC)**. Easy Twin busca espacio cerca del centro de la vista e inserta la estación con cámara, cinta, caja y palé. [Prueba la estación junto al brazo de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0). Selecciona la estación y abre **Física → Physical AI → Flujo** para ajustar el programa. El planificador trabaja con los obstáculos previstos en la estación. Solo simulación.
+
+En **Flujo**, pulsa **Ejecutar un paso** para ver la foto que tomó la cámara. Avanza al análisis y verás la instrucción enviada, el modelo, la respuesta y el tiempo empleado. Puedes volver a la foto con la flecha izquierda sin ejecutar de nuevo el robot.
+
+[![Resultado del nodo de visión de Cosmos en un FANUC añadido desde el editor](examples/r03-analisis.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0)
 
 Built on NVIDIA Cosmos.
 
-### [Physical AI · Cámara y robot](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
+### [Physical AI · Cámara y robot](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla)
 
-Abre **Demos → Physical AI** y pulsa **Ejecutar flujo**. En [**Mezcla 50**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla), el Franka Panda fotografía 50 piezas con la cámara de la muñeca. Busca el marco azul más cercano al centro de la foto, gira la pinza para alinearla con el marco y lo lleva a la bandeja.
+En **Añadir → Panda**, elige **Mezcla de 50 piezas** y pulsa **Añadir Panda**. El robot y el flujo se abren dentro del editor. En [Mezcla 50](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla), la cámara de muñeca fotografía las piezas. El objetivo inicial es recoger el marco azul más cercano al centro de la imagen.
 
-[![Trayectoria de recogida y observaciones de la cámara del Panda](examples/physical-ai.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
+[![Imagen de la cámara, prompt y detección del marco azul en el editor](examples/physical-ai.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla)
 
-Pulsa **Paso a paso** hasta llegar al cuarto nodo, **Calcular agarre**. A partir de la pieza que seleccionó Copilot, el nodo calcula la trayectoria y el giro de la muñeca, y comprueba que el robot pueda alcanzarla. Puedes revisar el recorrido en el visor antes de cerrar la pinza.
+Pulsa **Ejecutar un paso** hasta llegar a **Panda · Calcular movimiento**. Revisa la trayectoria y el giro de la pinza antes de recoger la pieza. En **Resultados**, las flechas permiten comparar la imagen con la respuesta. También puedes pulsar el ojo de cualquier nodo completado. Con el Panda seleccionado, prueba **Mezclar piezas** en **Propiedades** y repite el flujo.
 
-| [**Por color**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=color) | [**Por forma**](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=formas) |
+| [**Por color**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color) | [**Por forma**](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas) |
 | --- | --- |
-| [![El Panda levanta el primero de los dos cubos azules identificados en la foto](examples/physical-ai-color.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=color) | [![El visor traza la trayectoria hasta la cruz número 7 entre veinte piezas del mismo color](examples/physical-ai-formas.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=formas) |
-| Entre cinco cubos, localiza los dos azules y recoge primero el que aparece a la izquierda en la foto. | Entre 20 piezas del mismo color, elige la cruz más cercana al centro de la foto. |
+| [![El Panda identifica los cubos azules en la foto](examples/physical-ai-color.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=color) | [![El visor traza la trayectoria hasta un anillo entre veinte piezas del mismo color](examples/physical-ai-formas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=formas) |
+| Localiza los dos cubos azules entre cinco y recoge el de la izquierda. | Identifica anillos entre veinte piezas del mismo color o cambia la instrucción para buscar cruces. |
 
-**Usar tu Codex desde la web.** En el panel Copilot pulsa **Conectar mi Codex** y autoriza la conexión en Windows. El botón funciona en las tres demos y en el editor. Solo la primera vez en cada PC necesitas [registrar el conector de Windows](docs/CODEX-WEB.md). Después no tienes que abrir una consola ni copiar un código.
+**Panda** empieza con análisis de píxeles en el navegador, sin cuenta. Si quieres usar tu Codex, cambia `engine` a `codex` en **Panda · Analizar con IA**, aplica el cambio y pulsa **Conectar Codex**. La foto y la instrucción se envían a Codex con tu cuenta. [Configura el conector de Windows una vez](docs/CODEX-WEB.md).
 
-Puedes probar el flujo completo sin cuenta con **Visión local**, que analiza los píxeles en el navegador. Para conectar NVIDIA Cosmos u otro servidor, abre **Iniciar Physical AI.cmd** en la copia local.
+**Para analizar cualquier vista**, abre **Flujos → … → Cámara y visión**. Elige Cosmos en tu GPU o Codex en el nodo de análisis. El ojo del nodo muestra la instrucción, la respuesta con Markdown, el modelo y los milisegundos de análisis. La [guía del editor](docs/LEEME.md#cámara-y-visión) explica cómo usar la respuesta en otro paso.
 
-[Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de configuración](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en)
+[Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de Physical AI en inglés](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&lang=en)
+
+### [Cuerpos blandos](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball)
+
+Prueba la [pelota deformable](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o el [tope de goma](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Para incorporarlos a una escena abierta, usa **Añadir**. En **Física → Cuerpos blandos**, ajusta la altura y la masa en caída, la rigidez y la amortiguación. Pulsa **Soltar** y activa **Deformación**.
+
+[![Ensayo de impacto con el cuerpo deformable y la gráfica en el editor](examples/cuerpos-blandos.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball)
+
+Pulsa **Fijar curva**, cambia de material y compara la compresión, la fuerza de contacto o la energía disipada. Puedes recorrer los tres segundos del ensayo, exportar los datos en CSV y [programar la prueba en Flujos](docs/LEEME.md#cuerpos-blandos). Es un modelo de impacto axial sobre un plano local con parámetros orientativos.
+
+Al volver a abrir el USD, Easy Twin reconstruye los cuerpos blandos y las estaciones de robots a partir de marcadores y ajustes. Otros visores USD necesitan conocer esos atributos para reconstruirlos.
 
 ### Explorar el editor
 
@@ -98,7 +114,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 64 demos. Esta página incluye 87 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 65 demos. Esta página incluye 89 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 
@@ -473,7 +489,8 @@ Desde la consola de Copilot o por MCP, ejecuta `/safety.audit {"profile":"all"}`
 | Editor web, demo y flujos | [Abre Easy Twin](https://untxen.github.io/one-shot-digital-twin/) en un navegador moderno. Con WebGL 2, la fábrica empieza en movimiento. El [visor por CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) la abre en pausa. |
 | Editor local y MCP | Descomprime el [ZIP de la rama principal](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip). En Windows abre **Iniciar Axis.cmd**. Con Node.js 22.15 o posterior también puedes ejecutar `node server/server.mjs` y abrir [Easy Twin local](http://127.0.0.1:4173/). La compilación está incluida en `dist`. |
 | [Visitas remotas](docs/VISITAS.md) | Dos navegadores compatibles con WebRTC y conexión a internet. Si la red impide conectar, usa **Crear con Cloudflare** en la copia local del anfitrión con `cloudflared` instalado, o la [alternativa con Tailscale](docs/VISITAS.md#alternativa-privada-con-tailscale). El invitado solo necesita el enlace y un navegador para la visita por Cloudflare. |
-| [Copilot con IA](docs/LEEME.md#elegir-proveedor-y-modelo) | En el PC que ejecuta la copia local necesitas Codex o Claude Code instalado y con la sesión iniciada. El servicio del proveedor puede ser remoto y recibe las consultas, los datos de escena pertinentes y la vista que autorices. |
+| [Copilot con IA](docs/LEEME.md#elegir-proveedor-y-modelo) | En la web, [vincula tu Codex de Windows](docs/CODEX-WEB.md). El editor local admite Codex o Claude Code con la sesión iniciada. El servicio del proveedor puede ser remoto y recibe las consultas, los datos de escena pertinentes y la vista que autorices. |
+| [Cosmos y cuRobo en tu GPU](tools/physical-ai/README.md) | En Windows con GPU NVIDIA compatible, prepara el motor local una vez y registra **Instalar conector Codex.cmd** en la misma copia del proyecto. Después, usa **Conectar GPU** en la web. |
 | [Dictado en el editor y en el paseo individual](docs/LEEME.md#dictado-local) | Windows con reconocimiento de voz en español de España. En Windows x64, **scripts/windows/Preparar dictado.cmd** permite añadir Whisper a la carpeta de la aplicación con una descarga verificada de unos 200 MB. El dictado funciona en CPU y el audio permanece en el PC. |
 | Conectores industriales | En Windows ejecuta **scripts/windows/Preparar conexiones.cmd** con Node.js y Python 3.11 o 3.12 con pip. Consulta la [instalación manual y los perfiles](docs/SENALES.md). Los perfiles industriales son de solo lectura. |
 
@@ -489,7 +506,7 @@ Desde la consola de Copilot o por MCP, ejecuta `/safety.audit {"profile":"all"}`
 Revisa las [limitaciones de intercambio](docs/LEEME.md#compatibilidad) y comprueba los resultados en el motor de destino.
 
 - [Cómo se podría usar RTX nativo mediante Omniverse Kit y WebRTC](docs/RTX.md) · Estudio técnico de una futura integración
-- [Código, compilación y 76 pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [120 comandos del editor](src/copilot/commands.js)
+- [Código, compilación y pruebas de pnpm](docs/LEEME.md#desarrollo-y-pruebas) · [Ejemplos descargables](examples/) · [Comandos del editor](src/copilot/commands.js)
 - [Inventario y adaptaciones de la fábrica](docs/GEOMETRIA.md) · [Fuentes y licencias de la fábrica](assets/plant/simready.txt) · [Licencias de las bibliotecas](dist/credits.txt)
 
 Los [operarios y avatares humanos](docs/PERSONAS.md) usan recursos de MakeHuman. La fábrica ficticia incorpora adaptaciones de 24 modelos de NVIDIA con licencia CC BY 4.0, del AGIBOT G2 OmniPicker con licencia Apache 2.0 y del MiR 100 del proyecto `mir_robot` de DFKI con licencia BSD de tres cláusulas. Cada modelo adicional del catálogo conserva sus propias condiciones de uso.

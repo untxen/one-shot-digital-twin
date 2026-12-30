@@ -2,16 +2,20 @@ import {t} from './language.js'
 import {webCodex} from '../copilot/web-codex.js'
 
 const query=new URLSearchParams(globalThis.location?.search).get('demo')
-export const shapes=query==='formas',mixed=query==='mezcla'
-export const mode=mixed?'mezcla':shapes?'formas':'color'
+// A document can contain several workcells. Only the standalone demo picks
+// its initial settings from the URL.
+export function workcellMode(mode){
+ if(!['color','formas','mezcla'].includes(mode))throw Error(t('Modo Panda desconocido.','Unknown Panda mode.'))
+ const shapes=mode==='formas',mixed=mode==='mezcla'
+ // Reserve space for the shape instructions sent with the photograph.
+ return {mode,shapes,mixed,maxParts:mixed?50:shapes?20:5,promptLimit:mixed?1200:shapes?1400:1600}
+}
+export const {mode,shapes,mixed,maxParts,promptLimit}=workcellMode(query==='formas'||query==='mezcla'?query:'color')
 // The Node service only accepts requests to the loopback host. A public
 // static build must work without that service or sending pictures anywhere.
 export const staticSite=Boolean(globalThis.location&&globalThis.location.hostname!=='127.0.0.1')
 export const defaultEngine=staticSite?'local':'codex'
 export const supportsEngine=value=>!staticSite||value==='local'||(webCodex&&value==='codex')
-export const maxParts=mixed?50:shapes?20:5
-// Reserve up to 200 characters for the shape instructions sent with the photo.
-export const promptLimit=mixed?1200:shapes?1400:1600
 
 const presets={
  mezcla:[
@@ -32,7 +36,8 @@ const presets={
 }
 const inspection=['¿Qué estás viendo? Describe las piezas sobre la mesa.','What do you see? Describe the parts on the table.']
 export const inspectionPrompt=t(...inspection)
-export const examples=presets[mode].map(([es,en,a,b])=>[t(es,en),t(a,b)])
+export const examplesFor=mode=>presets[mode].map(([es,en,a,b])=>[t(es,en),t(a,b)])
+export const examples=examplesFor(mode)
 const pairs=[inspection,...Object.values(presets).flat().map(row=>row.slice(2))]
 
 // Only exact matches count as examples. Keep user prompts verbatim on reload.
