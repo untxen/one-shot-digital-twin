@@ -60,6 +60,8 @@
     <select id="engine" title="Motor del nodo Copilot" aria-label="Motor del nodo Copilot" data-edit><option value="codex">Codex</option><option value="nvidia">NVIDIA</option><option value="remote">Otro servidor</option><option value="local">Visión local</option></select>
     <button id="config" class="icon" title="Configurar modelo" data-edit><i data-icon="Settings2"></i></button>
    </div>
+   <button id="linkCodex" hidden data-edit class="wide"></button>
+   <p id="linkInfo" hidden role="status"></p>
    <label for="prompt" id="promptLabel">Prompt del nodo</label>
    <textarea id="prompt" maxlength="1600" rows="3" spellcheck="false" data-edit></textarea>
    <div id="examples" class="row"></div>
