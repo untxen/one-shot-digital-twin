@@ -4,6 +4,30 @@
 
 [![Abrir Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/)
 
+### Crea una simulación pieza a pieza
+
+[Empieza con una escena vacía](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=es) · [Ábrela en inglés](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en) · [Añade objetos a Nova Cola](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0) · [Guía paso a paso](docs/LEEME.md#crear-una-simulación-desde-cero)
+
+Pulsa **+ Añadir** en el árbol de escena o haz clic derecho sobre un grupo. **Pelota** añade una sola esfera deformable. Cambia la altura en **Transformación → Posición → Z** y pulsa **Simular física**. Con **Detener** puedes volver a editar la posición inicial.
+
+| Añadir un objeto | Editar la pelota en Nova Cola |
+|---|---|
+| [![Objetos disponibles al crear una escena](examples/author-empty.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty) | [![Pelota suelta en la planta con sus propiedades físicas](examples/author-factory.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=0) |
+
+En **Propiedades → Física → Comportamiento** elige **Rígido**, **Blando**, **Agua**, **Humo** o **Partículas**. Para unir dos piezas, selecciona la primera y pulsa **Ctrl + clic** o **⌘ + clic** en la segunda. **Crear articulación** rellena A y B y permite elegir entre fija, revoluta, prismática y esférica.
+
+| Seleccionar dos piezas | Definir el anclaje y los límites |
+|---|---|
+| ![Selección múltiple con acciones para el par](examples/author-pair.jpg) | ![Configuración manual de una articulación](examples/author-joint.jpg) |
+
+Selecciona el robot y abre **Flujo del robot**. Usa **Nuevo flujo vacío** o parte de **Abrir flujo con IA**. **Vincular** guarda la plantilla en ese robot. Al editar, los cambios se vinculan automáticamente. Pulsa **Paso** para revisar cada resultado y **Guardar** para descargar la escena con el programa.
+
+[![Brazo articulado con un programa de inspección, cámara y análisis de imagen](examples/author-arm.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=empty)
+
+En el [impacto de los tres MiR a cámara lenta](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1) las **36 cajas** se deforman al recibir golpes. Compara la compresión máxima y las caídas por muro. Pulsa sobre un muro para verlo de cerca y usa la flecha circular para repetir desde cero.
+
+[![Comparación de la deformación de las cajas de 1, 5 y 35 kg en el impacto](examples/author-impact.jpg)](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1)
+
 ### [R03 · Physical AI en la Línea 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0)
 
 Abre R03 desde el enlace de arriba. En la barra inferior pulsa **Conectar GPU**. Si el navegador o Windows piden permiso, acepta únicamente la conexión de Easy Twin para R03 que acabas de solicitar. Pulsa **Ejecutar**. La primera vez en Windows, [prepara el motor y registra el conector](tools/physical-ai/README.md). En el uso diario puedes trabajar desde GitHub Pages sin abrir una consola ni el editor local.
@@ -14,7 +38,7 @@ El FANUC de la escena principal fotografía la caja de CV-03. Cosmos Reason2 2B 
 
 Abre **Línea 07** para editar el flujo, **Robot** para avanzar paso a paso o **Supervisión** para ver la cámara sobre la escena. Tras el depósito, **Reanudar línea** devuelve el control a la fábrica.
 
-**En tu propia escena**, elige **Añadir → Robot con IA (FANUC)**. Easy Twin busca espacio cerca del centro de la vista e inserta la estación con cámara, cinta, caja y palé. [Prueba la estación junto al brazo de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0). Selecciona la estación y abre **Física → Physical AI → Flujo** para ajustar el programa. El planificador trabaja con los obstáculos previstos en la estación. Solo simulación.
+**En tu propia escena**, elige **Añadir → FANUC · AI**. Easy Twin busca espacio cerca del centro de la vista e inserta la estación con cámara, cinta, caja y palé. [Prueba la estación junto al brazo de ejemplo](https://untxen.github.io/one-shot-digital-twin/?panel=station&demo=arm&play=0). Selecciona la estación y abre **Física → Physical AI → Flujo** para ajustar el programa. El planificador trabaja con los obstáculos previstos en la estación. Solo simulación.
 
 En **Flujo**, pulsa **Ejecutar un paso** para ver la foto que tomó la cámara. Avanza al análisis y verás la instrucción enviada, el modelo, la respuesta y el tiempo empleado. Puedes volver a la foto con la flecha izquierda sin ejecutar de nuevo el robot.
 
@@ -71,9 +95,9 @@ Pulsa **Ejecutar** y usa **Seguir la pinza** para alternar entre el conjunto y u
 | [![Deformación de la caja inferior con dos curvas de carga](examples/apilado-cajas.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=stack) | [![Motor con cuatro apoyos y dos curvas de vibración](examples/amortiguadores.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=isolation) |
 | Pulsa **Apilar**. Compara tres y cuatro cajas de 10 kg y mide la deformación permanente de la inferior. | Pulsa **Arrancar**. A 630 r/min, fija la curva y pasa de 80 a 20 kN/m por apoyo. La animación amplía el desplazamiento ×20. |
 
-En una instalación abierta, usa **Añadir → Apilado de cajas** o **Añadir → Amortiguadores**. Pulsa **Fijar curva** antes de modificar parámetros. Los resultados se pueden exportar como CSV o consultar desde **Flujos → … → Ensayo de cuerpos blandos**.
+En una instalación abierta, usa **Añadir → Ensayos completos → Apilado de cajas** o **Amortiguadores**. Pulsa **Fijar curva** antes de modificar parámetros. Los resultados se pueden exportar como CSV o consultar desde **Flujos → … → Ensayo de cuerpos blandos**.
 
-Prueba la [pelota deformable](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o el [tope de goma](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Para incorporarlos a una escena abierta, usa **Añadir**. En **Física → Cuerpos blandos**, ajusta la altura y la masa en caída, la rigidez y la amortiguación. Pulsa **Soltar** y activa **Deformación**.
+Prueba la [pelota deformable](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball) o el [tope de goma](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper). Para incorporar estos ensayos a una escena abierta, usa **Añadir → Ensayos completos**. En **Física → Cuerpos blandos**, ajusta la altura y la masa en caída, la rigidez y la amortiguación. Pulsa **Soltar** y activa **Deformación**.
 
 [![Ensayo de impacto con el cuerpo deformable y la gráfica en el editor](examples/cuerpos-blandos.jpg)](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball)
 
@@ -144,7 +168,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 68 demos. Esta página incluye 97 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 68 demos. Esta página incluye 103 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 

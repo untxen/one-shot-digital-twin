@@ -11,6 +11,7 @@ import {boxFields,conveyorFields,restoreBox,restoreConveyor} from '../factory/lo
 import {generate,packageUSD,stageParts} from './write.js'
 import {projectArchive} from './stage-archive.js'
 import {texturePaths} from '../rendering/surfaces.js'
+import {restoreObjectSettings} from './object-settings.js'
 export const canNative=()=>globalThis.crossOriginIsolated===true&&typeof SharedArrayBuffer!=='undefined'
 const usd=/\.usd[ac]?$/i
 let toolWorker,toolIdle,toolQueue=Promise.resolve()
@@ -188,11 +189,12 @@ export function nativeScene(data,source,variants){
   }
   if(p.resetsXformStack)warnings.push('Transformación independiente: '+p.path)
  }
- const ph=data.physics
+ const ph=data.physics,disabledBodies=new Set()
  for(const b of ph.rigidBodies){
   const o=obj(b.path)
   if(o){o.userData.body=body(!b.enabled?'fixed':b.kinematicEnabled?'kinematic':'dynamic',b.mass?.mass)
-   if(b.velocity)o.userData.body.velocity=b.velocity}
+   if(b.velocity)o.userData.body.velocity=b.velocity
+   if(!b.enabled)disabledBodies.add(o)}
  }
  for(const j of data.joints){
   const o=obj(j.path)
@@ -214,6 +216,7 @@ export function nativeScene(data,source,variants){
   let a=o.parent
   while(a&&!a.userData.body)a=a.parent
   const owner=o.userData.body?o:(a||o)
+  disabledBodies.delete(owner)
   const b=owner.userData.body??=body()
   if(!owner.userData.conveyor)b.shape=c.approximation==='boundingSphere'?'ball':c.approximation==='convexHull'?'hull':'box'
   const mat=ph.materials.find(m=>m.path===c.material)
@@ -221,6 +224,8 @@ export function nativeScene(data,source,variants){
  }
  for(const p of data.view.prims){
   const o=obj(p.path)
+  if(disabledBodies.has(o))delete o.userData.body
+  restoreObjectSettings(o,p)
   originalPhysics(o)
   if(['Shader','Material','GeomSubset','NodeGraph'].includes(p.typeName))o.removeFromParent()
   if(o.userData.body&&o.children.some(c=>c.name.startsWith('Malla_')))o.userData.part=true
@@ -255,7 +260,7 @@ async function basicScene(source){
     // THREE treats "custom" as the type and prefixes the property name with
     // "int"/"string". Keep these paths identical to USDC for layer overrides.
     const compatible=txt.replace(/^(\s*)over\s+"/gm,'$1def "')
-     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell|endTool)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
+     .replace(/^([ \t]*)custom[ \t]+(?=(?:string[ \t]+easyTwin:(?:softBody|pandaCell|endTool|deformable|medium|robotFlow)|int[ \t]+easyTwin:fanucStation)[ \t]*=)/gm,'$1')
      // Preserve deactivation metadata that THREE otherwise drops from overs.
      .replace(/^([ \t]*)active([ \t]*=[ \t]*(?:true|false)\b)/gm,'$1bool _axisMetadata:active$2')
     assets[name]=new USDAParser().parseData(compatible)
@@ -278,7 +283,7 @@ async function basicScene(source){
  const composer=new USDComposer()
  const root=composer.compose({specsByPath},assets,{},path.substring(0,path.lastIndexOf('/')+1))
  root.rotation.set(0,0,0);root.scale.setScalar(1)
- const info=specsByPath['/']?.fields||{},index=new Map()
+ const info=specsByPath['/']?.fields||{},index=new Map(),disabledBodies=new Set()
  function mark(o,p){
   for(const c of [...o.children]){
    const k=p+'/'+c.name
@@ -305,11 +310,39 @@ async function basicScene(source){
   }
   const api=JSON.stringify(meta?.apiSchemas||get('apiSchemas')||'')
   o.userData.apis=api.match(/[A-Za-z0-9_]+API(?::[A-Za-z0-9_]+)?/g)||[]
-  if(api.includes('PhysicsRigidBodyAPI')||get('physics:mass')!=null)o.userData.body=body(get('physics:rigidBodyEnabled')===false?'fixed':get('physics:kinematicEnabled')===true?'kinematic':'dynamic',get('physics:mass'))
-  else if(api.includes('PhysicsCollisionAPI')){
-   let a=o.parent
-   while(a&&!a.userData.body)a=a.parent
-   if(!a)o.userData.body=body()
+  const flag=name=>{const v=get(name);return v==='true'?true:v==='false'?false:v}
+  const rigid=flag('physics:rigidBodyEnabled'),collision=flag('physics:collisionEnabled')
+  if(api.includes('PhysicsRigidBodyAPI')||get('physics:mass')!=null||rigid===true)
+   o.userData.body=body(rigid===false?'fixed':flag('physics:kinematicEnabled')===true?'kinematic':'dynamic',get('physics:mass'))
+  if(rigid===false)disabledBodies.add(o)
+  if(api.includes('PhysicsCollisionAPI')||collision!=null){
+   const material=specsByPath[p+'.material:binding:physics']?.fields?.targetPaths?.[0]
+   o.userData.collisionOriginal={enabled:collision!==false,material}
+   if(collision!==false){
+    let a=o
+    while(a&&!a.userData.body)a=a.parent
+    disabledBodies.delete(a||o)
+    const b=(a||o).userData.body??=body()
+    const shape=get('physics:approximation')
+    if(shape)b.shape=shape==='boundingSphere'?'ball':shape==='convexHull'?'hull':'box'
+    if(material){
+     // Material edits may override restitution only and inherit friction
+     // from an internal reference to the source stage's physics material.
+     const value=name=>{
+      let path=material
+      const visited=new Set()
+      while(path&&!visited.has(path)){
+       visited.add(path)
+       const n=specsByPath[path+'.physics:'+name]?.fields?.default
+       if(n!=null)return n
+       const ref=specsByPath[path]?.fields.references?.[0]
+       path=typeof ref==='string'?ref.match(/^<(\/[^>]+)>$/)?.[1]:undefined
+      }
+     }
+     if(Number.isFinite(value('dynamicFriction')))b.friction=value('dynamicFriction')
+     if(Number.isFinite(value('restitution')))b.bounce=value('restitution')
+    }
+   }
   }
   const field=(n,type)=>{
    const key='axis:'+n
@@ -337,6 +370,10 @@ async function basicScene(source){
    o.userData.joint=joint({jointType,body0:prop(0),body1:prop(1),axis:get('physics:axis'),localPos0:get('physics:localPos0'),localPos1:get('physics:localPos1'),localRot0:get('physics:localRot0'),localRot1:get('physics:localRot1'),lowerLimit:get('physics:lowerLimit'),upperLimit:get('physics:upperLimit'),enabled:get('physics:jointEnabled'),collisionEnabled:get('physics:collisionEnabled'),
     drive:api.includes('PhysicsDriveAPI:'+dof)||Object.values(drive).some(v=>v!=null)?drive:null},x=>index.get(x))
   }
+  restoreObjectSettings(o,{deformable:get('easyTwin:deformable'),medium:get('easyTwin:medium'),robotFlow:get('easyTwin:robotFlow')})
+ }
+ for(const o of index.values()){
+  if(disabledBodies.has(o))delete o.userData.body
   originalPhysics(o)
  }
  return {root,axis:info.upAxis||'Y',unit:info.metersPerUnit||.01,dp:info.defaultPrim,start:info.startTimeCode||0,end:info.endTimeCode||0,fps:info.timeCodesPerSecond||24,engine:'USD · Compatible',warnings,layers:[...seen],stageMetadata:info}

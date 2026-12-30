@@ -21,7 +21,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
  // Bind that run to the live cell, not a UUID that undo can recreate.
  const runs=new WeakMap()
  root.name='Panda';view.scene.add(root)
- let adding=false,active,lastMode,tracking
+ let adding=false,active,tracking
  const lastTarget=new T.Vector3(),delta=new T.Vector3()
  function clear(e){
   e.photo=e.vision=e.plan=null
@@ -91,7 +91,6 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
  }
  function reset(){
   for(const e of bank.values())remove(e)
-  lastMode=null
  }
  function restore(marker){
   const e={marker,mode:modeOf(marker)}
@@ -164,18 +163,15 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   c.position.copy(lastTarget).addScaledVector(dir,.098*span/Math.tan(T.MathUtils.degToRad(c.fov/2)))
   view.orbit.target.copy(lastTarget);c.updateProjectionMatrix();view.orbit.update();view.invalidate()
  }
- function show(e,fresh){
+ function show(e){
   select(e.marker);view.setTool('select')
-  const graph=flow.action('get').graph
-  if(fresh||(lastMode&&lastMode!==e.mode)||!graph.nodes.some(n=>n.command.startsWith('panda.')))flow.action('panda',{mode:e.mode})
-  else flow.open()
-  lastMode=e.mode
+  flow.robot(e.marker)
   requestAnimationFrame(()=>{if(selected()===e.marker&&tracking!==e)focus(e.marker)})
  }
  async function open(mode){
   if(active||adding||flow.status().running)throw running()
   prepare()
-  if(!mode)return show(await ready(),false)
+  if(!mode)return show(await ready())
   if(!pandaModes.some(([key])=>mode===key))throw unavailable()
   const scene=doc(),marker=new T.Group(),e={marker,mode}
   marker.name='Panda_'+mode;marker.userData.pandaCell={mode}
@@ -187,7 +183,7 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
    if(scene!==doc()||blocked()||flow.status().running){cell.dispose();throw unavailable()}
    bank.set(marker,e)
    try{attach(e,cell);add(marker)}catch(error){remove(e);throw error}
-   show(e,true)
+   show(e)
   }finally{adding=false}
  }
  async function restart(shuffle){

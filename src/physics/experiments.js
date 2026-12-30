@@ -18,7 +18,7 @@ export async function compareWalls({doc,view,$,icon,mode,slow,onClose}){
  host.innerHTML=`<div class="wallNav"><strong>MiR 100 · ${data.mass} kg · ${speed(data.speed)} m/s</strong><span id="impactTime"></span>
  <button data-all>Todos</button><button data-slow aria-label="Cámara lenta">¼×</button>
  <button data-repeat aria-label="Repetir impacto">${icon('RotateCcw',14)}</button><button data-close aria-label="Salir de la prueba de impacto">${icon('X',14)}</button></div>
- <div class="wallList">${data.lanes.map((v,i)=>`<button data-index="${i}"><strong>${names[i]} · ${v.kg} kg</strong><span></span></button>`).join('')}</div>`
+ <div class="wallList">${data.lanes.map((v,i)=>`<button data-index="${i}"><strong>${names[i]} · ${v.kg} kg</strong><span></span><span class="peak"></span></button>`).join('')}</div>`
  const buttons=Array.from(host.querySelectorAll('[data-index]'))
  const all=host.querySelector('[data-all]'),rate=host.querySelector('[data-slow]')
  const time=$('#impactTime')
@@ -29,8 +29,9 @@ export async function compareWalls({doc,view,$,icon,mode,slow,onClose}){
   time.textContent=done?'Fin':speed(seconds)+' s'
   for(const [i,l] of lanes.entries()){
    const b=buttons[i]
-   b.lastElementChild.textContent= l.fallen+'/'+l.total+' caídas · '+Math.round(l.shift*100)+' cm'
-   b.title= l.kg+' kg por caja · '+l.kg*l.total+' kg en total · '+l.hits+' contactos directos · velocidad '+speed(l.speed)+' m/s · distancia media de las cajas en cm'
+   b.children[1].textContent=l.fallen+'/'+l.total+' caídas · '+Math.round(l.shift*100)+' cm'
+   b.lastElementChild.textContent='Compresión máx. '+Math.round(l.peakStrain*100)+' %'
+   b.title=l.kg+' kg por caja · '+l.kg*l.total+' kg en total · '+l.hits+' contactos directos · velocidad '+speed(l.speed)+' m/s · pliegue residual '+Math.round(l.residual*100)+' %'
   }
  }
  function focus(i){

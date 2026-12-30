@@ -7,6 +7,7 @@ import {makeRobot} from '../robots/kinematics.js'
 import {stationModel,t} from '../factory/r03-station.js'
 import {locateCarton,wristDepth} from '../factory/r03-depth.js'
 import {makeSensor} from './sensor.js'
+import {isR03Candidate,restoreObservation} from './r03-compat.js'
 
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4,rad=T.MathUtils.degToRad
 const leases=new WeakSet()
@@ -125,13 +126,13 @@ export function createR03Rig({doc,view,yawDeg=0,sensorFactory=makeSensor}){
  const wrist=robot?.getObjectByName('J6_link'),tcp=wrist?.getObjectByName('TCP')
  if(wrist&&wrist.getObjectByName('Pad4')?.visible===false&&wrist.getObjectByName('Pad6')?.visible===false)
   throw Error(t('Para usar cuRobo en R03, monta un cabezal de ventosas calibrado.','Mount a calibrated suction head to use cuRobo on R03.'))
- if(!doc.factory||!tcp||!carton||!pallet||!belt?.userData.conveyor||doc.unit!==1||doc.axis!=='Z')
+ if(!isR03Candidate(doc,robot)||!tcp||!carton||!pallet||!belt?.userData.conveyor||doc.unit!==1||doc.axis!=='Z')
   throw Error(t('Abre la Línea 07 con la estación R03.','Open Line 07 with the R03 station.'))
  if(leases.has(robot))throw Error(t('R03 está ocupado.','R03 is busy.'))
  const map=new Map()
  robot.traverse(o=>map.set(o.uuid,o))
  const links=Array.from({length:6},(_,i)=>robot.getObjectByName('J'+(i+1)+'_link'))
- if(links.some(o=>!o?.userData.keys?.length))invalid()
+ if(links.some(o=>!o||doc.factory&&!o.userData.keys?.length))invalid()
  const controlled=[...links,carton]
  const saved=controlled.map(o=>[o,o.position.clone(),o.quaternion.clone(),o.scale.clone()])
  const power=belt.userData.conveyor,enabled=power.enabled
@@ -176,13 +177,14 @@ export function createR03Rig({doc,view,yawDeg=0,sensorFactory=makeSensor}){
  }
  leases.add(robot)
  try{
+  if(!doc.factory)restoreObservation(doc,robot,makeRobot({root:robot,axis:'Z',unit:1},map))
   power.enabled=false
   // Perturb the actual frame-zero carton only for this simulation session.
   // Its yaw is subsequently measured from RGB-D, never passed to the planner.
   if(yawDeg)carton.rotateZ(rad(yawDeg))
   // Park only the arm at its authored observation pose. The first case
   // stays on the stopped CV-03 belt, independently of the timeline.
-  for(const o of links)applyAt(o,28)
+  if(doc.factory)for(const o of links)applyAt(o,28)
   root.updateMatrixWorld(true)
   rig=makeRobot({root:robot,axis:'Z',unit:1},map)
   if(rig?.axes.length!==6||rig.end.b!==wrist||rig.axes.some((e,i)=>e.b!==links[i]))invalid()

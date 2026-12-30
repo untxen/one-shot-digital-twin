@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r15"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r16"></head>
 <body>
 <header>
  <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
@@ -12,9 +12,9 @@
 </header>
 <main>
  <aside id="left">
-  <div class="tabs"><button class="active" data-act="tree" data-i="ListTree">Escena</button><button data-act="layers" data-i="Layers">Capas</button><div class="grow"></div><button data-act="add" data-i="Plus" title="Añadir objeto o articulación"></button></div>
+  <div class="tabs"><button class="active" data-act="tree" data-i="ListTree">Escena</button><button data-act="layers" data-i="Layers">Capas</button><div class="grow"></div><button data-act="add" data-i="Plus" title="Añadir objeto o articulación">Añadir</button></div>
   <div class="find"><span data-i="Search"></span><input id="filter" type="search" autocomplete="off" placeholder="Buscar en la escena" aria-label="Buscar en la escena"><button data-act="filter" data-i="ListFilter" title="Filtrar por tipo"></button></div>
-  <div id="tree"></div>
+  <div id="tree" role="tree" aria-multiselectable="true"></div><div id="treeHint"></div>
   <section id="library"><div class="title"><span data-i="Shapes"></span>Biblioteca<div class="grow"></div><button data-act="lib" data-i="ChevronDown" title="Mostrar u ocultar biblioteca"></button></div><div id="libBody"><div class="libtabs"><button class="active" data-act="swatches">Materiales</button><button data-act="prims">Objetos</button></div><div id="presets"></div></div></section>
   <div class="resize" data-size="left"></div>
  </aside>
@@ -93,5 +93,5 @@
 <dialog id="modal"></dialog>
 <input type="file" hidden id="files" multiple><input type="file" hidden id="folder" multiple webkitdirectory>
 <input type="file" id="hdrInput" hidden accept=".hdr,.exr,.png,.jpg,.jpeg">
-<script type="module" src="start.js?v=1.0.0-r15"></script>
+<script type="module" src="start.js?v=1.0.0-r16"></script>
 </body></html>

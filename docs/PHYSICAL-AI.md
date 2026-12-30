@@ -1,5 +1,15 @@
 # Easy Twin · Physical AI
 
+## Build a scene object by object
+
+1. [Start with an empty stage](https://untxen.github.io/one-shot-digital-twin/?demo=empty&lang=en) or use **+ Add** in the existing scene. Right-click a group to add geometry to it. Choose **Ball** for a single soft sphere. Set its height under **Transform**, then use **Simulate physics** and **Stop**.
+2. Select a mesh and use **Physics → Behavior** to choose **Rigid**, **Soft**, **Water**, **Smoke** or **Particles**. Set water emission to zero for a single release. Use separate static walls and a bottom to contain it. Particle contacts are one-way and smoke is a visual approximation.
+3. Select two independent objects using Ctrl or ⌘ and click **Create joint**. Choose a fixed, revolute, prismatic or spherical joint. Check the anchor. Revolute limits use degrees and prismatic limits use scene units. For a hinge, make the first part static and the second dynamic.
+4. Select an articulated arm, Panda or FANUC. Open **Robot workflow** or start a blank workflow. **Step** lets you review the image, prompt, answer and elapsed time. The generic arm supports axis motion and camera inspection. The calibrated cells support motion planning and picking.
+5. Use **Link** to keep an unchanged template. Editing also links it. Save the USD to keep the graph with its robot. Reopening a file leaves its workflows idle.
+
+The [three-robot impact test](https://untxen.github.io/one-shot-digital-twin/?demo=factory&impact=all&slow=1&lang=en) shows peak compression across twelve cartons per wall. The mesh responds to contact impulses while collision shapes keep their rest dimensions. Replay clears all residual creases.
+
 ## End effectors
 
 Select a robot and choose **Properties → End effector → Change**, or open **Physics → End effectors**. The [catalog](https://untxen.github.io/one-shot-digital-twin/?panel=panda&mode=mezcla&tool=catalog&lang=en) queries NVIDIA SimReady Central each time it opens. Use **Refresh catalog** for new releases. Search by model or publisher, check the source revision, then click **Mount tool**. For a newly published tool, adjust **Tip axis** and **Roll** if necessary. Try OnRobot RG2 with +Z and 90°. The project remembers the exact source revision and orientation.
@@ -37,7 +47,7 @@ The six commands are `panda.observe`, `panda.capture`, `panda.analyze`, `panda.p
 ## Run FANUC R03 locally from the web
 
 1. On the Windows GPU computer, follow [the one-time engine setup](../tools/physical-ai/README.md) and register **Instalar conector Codex.cmd** from the same updated project folder. R03 requires no Codex account or credits.
-2. Start from [Line 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) or center the view on free floor space in your scene and choose **Add → AI robot (FANUC)**. The added station includes the wrist camera, conveyor, carton and pallet. Keep its original scale.
+2. Start from [Line 07](https://untxen.github.io/one-shot-digital-twin/?demo=factory&panel=r03&play=0&lang=en) or center the view on free floor space in your scene and choose **Add → FANUC · AI**. The added station includes the wrist camera, conveyor, carton and pallet. Keep its original scale.
 3. Click **Connect GPU**. Approve only the Easy Twin connection you just requested in the browser and Windows. Once connected, choose an initial carton angle, such as +18°, and click **Run** or **Step**. You can also launch **Iniciar R03 local.cmd** for the local editor.
 4. In **Robot**, review the photo, prompt, response and timings. Cosmos locates the carton in the RGB image. Simulated depth and calibration provide a metric pose. cuRobo receives that pose, the robot configuration and the modeled obstacles. **Monitor** shows the planned path in yellow and the actual tool path in turquoise.
 5. Choose **Workflow** in the added station or **Line 07** in Nova Cola. The template checks `$detection.found` before planning. A failed detection stops the pick. After placement, click **Repeat test** in the new station or **Resume line** in the factory.
@@ -63,7 +73,7 @@ On the website, click **Connect GPU** for local Cosmos or **Connect Codex** for 
 
 Panda uses a calibrated camera, a known support plane and a single layer of parts. It simulates grasping and uses inverse kinematics. R03 plans against the obstacles modeled for its station. Adding nearby scene objects does not automatically include them in the plan. Neither workflow controls hardware. See [SimReady asset provenance](../assets/nvidia/NOTICE.md).
 
-Easy Twin saves station transforms and configuration markers on USD `Xform` prims. On reopening, it reconstructs the FANUC station, the Panda bin type and any deformable bodies. The markers do not contain a baked animation or the randomized part poses. Other USD viewers need support for these custom attributes to rebuild the components.
+Easy Twin saves station transforms on USD `Xform` prims and stores object settings on `Xform` and `Mesh` prims. On reopening, it reconstructs the FANUC station, the Panda bin type and any deformable bodies. The markers do not contain a baked animation or the randomized part poses. Other USD viewers need support for these custom attributes to rebuild the components.
 
 For a separate physics exercise in the same editor, try the [deformable ball](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=ball&lang=en) or [rubber bumper](https://untxen.github.io/one-shot-digital-twin/?panel=soft&mode=bumper&lang=en). Choose **Physics → Soft bodies**, adjust falling mass, height, stiffness and damping, then click **Drop**. **Pin curve** lets you compare compression, force or dissipated energy after a change. Choose **Workflows → … → Soft body test** with a soft body selected to repeat the test and inspect each step. Without a selected soft body, the template adds a new bumper on each run. The three-second test models axial contact on a local plane. Material presets are illustrative.
 

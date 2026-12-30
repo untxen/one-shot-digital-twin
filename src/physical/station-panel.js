@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {applyVacuum} from './vacuum-head.js'
 import {lookupTool} from '../catalog/effectors.js'
+import {isR03Candidate} from './r03-compat.js'
 
 const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
 const load=async()=>(await import('./station.js')).createStation()
@@ -160,6 +161,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
  function owner(){
   const marker=selected()
   if(marker?.userData.aiStation)return marker
+  if(isR03Candidate(doc(),marker))return null
   if(!doc().factory&&entries.size===1)return entries.keys().next().value
   return null
  }
@@ -175,7 +177,7 @@ export function mountStations({view,doc,objects,selected,add,blocked,notice,crea
  function acquire(){
   const marker=owner()
   if(!marker){
-   if(doc().factory)return null
+   if(doc().factory||isR03Candidate(doc(),selected()))return null
    throw Error(tr('Selecciona una estación o añade un robot con IA.','Select a station or add an AI robot.'))
   }
   const entry=entries.get(marker)

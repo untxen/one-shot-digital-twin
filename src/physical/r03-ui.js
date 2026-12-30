@@ -92,7 +92,7 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire,tools}){
   const coords=target?row('X / Y / Z · mm',target.pick.map(x=>Math.round(x*1000)).join(' / '))+row(tr('Giro','Yaw'),target.yaw.toFixed(1)+'°'):''
   const facts=(detection?row('Cosmos',detection.elapsedMs+' ms'):'')+coords+(ready?row('cuRobo',planMs+' ms')+row(tr('Trayectoria','Path'),plan.steps.length+' · '+fps.toFixed(2)+' s'):'')
   const controls=act('path','Route',showPath&&ready?tr('Ocultar ruta','Hide path'):tr('Ver ruta','Show path'),!ready)
-  const portable=owner?.doc?.station
+  const portable=!owner?.resume
   const resume=next===6?(portable?act('reset','RotateCcw',tr('Repetir ensayo','Repeat test'),working,'accent'):act('resume','Play',tr('Reanudar línea','Resume line'),working,'accent')):''
   const statusLine=(name,ok)=>`<span class="${ok?'yes':status?'no':''}">${icon(ok?'CircleCheck':status?'CircleAlert':'Clock3',13)} ${name}</span>`
   panel.innerHTML=`<div class="r03Head">${icon('ScanEye',17)} R03 · Physical AI ${act('close','X',tr('Cerrar','Close'),false,'r03Icon')}</div>
@@ -158,8 +158,8 @@ export function mountR03({$,icon,esc,flow,view,notice,acquire,tools}){
  function switchMode(m,fromFlow=false){
   mode=m;document.body.dataset.r03=m
   if(m==='line'){
-   if(!fromFlow&&!flow.status().running&&!flow.action('get').graph.nodes.some(n=>n.command.startsWith('r03.')))flow.action('r03')
-   flow.open()
+   if(!fromFlow&&!flow.status().running&&flow.robot)flow.robot()
+   else flow.open()
   }else if(!fromFlow)flow.open(false)
   draw()
  }
