@@ -43,6 +43,7 @@ for(const path of media){
 assert.ok(readme.includes(pictures.length+' capturas'),'README picture count')
 const names=new Set()
 const details=new Map([
+ ['physical-ai','physical.html?demo=mezcla'],
  ['guia-voz','?walk=1&guide=1'],
  ['visita','?share=1'],
  ['operaria-linea','?operator=production'],
@@ -73,7 +74,8 @@ for(const [group,id,label,note,url] of gallery){
   for(const body of [readme,manual])assert.ok(body.includes(home+url),'Missing detail URL · '+id)
  }
  assert.ok(!names.has(id));names.add(id)
- assert.ok(url.startsWith('?'))
+ if(id==='physical-ai')assert.ok(file('dist/physical.html','utf8').includes('id="mezcla"'))
+ else assert.ok(url.startsWith('?'))
  assert.ok(pictures.includes('examples/'+id+'.jpg'),'Falta imagen en README · '+id)
  const input=file('examples/'+id+'.jpg')
  assert.equal(input.readUInt16BE(0),0xffd8)

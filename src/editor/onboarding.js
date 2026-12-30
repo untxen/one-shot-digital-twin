@@ -1,3 +1,4 @@
+import {englishGuide} from './english.js'
 // Deliberately passive. The guide points at the editor without opening any of its tools.
 const storageKey='axis.quickGuide.v1'
 let dismissed=false
@@ -234,7 +235,7 @@ export function onboarding({icon}){
   find('.guideMeter div').style.width=100*(index+1)/guideSteps.length+'%'
   find('.guideCategory').innerHTML=(welcome?'<img src="./axis.svg" alt="" width="24" height="24">':icon(step.icon,17))+step.category
   find('#guideTitle').textContent=step.title
-  find('#guideDescription').innerHTML=step.text
+  find('#guideDescription').innerHTML=document.documentElement?.lang==='en'?englishGuide[index]:step.text
   find('.guideBody').scrollTop=0
   if(welcome&&document.activeElement===prev)next.focus({preventScroll:true})
   prev.hidden=welcome
@@ -254,6 +255,7 @@ export function onboarding({icon}){
   dialog.close()
  }
  skip.onclick=find('.guideClose').onclick=()=>dismiss()
+ document.addEventListener?.('easy-twin-language',()=>{if(dialog.open)show(index)})
  prev.onclick=()=>show(index-1)
  next.onclick=()=>index===guideSteps.length-1?dismiss(true):show(index+1)
  jump.onchange=()=>show(Number(jump.value))

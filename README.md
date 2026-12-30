@@ -4,6 +4,16 @@
 
 [![Abrir Easy Twin](assets/branding/open-easy-twin.svg)](https://untxen.github.io/one-shot-digital-twin/)
 
+### [Physical AI · Mezcla 50](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
+
+Abre **Demos → Physical AI** y pulsa **Ejecutar flujo**. El Franka Panda toma una foto, localiza un marco azul entre 50 piezas y gira la pinza para recogerlo. Con **Paso a paso** puedes revisar la selección y la trayectoria antes del agarre. Prueba también [Por forma](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=formas) y [Por color](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=color).
+
+[![Trayectoria de recogida y observaciones de la cámara del Panda](examples/physical-ai.jpg)](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla)
+
+La web usa visión local sin IA. Para utilizar Codex, NVIDIA Cosmos u otro modelo visual, descarga el ZIP del proyecto y abre **Iniciar Physical AI.cmd**. [Vídeo de la prueba con Codex](examples/physical-ai-mixed-50.mp4) · [Guía de configuración](docs/PHYSICAL-AI.md) · [Open in English](https://untxen.github.io/one-shot-digital-twin/physical.html?demo=mezcla&lang=en)
+
+### Explorar el editor
+
 [**Guía rápida**](https://untxen.github.io/one-shot-digital-twin/?guide=1) · [Galería](https://untxen.github.io/one-shot-digital-twin/?gallery=1) · [Caminar](https://untxen.github.io/one-shot-digital-twin/?walk=1) · [Recorrido por la línea](https://untxen.github.io/one-shot-digital-twin/?demo=factory&tour=1) · [Modo CPU](https://untxen.github.io/one-shot-digital-twin/?viewer=cpu) · [Descargar la aplicación actual en ZIP](https://github.com/untxen/one-shot-digital-twin/archive/refs/heads/main.zip) · [Fábrica en USDZ](examples/Nova_Cola_07.usdz) · [Guía de uso](docs/LEEME.md)
 
 El ZIP incluye el estado de la rama `main` en el momento de la descarga. La versión histórica **v1.0.0** conserva la primera publicación. Para probar las funciones de esta guía, abre la web o descarga el ZIP actual.
@@ -65,7 +75,7 @@ Prueba `/factory.curtain {"material":"fabric","play":true}` en **Copilot**. El [
 
 En cada ciclo de **50 segundos simulados**, cuatro FANUC M-710iC/50E y un cobot Addverb Syncro10 coordinan 30 ejes articulados. Tres MiR 100 recorren la planta. Las rutas de producción están programadas y Rapier calcula los contactos de los bultos sueltos.
 
-[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 62 demos. Esta página incluye 83 capturas y un GIF con enlaces a las vistas y sus guías.
+[Recorre la línea en marcha](https://untxen.github.io/one-shot-digital-twin/?demo=factory&play=1) o elige entre **43 cámaras** al pie del visor. Arrastra el fondo para girar la cámara. La [galería web](https://untxen.github.io/one-shot-digital-twin/?gallery=1) reúne 63 demos. Esta página incluye 84 capturas y un GIF con enlaces a las vistas y sus guías.
 
 La fábrica arranca a **0,45×**. Abre el menú de **fps** en la línea de tiempo para elegir 0,25×, 0,45×, 1× o 2×. En los paneles de proceso, **¼×** reduce a la cuarta parte el ritmo elegido. **Impacto** tiene su propio control de velocidad.
 
