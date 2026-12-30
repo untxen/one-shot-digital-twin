@@ -332,5 +332,10 @@ export function mountPandas({$,view,doc,objects,selected,select,add,edit,blocked
   track(e)
   if(e.anchor.visible)return e.cell
  }
- return {open,focus,restart,pick,refresh,reset,tick,command,change,followTool,pathCell,get available(){return bank.size>0}}
+ function commitPath(marker,cell){
+  const e=bank.get(marker)
+  if(e?.cell!==cell)return
+  clear(e);e.feed=e.image=null;view.invalidate()
+ }
+ return {open,focus,restart,pick,refresh,reset,tick,command,change,followTool,pathCell,commitPath,get available(){return bank.size>0}}
 }

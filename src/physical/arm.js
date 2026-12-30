@@ -12,6 +12,15 @@ const limits = [
 const upper = Math.hypot(.316, .0825), fore = Math.hypot(.384, .0825)
 const shoulderOffset = Math.atan2(.0825, .316), elbowOffset = Math.atan2(.0825, .384)
 
+// With a vertical tool the last joint is base + pi/4 - yaw. Pick the
+// nearest feasible twist modulo one turn, keeping the directed TCP frame.
+export function pathYaw(x,y,angle) {
+  const center=Math.atan2(y,x)+Math.PI/4,d=center-angle
+  const twist=Math.atan2(Math.sin(d),Math.cos(d))
+  // Avoid losing a reachable position to round-off in inverse() at J7's stop.
+  return center-Math.max(limits[6][0]+1e-10,Math.min(limits[6][1]-1e-10,twist))
+}
+
 // Las dos orientaciones separadas por π agarran la misma pieza simétrica.
 // Preferir el giro corto que también respeta J7 en los extremos de la bandeja.
 export function graspYaw(x, y, angle) {

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Scene,Vector3 as V,CatmullRomCurve3} from 'three'
+import {Group,Scene,Vector3 as V,CatmullRomCurve3,Quaternion} from 'three'
+import {makeRobot} from '../../src/robots/kinematics.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {assembly,group} from '../../src/robots/robot.js'
 import {makePathRig} from '../../src/robots/path-rig.js'
@@ -19,6 +20,20 @@ function graph(doc){
 }
 const robots=(doc,map)=>[...new Set(robotIndex(doc,map,o=>o.name).values())]
 const poses=objects=>objects.map(o=>[...o.position,...o.quaternion,...o.scale])
+const yaw=angle=>new Quaternion().setFromAxisAngle(new V(0,0,1),angle)
+function oriented(rig,points,angles){
+ const initial=rig.orientation()
+ const turns=angles.map(a=>yaw(a*Math.PI/180).multiply(initial))
+ const curve=new CatmullRomCurve3(points.map(p=>new V(...p)))
+ for(let i=0;i<=100;i++){
+  const j=Math.min(3,Math.floor(i/25)),q=turns[j].clone().slerp(turns[j+1],i/25-j)
+  const goal=curve.getPoint(i/100)
+  assert.ok(rig.move(goal,q)<.00051)
+  assert.ok(rig.tcp().distanceTo(goal)<.00051)
+  assert.ok(rig.orientation().angleTo(q)<.0001)
+  assert.ok(rig.axes.every(a=>a.value>=a.min&&a.value<=a.max))
+ }
+}
 function follow(rig,points){
  const spline=new CatmullRomCurve3(points.map(p=>new V(...p)))
  for(let i=0;i<=80;i++){
@@ -65,16 +80,41 @@ test('Demo arm · teach by joint angle, follow a spline, report misses and resto
  assert.equal(makePathRig(doc,map,owner),null)
 })
 
+test('Oriented five-axis path · snapshot a pose, recover it exactly and report unachievable tilt',()=>{
+ const doc=assembly(),map=graph(doc),[owner]=robots(doc,map)
+ const rig=makePathRig(doc,map,owner),home=rig.snapshot(),nodes=[...map.values()],before=poses(nodes)
+ assert.equal(rig.links.length,5)
+ assert.equal(rig.bodies.length,6)
+ assert.equal(rig.wrist,owner.object.getObjectByName('Pinza'))
+ oriented(rig,[[1.93,0,1.52],[1.68,-.70,2.1],[1.12,-1.24,2.5],[.32,-1.57,1.98],[-.16,-1.82,1.25]],[0,15,28,12,-7])
+ const end=rig.snapshot(),after=poses(nodes)
+ rig.restore(home)
+ assert.deepEqual(poses(nodes),before)
+ rig.restore(end)
+ assert.deepEqual(poses(nodes),after)
+ const target=rig.reset(),tilt=new Quaternion().setFromAxisAngle(new V(1,0,0),.7)
+ assert.ok(rig.move(target,tilt)<.00051)
+ assert.ok(rig.orientation().angleTo(tilt)>.5)
+ assert.ok(rig.move(target,yaw(.6))<.00051)
+ assert.ok(rig.orientation().angleTo(yaw(.6))<.0001)
+ assert.equal(rig.move(target,new Quaternion(0,0,0,0)),Infinity)
+ rig.stop()
+ assert.deepEqual(poses(nodes),before)
+})
+
 test('Imported Cartesian stage · respect a wrist TCP above moving jaws and linear joint limits',()=>{
  const root=new Group(),doc={root,axis:'Y',unit:.01}
  const base=group('Bed',root),carriage=group('Carriage',root),jaw=group('Finger',root)
- group('TCP',carriage,[0,3,7])
+ group('TCP',carriage,[0,3,7]).rotation.z=.34
  for(const [a,b,x] of [[base,carriage,'X'],[carriage,jaw,'Y']]){
   group('Slide '+x,root).userData.joint={a:a.uuid,b:b.uuid,axis:x,type:'prismatic',enabled:true,min:-12,max:12}
  }
  const map=graph(doc),[owner]=robots(doc,map),rig=makePathRig(doc,map,owner)
  assert.equal(rig.axes.length,1)
  assert.ok(rig.axes[0].linear)
+ assert.ok(rig.orientation().angleTo(yaw(.34))<1e-7)
+ assert.ok(rig.move(new V(3,3,7),yaw(1.1))<.002)
+ assert.ok(rig.orientation().angleTo(yaw(.34))<1e-7)
  assert.deepEqual(rig.setAxis(0,20).toArray(),[12,3,7])
  assert.equal(rig.axes[0].value,12)
  assert.ok(rig.move(new V(-4,3,7))<.002)
@@ -99,6 +139,9 @@ test('Nova Cola · independent robot poses, current animation frame and untouche
   if(owner.kind==='r03'){
    rig.reset()
    follow(rig,[[11.76,0,1.348],[11.76,-.11,1.8],[11.52,-.65,2.12],[11.07,-1.12,2.03],[10.61,-1.61,1.47]])
+   rig.reset()
+   oriented(rig,[[11.76,0,1.348],[11.76,-.34,1.76],[11.52,-.84,1.94],[11.07,-1.12,2.03],[10.61,-1.61,1.47]],[0,0,20,40,55])
+   assert.ok(rig.orientation().angleTo(tip.getWorldQuaternion(new Quaternion()))<1e-7)
   }
   const moving=new Set()
   owner.object.traverse(o=>moving.add(o))
@@ -114,6 +157,36 @@ test('Nova Cola · independent robot poses, current animation frame and untouche
  rig.stop()
  assert.deepEqual(poses(all),before)
  tracks.forEach((o,i)=>assert.equal(o.userData.keys,keys[i]))
+ // A manual session may already have jogged J6 through a complete turn.
+ // Updating the saved path's axes must retain that reading and leave other
+ // robots untouched, even when called more than once for the same pose.
+ const manual=makeRobot(doc,map),owner=owners.find(o=>o.kind==='r03')
+ const j6=manual.axes.find(e=>e.b===rig.wrist),other=manual.axes.filter(e=>e.b.parent!==owner.object)
+ manual.set(j6,250)
+ const prior=other.map(e=>e.value)
+ const path=makePathRig(doc,map,owner)
+ assert.ok(Math.abs(path.axes[5].value+110)<.001)
+ const target=path.setAxis(5,-92),rotation=path.orientation()
+ for(let i=0;i<2;i++){
+  assert.ok(path.applyTo(manual))
+  assert.ok(Math.abs(j6.value-268)<.001)
+  assert.equal(manual.end.b,path.wrist)
+  assert.deepEqual(other.map(e=>e.value),prior)
+ }
+ manual.forward()
+ assert.ok(manual.worldTip().distanceTo(target)<1e-8)
+ assert.ok(path.orientation().angleTo(rotation)<1e-7)
+ manual.set(j6,350)
+ const bound=makePathRig(doc,map,owner)
+ assert.ok(bound.applyTo(manual))
+ assert.ok(Math.abs(bound.axes[5].value-350)<1e-7)
+ bound.setAxis(5,370)
+ bound.applyTo(manual)
+ assert.equal(j6.value,360)
+ bound.stop();bound.applyTo(manual)
+ assert.equal(j6.value,350)
+ manual.stop()
+ assert.deepEqual(poses(all),before)
 })
 
 test('Generated FANUC station · teach in world coordinates with Y up and centimetre units',async t=>{
@@ -169,4 +242,26 @@ test('Generated Panda · keep jaw, wrist and command pose while previewing the a
  assert.ok(rig.tcp().distanceTo(goal)<.0001)
  assert.deepEqual(cell.pose,before)
  assert.ok(rig.stop().equals(home))
+ assert.equal(rig.yawOnly,true)
+ assert.equal(rig.readings.length,7)
+ assert.equal(rig.links.at(-1).j.type,'fixed')
+ const orientation=rig.orientation(),initial=rig.snapshot(),q=orientation.clone().multiply(yaw(.6))
+ assert.ok(rig.move(goal,q)<.001)
+ assert.ok(rig.orientation().angleTo(q)<1e-7)
+ const end=rig.snapshot(),posture=rig.readings.map(e=>e.value)
+ const tilt=q.clone().multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),.4))
+ assert.ok(rig.move(goal,tilt)<.001)
+ assert.ok(rig.orientation().angleTo(tilt)>.39)
+ const limited=orientation.clone().multiply(yaw(-2.7))
+ assert.ok(rig.move(home,limited)<.001)
+ assert.ok(rig.orientation().angleTo(limited)>.01)
+ assert.ok(rig.restore(initial).equals(home))
+ assert.deepEqual(cell.pose,before)
+ assert.ok(rig.restore(end).distanceTo(goal)<.001)
+ assert.deepEqual(rig.readings.map(e=>e.value),posture)
+ assert.ok(rig.commit())
+ assert.ok(rig.stop().distanceTo(goal)<.001)
+ assert.ok(Math.abs(cell.pose[4]-.6)<1e-8)
+ assert.ok(Math.abs(cell.pose[0]-.37)<1e-8)
+ assert.equal(cell.pose[3],before[3])
 })

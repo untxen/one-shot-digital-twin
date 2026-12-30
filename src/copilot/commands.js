@@ -112,6 +112,7 @@ command('robot.reaches','Alcance de robots',{}, {},'Lista de brazos, radio en me
 command('robot.reach','Mostrar cúpula de alcance',{id:'text',enabled:'bool',all:'bool'},{all:true,enabled:true},'Alterna la cúpula de un brazo por grupo o eslabón. all para todos. Es una referencia geométrica sin función de seguridad.','Radar')
 command('robot.info','Ejes del robot',{}, {},'Requiere simulación.','Bot')
 command('robot.axis','Mover eje',{index:'!int',value:'!num',seconds:'seconds'},{index:1,value:35,seconds:1},'Índice desde 1. Grados o unidades de escena.','Rotate3D')
+command('robot.path','Seguir trayectoria',{...ref,factor:'num'},{factor:1},'Ejecuta la trayectoria guardada del robot en la escena. El factor de velocidad admite 0,1 a 4. En un flujo vinculado se utiliza siempre su robot.','Route')
 command('robot.ik','Cinemática inversa',{position:'!vec',seconds:'seconds'},{position:[1,0,1.3],seconds:1},'Posición mundial del efector. Devuelve residual en mm.','Move3D')
 command('robot.tool','Elegir efector',{id:'text',offset:'vec'},{offset:[0,0,0]},'id del cuerpo extremo. Desplazamiento local.','Crosshair')
 command('robot.reset','Reiniciar ejes',{}, {},'','RotateCcw')
@@ -161,6 +162,8 @@ export function check(name,p,vars=false){
  if(!Object.hasOwn(catalog,name))throw Error('Comando desconocido · '+name)
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Usa un objeto JSON.')
  if(name==='camera.capture'&&p.fov<1)throw Error('El ángulo vertical debe ser de 1 a 90 grados.')
+ if(name==='robot.path'&&typeof p.factor==='number'&&!(p.factor>=.1&&p.factor<=4))
+  throw Error(globalThis.document?.documentElement?.lang==='en'?'Use a speed factor from 0.1 to 4.':'Usa un factor de velocidad de 0,1 a 4.')
  if(name==='flow.st'&&p.dtMs!=null&&(p.dtMs<1||p.dtMs>60000))throw Error('ST · dtMs must be between 1 and 60000 ms.')
  if(name==='light.studio')if(p.ceiling>3||p.ceilingK<2700||p.ceilingK>6500)throw Error('Luminarias de 0 a 3 y temperatura de 2700 a 6500 K.')
  const fields=catalog[name].fields

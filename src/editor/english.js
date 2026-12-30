@@ -885,6 +885,7 @@ export const english={
  "Alcance de robots": "Robot reach",
  "Mostrar cúpula de alcance": "Show reach dome",
  "Mover eje": "Move axis",
+ "Seguir trayectoria": "Follow robot path",
  "Elegir efector": "Choose end effector",
  "Reiniciar ejes": "Reset axes",
  "Añadir luz": "Add light",

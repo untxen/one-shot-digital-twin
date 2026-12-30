@@ -1,5 +1,6 @@
 import {normalize} from './flow-engine.js'
 import {pandaFlow,cameraFlow} from './physical-templates.js'
+import {sanitizePath} from '../../robots/robot-path.js'
 import r03 from '../../../examples/r03.axisflow.json' with {type:'json'}
 
 export const tr=(es,en)=>globalThis.document?.documentElement?.lang==='en'?en:es
@@ -12,7 +13,7 @@ const commands={
 }
 
 export function robotCommands({kind}){
- return [...new Set([...(commands[kind]??[]),...camera,...controls])]
+ return [...new Set([...(commands[kind]??[]),'robot.path',...camera,...controls])]
 }
 export function capabilities({kind,axes}){
  if(kind==='panda')return tr('Cámara de muñeca · Visión local o Codex · Planificar, recoger y depositar',
@@ -48,6 +49,16 @@ export function robotTemplate(robot){
  ]})
 }
 
+function requirePath(robot){
+ if(!sanitizePath(robot.object.userData.robotPath))
+  throw Error(tr('Guarda una trayectoria en este robot antes de ejecutar el nodo.','Save a path on this robot before running the node.'))
+}
+export function pathTemplate(robot){
+ requirePath(robot)
+ return robotGraph(robot,{version:1,name:tr('Trayectoria del robot','Robot path'),nodes:[
+  {id:'path',command:'robot.path',params:{factor:1},as:'motion',x:0,y:0}
+ ]})
+}
 export function robotGraph(robot,input){
  const graph=normalize(input),allowed=robotCommands(robot)
  for(const {command,params} of graph.nodes){
@@ -55,6 +66,8 @@ export function robotGraph(robot,input){
   if(command==='simulation.start'&&(params.free||params.manual===false))
    throw Error(tr('Usa el control manual de ejes.','Use manual axis control.'))
   if(command==='robot.axis'&&Number.isInteger(params.index))axisAt(robot,params.index)
+  if(command==='robot.path'&&Object.hasOwn(params,'id'))
+   throw Error(tr('Quita id. Este flujo utiliza el robot vinculado.','Remove id. This workflow uses the linked robot.'))
  }
  return graph
 }
@@ -89,6 +102,11 @@ export function robotExecutor(bound,{execute,robotFor,objects,selected,select}){
    params={...params,handle:photo}
   }
   if(command==='simulation.start')params={manual:true,free:false}
+  if(command==='robot.path'){
+   // UUIDs change after import and duplication. Bind at execution time only.
+   requirePath(live)
+   params={id:marker.uuid,factor:params.factor??1}
+  }
   if(command==='robot.axis'){
    const axis=axisAt(live,params.index)
    if(params.value<axis.min||params.value>axis.max)

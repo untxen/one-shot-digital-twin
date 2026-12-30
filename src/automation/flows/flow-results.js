@@ -75,6 +75,13 @@ const units={
  dissipated:['Energía disipada','Dissipated energy','J'],rebound:['Rebote','Rebound','m'],time:['Tiempo','Time','s'],
  speed:['Velocidad','Speed','m/s'],ramZ:['Altura del impactador','Impactor height','m']
 }
+const motion={
+ robot:['Robot','Robot'],mode:['Interpolación','Interpolation'],points:['Puntos','Waypoints'],
+ length:['Longitud','Length','m'],seconds:['Duración','Duration','s'],approachSeconds:['Aproximación','Approach time','s'],
+ maxErrorMm:['Error TCP máx.','Max TCP error','mm'],maxAngleDeg:['Error angular máx.','Max angular error','°'],
+ checks:['Comprobaciones','Checks'],collisions:['Colisiones','Collisions'],
+ tcp:['TCP final XYZ','Final TCP XYZ','m'],orientation:['Orientación XYZW','Orientation XYZW']
+}
 const labels={
  robot:['Robot','Robot'],ids:['Piezas','Parts'],held:['En la pinza','Held'],slot:['Hueco','Slot'],
  attempts:['Intentos','Attempts'],steps:['Pasos','Steps'],found:['Detección','Detected'],pick:['Agarre XYZ','Pick XYZ'],
@@ -176,11 +183,13 @@ export function mountResults(panel,toggle,board,by,labelOf,icon,esc){
   const fields=add(body,'dl','')
   for(const [key,value] of item.rows){
    if(key==='ms')continue
-   const spec=n.command.startsWith('soft.')&&Object.hasOwn(units,key)?units[key]:
+   const spec=n.command==='robot.path'&&Object.hasOwn(motion,key)?motion[key]:
+    n.command.startsWith('soft.')&&Object.hasOwn(units,key)?units[key]:
     /^(r03|camera|panda)\./.test(n.command)&&Object.hasOwn(labels,key)?labels[key]:null
    const unit=spec?.[2]
    add(fields,'dt',spec?tr(...spec):key||tr('Resultado','Result'))
-   add(fields,'dd',format(unit==='%'&&key!=='transmissibility'?value*100:value)+(unit?' '+unit:''))
+   const display=n.command==='robot.path'&&key==='mode'?(value==='spline'?'Spline':tr('Rectas','Linear')):value
+   add(fields,'dd',format(unit==='%'&&key!=='transmissibility'?display*100:display)+(unit?' '+unit:''))
   }
   if(!fields.childElementCount&&!item.response&&!item.hasImage)add(body,'div',tr('Paso completado','Step completed'))
  }

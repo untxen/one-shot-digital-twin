@@ -1,7 +1,9 @@
-import {Box3,Matrix4,Plane,Raycaster,Vector2,Vector3} from 'three'
+import {Box3,Euler,MathUtils,Matrix4,Plane,Quaternion,Raycaster,Vector2,Vector3} from 'three'
 import {t} from '../physical/language.js'
 import {makePathRig} from '../robots/path-rig.js'
-import {samplePath,sanitizePath,maxPathPoints} from '../robots/robot-path.js'
+import {samplePath,localPath,worldPath,maxPathPoints} from '../robots/robot-path.js'
+import {pathMotion,inspectMotion,issueText,collisionText,maxDeviationDeg,maxDeviationMm} from '../robots/path-motion.js'
+import {createPathCollision} from '../robots/path-collision.js'
 import {createPathOverlay} from '../robots/path-overlay.js'
 
 const V=Vector3,coords=['X','Y','Z']
@@ -10,13 +12,13 @@ const atPoint=i=>'P'+String(i+1).padStart(2,'0')
 const clamp=(x,low,high)=>Math.max(low,Math.min(x,high))
 const examples={
  arm:[[1.93,0,1.52],[1.68,-.70,2.1],[1.12,-1.24,2.5],[.32,-1.57,1.98],[-.16,-1.82,1.25]],
- r03:[[11.76,0,1.348],[11.76,-.11,1.8],[11.52,-.65,2.12],[11.07,-1.12,2.03],[10.61,-1.61,1.47]]
+ r03:[[11.76,0,1.348],[11.76,-.34,1.76],[11.52,-.84,1.94],[11.07,-1.12,2.03],[10.61,-1.61,1.47]]
 }
 
 // The passive overlay belongs to the current selection. Its geometry follows
 // the robot base and stays out of exports, scene picking and robot sensors.
 export function savedPathOverlay(view,object){
- const data=sanitizePath(object.userData.robotPath)
+ const data=object.userData.robotPath
  if(!data)return null
  let matrix
  const overlay=createPathOverlay(view)
@@ -24,9 +26,9 @@ export function savedPathOverlay(view,object){
   object.updateWorldMatrix(true,false)
   if(matrix?.equals(object.matrixWorld))return overlay.sync()
   matrix=new Matrix4().copy(object.matrixWorld)
-  const points=data.points.map(p=>new V(...p).applyMatrix4(matrix))
+  const {points,orientations}=worldPath(data,object)
   const {samples}=samplePath(points.map(p=>p.toArray()),data.mode)
-  overlay.update({points,samples,selected:-1})
+  overlay.update({points,orientations,samples,selected:-1})
  }
  sync()
  return {object,sync,dispose:overlay.dispose}
@@ -34,7 +36,7 @@ export function savedPathOverlay(view,object){
 
 // Keep the teaching session isolated from authored transforms and animation.
 // Editor coordinates are world-space metres. Stored points follow the robot.
-export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,esc,notice,finish}){
+export function openPathEditor({view,doc,map,owners,owner,hardware,example,checkOnOpen,icon,esc,notice,finish}){
  const unit=doc.unit||1,canvas=view.renderer.domElement,ray=new Raycaster()
  const panel=document.createElement('section'),hud=document.createElement('div')
  panel.id='pathPanel';hud.id='pathHud'
@@ -46,6 +48,8 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
  const help=t('Haz clic para añadir puntos. Arrastra un punto para moverlo. Mayús al arrastrar cambia la altura.','Click to add points. Drag a marker to move it. Shift-drag to change its depth.')
  const current=t('Guardar la posición actual de la herramienta como punto','Record the current tool center as a waypoint')
  const draw=t('Dibujar','Draw')
+ const angles=['Roll','Pitch','Yaw']
+ const checkLabel=t('Comprobar','Check path')
  panel.setAttribute('aria-label',title)
  panel.innerHTML=`<div class="rpTitle">${icon('Route',18)}<h2>${title}</h2>
   ${btn('Undo','Undo2','',t('Deshacer','Undo'))}${btn('Redo','Redo2','',t('Rehacer','Redo'))}${btn('Close','X','',t('Cerrar','Close'))}</div>
@@ -62,17 +66,24 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
     <div id="rpLegend"><span>m</span><span>X</span><span>Y</span><span>Z</span></div><div id="rpList"></div>
     <div id="rpFields"><div class="rpRow"><b id="rpWhich"></b><span>${t('Coordenadas globales · m','World coordinates · m')}</span></div>
      <div class="rpRow rpXYZ">${coords.map(k=>field(k,k,0)).join('')}</div>
+     <div class="rpRow rpOrient"><label><input id="rpFixed" type="checkbox">${t('Orientación · °','Tool orientation · °')}</label>
+      ${btn('All','Copy',t('A todos','Apply to all'),t('Copiar la orientación a todos los puntos','Copy this orientation to all waypoints'))}</div>
+     <div class="rpRow rpAngles">${angles.map((k,i)=>field(k,k+' · '+coords[i],0)).join('')}</div>
+     <p id="rpRef">${t('Giros desde la pose inicial en ejes globales.','Rotations from the start pose on world axes.')}</p>
+     <p id="rpYawOnly" hidden>${t('Panda permite girar la pinza en su eje vertical.','Panda supports rotation around its vertical axis.')}</p>
     </div>
    </div>
    <details class="rpGroup" id="rpJog"><summary>${t('Mover ejes y capturar TCP','Jog joints and record TCP')}</summary><div id="rpAxes"></div>
     <div class="rpRow">${btn('Home','RotateCcw',t('Pose inicial','Start pose'))}${btn('Record','Crosshair',t('Capturar TCP','Record TCP'),current)}</div></details>
-   <p class="rpNote">${t('Vista cinemática de posición del TCP. No comprueba colisiones ni fija la orientación.','TCP position preview. Orientation is free and collisions are not checked.')}</p>
+   <p class="rpNote">${t('El control por muestras incluye la aproximación y usa la escena en pausa. La orientación se expresa en ejes globales.','Sampled checks include the approach and use the paused scene. Tool angles use world axes.')}</p>
   </div>
   <div class="rpFoot">
    <div class="rpRow rpStats"><output id="rpLength"></output>${field('Speed',t('Vel. · m/s','Speed · m/s'),.25,.001,100)}</div>
    <div class="rpRow rpTransport">${btn('Start','SkipBack','',t('Volver al inicio','Rewind'))}${btn('Play','Play','',t('Reproducir','Play'))}
     <input id="rpSeek" type="range" min="0" max="10000" value="0" aria-label="${t('Recorrido','Progress')}"><output id="rpTime"></output></div>
    <div id="rpStatus" role="status"></div>
+   <div class="rpRow rpChecks">${btn('Check','ShieldCheck',checkLabel,t('Comprobar colisiones y alcance','Check collisions and reach'))}<output id="rpCheckResult" aria-live="polite"></output></div>
+   <button id="rpWorkflow">${icon('Workflow',15)}${t('Guardar y abrir flujo','Save and open workflow')}</button>
    <div class="rpRow">${btn('Cancel','X',t('Cancelar','Cancel'))}${btn('Save','Check',t('Guardar trayectoria','Save path'))}</div>
   </div>
   <div id="rpConfirm" hidden><p>${t('¿Descartar los cambios de esta trayectoria?','Discard changes to this path?')}</p><div class="rpRow">${btn('Keep','Undo2',t('Volver','Keep editing'))}${btn('Discard','Trash2',t('Descartar','Discard'))}</div></div>`
@@ -83,8 +94,9 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
  const message=s=>notice(s,3000)
  let rig,overlay,matrix,original,curve,points=[],selected=-1,mode='linear',speed=.25,progress=0,playing=false,drawOn=false,drag,dirty=false
  let actual,target,error=0,worst=0,history=[],future=[],onDiscard,closed=false
+ let base,reference,orientations=[],rotation=null,detector,checking,report
  const meters=p=>p.toArray().map(n=>clean(n*unit))
- const getState=()=>({mode,speed,points:points.map(p=>p.clone()),selected})
+ const getState=()=>({mode,speed,points:points.map(p=>p.clone()),orientations:orientations.map(q=>q?.clone()||null),selected})
  const saveUndo=(state=getState())=>{history.push(state);if(history.length>80)history.shift();future=[];dirty=true}
  const normalIndex=()=>({XY:2,XZ:1,YZ:0}[$('Plane').value]??coords.indexOf(doc.axis))
  function updatePlane(){
@@ -110,34 +122,67 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   $('Play').setAttribute('aria-pressed',String(on))
  }
  function showPose(){
-  overlay.update({selected,actual,target})
-  const length=curve.length*unit,duration=length/speed
+  const hit=detector.check()
+  const angle=target&&rotation?MathUtils.radToDeg(rotation.angleTo(rig.orientation())):0
+  overlay.update({selected,actual,target,rotation:target?rotation:null,collision:hit?actual:report?.issue?.collision?report.issue.target:null})
+  const length=curve.length*unit,duration=curve.duration
   const diff=error*unit*1000,max=worst*unit*1000
   $('Length').textContent=length.toFixed(3)+' m  ·  '+duration.toFixed(2)+' s'
   $('Seek').value=Math.round(progress*10000)
   $('Time').textContent=(duration*progress).toFixed(2)+' s'
-  const warning=diff>1
-  $('Status').classList.toggle('rpWarn',warning||max>1)
+  const warning=diff>maxDeviationMm||angle>maxDeviationDeg
+  $('Status').classList.toggle('rpWarn',warning||max>maxDeviationMm||!!hit)
   $('Status').textContent=!target?'TCP  '+meters(actual).map(n=>n.toFixed(3)).join('  ')+' m':
    (warning?t('Desvío TCP','TCP deviation'):t('Error TCP','TCP error'))+'  '+diff.toFixed(2)+' mm'+(max>1?'  ·  '+t('máx. ','max ')+max.toFixed(1)+' mm':'')
+  if(target&&rotation)$('Status').textContent+=' · '+angle.toFixed(2)+'°'
+  if(hit){
+   if(playing)setPlaying(false)
+   $('CheckResult').textContent=collisionText(hit)
+   $('CheckResult').className='rpWarn'
+  }else if(!checking)displayReport()
+  $('CheckResult').title=$('CheckResult').textContent
   if($('Jog').open)syncAxes()
   view.invalidate()
  }
  function seek(fraction,reset=false){
   if(!points.length)return
   if(reset){rig.reset();worst=0}
-  progress=clamp(fraction,0,1);target=curve.at(progress)
-  rig.move(target)
+  progress=clamp(fraction,0,1)
+  ;({target,rotation}=curve.pose(progress))
+  rig.move(target,rotation)
   actual=rig.tcp();error=actual.distanceTo(target);worst=Math.max(worst,error)
   showPose()
  }
- function choose(i,scroll=true){
+ function highlight(i,scroll=true){
   setPlaying(false);selected=i
   for(const item of $('List').children)item.setAttribute('aria-pressed',String(+item.dataset.index===selected))
   if(scroll&&$('List').children[i])$('List').children[i].scrollIntoView({block:'nearest'})
   showFields()
-  if(i>=0){updatePlane();seek(curve.fractions[i],true)}
+  if(i>=0)updatePlane()
+ }
+ function choose(i,scroll=true){
+  highlight(i,scroll)
+  if(i>=0)seek(curve.fractions[i],true)
   else{target=null;progress=0;worst=error=0;rig.reset();actual=rig.tcp();showPose()}
+  orientationFields()
+ }
+ function orientationFields(){
+  if(selected<0)return
+  const fixed=orientations[selected]
+  $('Fixed').checked=!!fixed
+  const delta=(fixed||rig.orientation()).clone().multiply(reference.clone().invert())
+  const euler=new Euler().setFromQuaternion(delta,'ZYX')
+  angles.forEach((key,i)=>$(key).value=+MathUtils.radToDeg(euler.toArray()[i]).toFixed(3))
+  $('All').disabled=points.length<2
+  $('YawOnly').hidden=!rig.yawOnly
+ }
+ function changeAngles(){
+  if(selected<0)return
+  const values=angles.map(k=>$(k).valueAsNumber)
+  if(!values.every(Number.isFinite))return orientationFields()
+  const q=new Quaternion().setFromEuler(new Euler(...values.map(MathUtils.degToRad),'ZYX')).multiply(reference)
+  edit(()=>orientations[selected]=q)
+  angles.forEach((key,i)=>$(key).value=values[i])
  }
  function showFields(){
   $('Fields').hidden=selected<0
@@ -149,12 +194,13 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   $('Down').disabled=selected<0||selected===points.length-1
   $('Delete').disabled=selected<0
  }
- const row=i=>'<b>'+atPoint(i)+'</b>'+meters(points[i]).map(n=>'<span>'+n.toFixed(3)+'</span>').join('')
+ const row=i=>'<b>'+atPoint(i)+(orientations[i]?' •':'')+'</b>'+meters(points[i]).map(n=>'<span>'+n.toFixed(3)+'</span>').join('')
  function updateGeometry(){
-  curve=samplePath(points.map(p=>p.toArray()),mode)
-  overlay.update({points,samples:curve.samples,selected})
-  const valid=curve.length*unit>1e-6&&points.length>=2
-  for(const key of ['Play','Start','Seek'])$(key).disabled=!valid
+  report=null
+  curve=pathMotion({points,orientations,mode,speed,unit,rig})
+  overlay.update({points,orientations,samples:curve.samples,selected,collision:null})
+  const valid=curve.duration>1e-7&&points.length>=2
+  for(const key of ['Play','Start','Seek','Workflow','Check'])$(key).disabled=!valid
   const remove=original&&!points.length
   $('Save').disabled=!valid&&!remove
   $('Save').innerHTML=icon(remove?'Trash2':'Check',15)+(remove?t('Eliminar trayectoria','Delete path'):t('Guardar trayectoria','Save path'))
@@ -179,26 +225,28 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
  function restore(from,to){
   if(!from.length)return
   to.push(getState())
-  ;({mode,speed,points,selected}=from.pop())
+  ;({mode,speed,points,orientations,selected}=from.pop())
   dirty=true;refresh(true)
  }
- function append(p){
+ function append(p,q=null){
   if(!p||points.length>=maxPathPoints)return
-  if(points.at(-1)?.distanceTo(p)*unit<1e-6)return message(t('Elige otra posición.','Choose a different position.'))
-  edit(()=>{points.push(p.clone());selected=points.length-1})
+  if(points.at(-1)?.distanceTo(p)*unit<1e-6&&(!q||orientations.at(-1)?.angleTo(q)<1e-6))return message(t('Elige otra pose.','Choose a different pose.'))
+  edit(()=>{points.push(p.clone());orientations.push(q?.clone()||null);selected=points.length-1})
  }
  function insert(){
   if(!points.length)return append(actual)
   const a=points[selected],b=points[selected+1]
   const p=b?a.clone().lerp(b,.5):a.clone().add(new V(Math.max(.01/unit,rig.scale*.06),0,0))
-  edit(()=>points.splice(++selected,0,p))
+  const q=orientations[selected]?.clone()||null
+  if(q&&orientations[selected+1])q.slerp(orientations[selected+1],.5)
+  edit(()=>{points.splice(++selected,0,p);orientations.splice(selected,0,q)})
  }
  function reorder(by){
   const next=selected+by
-  edit(()=>{points.splice(next,0,points.splice(selected,1)[0]);selected=next})
+  edit(()=>{for(const list of [points,orientations])list.splice(next,0,list.splice(selected,1)[0]);selected=next})
  }
  function remove(){
-  if(selected>=0)edit(()=>{points.splice(selected,1);selected=Math.min(selected,points.length-1)})
+  if(selected>=0)edit(()=>{points.splice(selected,1);orientations.splice(selected,1);selected=Math.min(selected,points.length-1)})
  }
  function changeXYZ(i){
   if(selected<0)return
@@ -214,7 +262,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
  }
  function tick(dt){
   if(!playing)return
-  seek(progress+dt*speed/(curve.length*unit))
+  seek(progress+dt/curve.duration)
   if(progress>=1)setPlaying(false)
  }
  function syncAxes(){
@@ -230,6 +278,49 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   if(i==null)rig.reset()
   else rig.setAxis(i,value/(rig.axes[i].linear?unit:1))
   target=null;worst=error=progress=0;actual=rig.tcp();showPose()
+ }
+ function displayReport(){
+  const out=$('CheckResult')
+  out.className=report?.issue?'rpWarn':report?'rpClear':''
+  out.textContent=!report?t('Sin comprobar','Not checked'):report.issue?issueText(report.issue):
+   t('Sin colisiones · ','No collisions · ')+report.checks+t(' muestras',' samples')
+ }
+ async function checkPath(){
+  if(checking)return checking.abort()
+  setPlaying(false);drag=null
+  const job=checking=new AbortController()
+  const previous=rig.snapshot()
+  const fields=panel.querySelectorAll('.rpScroll,.rpTitle,.rpFoot>:not(.rpChecks)')
+  for(const el of fields)el.inert=true
+  $('Check').textContent=t('Detener','Stop')
+  $('CheckResult').className=''
+  const onProgress=n=>$('CheckResult').textContent=t('Comprobando… ','Checking… ')+n
+  onProgress(0)
+  let failure
+  try{
+   rig.reset()
+   report=await inspectMotion({motion:curve,rig,unit,detector,signal:job.signal,onProgress})
+   if(report.issue?.state){
+    const issue=report.issue
+    progress=issue.fraction;target=issue.target;rotation=issue.rotation
+    rig.restore(issue.state);actual=rig.tcp();error=actual.distanceTo(target)
+    highlight(issue.approach?0:curve.fractions.findIndex(f=>f>=progress))
+    orientationFields()
+   }else rig.restore(previous)
+  }catch(e){
+   if(closed)return
+   rig.restore(previous);report=null
+   if(!job.signal.aborted)failure=e.message
+  }finally{
+   checking=null
+   if(!closed){
+    for(const el of fields)el.inert=false
+    $('Check').innerHTML=icon('ShieldCheck',15)+checkLabel
+    showPose();displayReport()
+    if(failure)$('CheckResult').textContent=failure
+    $('CheckResult').title=$('CheckResult').textContent
+   }
+  }
  }
  function buildAxes(){
   $('Jog').hidden=!rig.axes?.length
@@ -261,13 +352,13 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   return r.intersectPlane(new Plane(n,-h),new V())
  }
  function pick(e){
-  if(!drawOn||playing||drag||!$('Confirm').hidden)return
+  if(checking||!drawOn||playing||drag||!$('Confirm').hidden)return
   const p=project(e)
   if(!p)return message(t('Gira la cámara, cambia de plano o pulsa sobre una superficie.','Orbit the camera, switch planes or click a surface.'))
   append(p)
  }
  function startDrag(i,e){
-  if(drag||e.button!==0||!$('Confirm').hidden)return
+  if(checking||drag||e.button!==0||!$('Confirm').hidden)return
   e.preventDefault();e.stopPropagation()
   choose(i)
   const start=points[i].clone(),axis=new V().setComponent(normalIndex(),1)
@@ -293,7 +384,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   $('List').children[selected].innerHTML=row(selected)
   updateGeometry();showFields();updatePlane();worst=0;seek(curve.fractions[selected])
  }
- function endDrag(e){if(drag?.id===e.pointerId)drag=null}
+ function endDrag(e){if(drag?.id===e.pointerId){drag=null;orientationFields()}}
  function hover(e){
   if(!drawOn||playing||drag||$('Plane').value==='face'||e.buttons)return cursor.hidden=true
   const p=project(e)
@@ -326,14 +417,22 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
    if(!rig)throw Error(t('Elige un robot articulado con ejes activos.','Choose an articulated robot with active joints.'))
    $('Robot').value=owners.indexOf(owner);return message(t('Este robot no tiene ejes activos.','This robot has no active joints.'))
   }
-  rig?.stop();rig=nextRig;owner=next
+  detector?.dispose();rig?.stop();rig=nextRig;owner=next
+  detector=createPathCollision({doc,map,view,owner,rig,hardware})
   $('Robot').value=owners.indexOf(owner)
   hud.querySelector('span').textContent=owner.label
   owner.object.updateWorldMatrix(true,false)
   matrix=owner.object.matrixWorld.clone()
-  original=sanitizePath(owner.object.userData.robotPath)
-  points=(original?.points||[]).map(p=>new V(...p).applyMatrix4(matrix))
+  base=owner.object.getWorldQuaternion(new Quaternion())
+  original=worldPath(owner.object.userData.robotPath,owner.object)
+  points=original?.points||[]
   if(practice)points=examples[practice].map(p=>new V(...p))
+  orientations=original?.orientations||points.map(()=>null)
+  reference=rig.orientation().clone()
+  if(practice){
+   const yaws=practice==='arm'?[0,15,28,12,-7]:[0,0,20,40,55]
+   orientations=yaws.map(deg=>new Quaternion().setFromAxisAngle(new V(0,0,1),MathUtils.degToRad(deg)).multiply(reference))
+  }
   speed=original?.speed??(practice ? .55 : .25)
   mode=original?.mode??(practice?'spline':'linear')
   actual=rig.tcp();progress=0;selected=points.length?0:-1
@@ -351,23 +450,23 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
  function dispose(){
   if(closed)return
   closed=true
-  controller.abort();rig?.stop();overlay?.dispose()
+  checking?.abort();controller.abort();detector?.dispose();rig?.stop();overlay?.dispose()
   cursor.remove();hud.remove();panel.remove()
   canvas.classList.remove('pathDrawing')
   document.body.classList.remove('pathEditing')
   view.lock(false);view.invalidate()
  }
- function save(){
+ function save(openWorkflow=false){
   if($('Save').disabled||closed)return
-  const inverse=matrix.clone().invert()
-  const data=sanitizePath({mode,speed,points:points.map(p=>p.clone().applyMatrix4(inverse).toArray())})
+  const data=localPath({mode,speed,points,orientations},matrix,base)
   if(points.length&&!data)return message(t('Revisa las coordenadas y la velocidad.','Check the coordinates and speed.'))
-  dispose();finish(owner,data)
+  dispose();finish(owner,data,openWorkflow)
  }
  const cancel=()=>askDiscard(()=>{dispose();finish(owner)})
  function key(e){
   if(closed)return
   const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
+  if(checking){if(k==='escape')checking.abort();return}
   if(!$('Confirm').hidden){if(k==='escape')$('Keep').click();return}
   if(k==='escape'){e.preventDefault();cancel();return}
   if(ctrl&&k==='s'){e.preventDefault();document.activeElement.blur();save();return}
@@ -379,10 +478,12 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
  }
  const actions={
   Linear:()=>mode!=='linear'&&edit(()=>mode='linear'),Spline:()=>mode!=='spline'&&edit(()=>mode='spline'),
-  Teach:()=>append(actual),Record:()=>append(actual),Home:()=>jog(null),
+  Teach:()=>append(actual,rig.orientation()),Record:()=>append(actual,rig.orientation()),Home:()=>jog(null),
+  All:()=>{const q=orientations[selected]||rig.orientation();edit(()=>orientations=points.map(()=>q.clone()))},
+  Workflow:()=>save(true),Check:checkPath,
   Draw:()=>{setPlaying(false);modeDraw(!drawOn)},Insert:insert,Up:()=>reorder(-1),Down:()=>reorder(1),Delete:remove,
   Play:play,Start:()=>{setPlaying(false);seek(0,true)},Fit:fit,
-  Close:cancel,Cancel:cancel,Save:save,Undo:()=>restore(history,future),Redo:()=>restore(future,history),
+  Close:cancel,Cancel:cancel,Save:()=>save(),Undo:()=>restore(history,future),Redo:()=>restore(future,history),
   Keep:()=>confirmClose(false),Discard:()=>confirmClose(true)
  }
  function confirmClose(discard){
@@ -392,6 +493,8 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   onDiscard=null
  }
  for(const [id,fn] of Object.entries(actions))$(id).onclick=fn
+ $('Fixed').onchange=e=>{const q=e.target.checked?rig.orientation():null;edit(()=>orientations[selected]=q)}
+ for(const key of angles)$(key).onchange=changeAngles
  $('List').onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.index,false)}
  $('Plane').onchange=()=>{updatePlane();modeDraw(true)}
  $('Depth').onchange=()=>{if(!Number.isFinite($('Depth').valueAsNumber))updatePlane();modeDraw(true)}
@@ -423,6 +526,7 @@ export function openPathEditor({view,doc,map,owners,owner,hardware,example,icon,
   view.lock(true)
   overlay=createPathOverlay(view,startDrag)
   view.layout();useRobot(owner,example)
+  if(checkOnOpen)checkPath()
  }catch(e){dispose();throw e}
  return {tick,dispose,key,sync:()=>overlay.sync()}
 }

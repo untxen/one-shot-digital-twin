@@ -3,7 +3,7 @@ import {normalize,Flow} from './flow-engine.js'
 import {mountResults} from './flow-results.js'
 import {cameraAccess} from '../../physical/camera-analysis.js'
 import {cameraFlow,pandaFlow,impactFlow} from './physical-templates.js'
-import {axisSample,capabilities,robotCommands,robotExecutor,robotGraph,robotTemplate,tr} from './robot-flows.js'
+import {axisSample,capabilities,pathTemplate,robotCommands,robotExecutor,robotGraph,robotTemplate,tr} from './robot-flows.js'
 import {translate} from '../../editor/language.js'
 import {parseST} from './structured-text.js'
 import {stLab,stExample} from './st-lab.js'
@@ -14,7 +14,7 @@ import deposit from '../../../examples/deposito.axisflow.json' with {type:'json'
 import line from '../../../examples/linea.axisflow.json' with {type:'json'}
 import r03 from '../../../examples/r03.axisflow.json' with {type:'json'}
 import operario from '../../../examples/operario.axisflow.json' with {type:'json'}
-const palette=['person.animate','person.create','simulation.start','robot.axis','robot.ik','flow.wait','simulation.stop','flow.st','flow.monitor','signal.read','model.reset','model.step','model.read','flow.repeat','flow.if','flow.set','flow.add','object.create','object.transform','object.material','light.create','light.set','light.studio']
+const palette=['person.animate','person.create','simulation.start','robot.axis','robot.ik','robot.path','flow.wait','simulation.stop','flow.st','flow.monitor','signal.read','model.reset','model.step','model.read','flow.repeat','flow.if','flow.set','flow.add','object.create','object.transform','object.material','light.create','light.set','light.studio']
 const available=[...new Set([...palette,...Object.keys(catalog).filter(k=>!k.startsWith('workflow.'))])]
 const branch=n=>['flow.repeat','flow.if'].includes(n.command)
 const poses={idle:'Reposo',walk:'Caminar',run:'Correr',wave:'Saludar',inspect:'Inspeccionar',lift:'Levantar'}
@@ -28,7 +28,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  const host=$('#flow'),toggle=$('#openFlow')
  let graph=normalize(template),selected='',port=null,run=null,playing=false,owned=false,prior='',zoom=1,tx=0,ty=0,statusText='Preparado',moving=null
  let ownsPlayback=false,report={},samples={},previous=null
- let owner=null,standalone=null,savedGraph='',saving=false
+ let owner=null,standalone=null,savedGraph='',saving=false,pathDraft=false
  try{const data=localStorage.getItem('axis.flow.v1');if(data)graph=normalize(JSON.parse(data))}catch{}
  try{const data=localStorage.getItem('axis.flow.previous');if(data)previous=normalize(JSON.parse(data))}catch{}
  const bt=(id,g,title,text='',cls='')=>`<button data-f="${id}" class="${cls}" title="${title}" aria-label="${title}">${icon(g,15)}${text?'<span>'+text+'</span>':''}</button>`
@@ -108,6 +108,17 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  quick.style.border='1px solid #ed995b55'
  $('#flowName').style.minWidth='32px'
  const commands=()=>owner?robotCommands(owner):available
+ const preview=()=>pathDraft&&!!savedGraph
+ const backToLinked=()=>bt('linked','Undo2',tr('Volver al flujo vinculado','Back to linked workflow'),tr('Volver al flujo','Back to workflow'))
+ const noPath=()=>tr('Abre Trayectoria del robot y guarda al menos dos puntos.','Open Robot path and save at least two waypoints.')
+ function description(){
+  if(preview())return tr('Vista previa temporal · Tu flujo vinculado se conserva','Temporary preview · Your linked workflow is unchanged')
+  if(graph.nodes.length!==1||graph.nodes[0].command!=='robot.path')return capabilities(owner)
+  const path=owner.object.userData.robotPath
+  if(!path)return noPath()
+  return (path.mode==='spline'?'Spline':tr('Rectas','Linear'))+' · '+path.points.length+tr(' puntos · ',' waypoints · ')+
+   tr('Velocidad guardada ','Saved speed ')+decimal(path.speed)+' m/s'
+ }
  function context(){
   const bar=$('#flowRobot'),empty=$('#flowEmpty')
   host.classList.toggle('robotFlow',!!owner)
@@ -117,16 +128,17 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   bar.hidden=!owner
   empty.hidden=!owner||!!graph.nodes.length
   if(!owner)return
-  const name=esc(owner.label),hint=esc(capabilities(owner))
+  const name=esc(owner.label),hint=esc(description())
   const linked=!!owner.object.userData.robotFlow
   bar.innerHTML='<strong title="'+name+'">'+icon('Bot',15)+name+'</strong><span title="'+hint+'">'+hint+'</span>'+
+   (preview()?'<small>'+icon('Route',13)+tr('Vista previa','Preview')+'</small>'+backToLinked():
    (linked?'<small>'+icon('Link',13)+tr('Vinculado','Linked')+'</small>':
     bt('bind','Link',tr('Guardar este flujo en el robot','Save this workflow on the robot'),tr('Vincular','Link')))+
    bt('blank','FilePlus2',tr('Nuevo flujo en blanco','New blank workflow'),tr('Nuevo','New'))+
-   bt('template','Workflow',tr('Usar la plantilla del robot','Use the robot template'),tr('Plantilla','Template'))+
+   bt('template','Workflow',tr('Usar la plantilla del robot','Use the robot template'),tr('Plantilla','Template')))+
    bt('general','Unlink',tr('Volver al flujo general','Return to the general workflow'),tr('General','General'))
   if(empty.hidden)return
-  const first=commands()[0]
+  const first=owner.object.userData.robotPath?'robot.path':commands()[0]
   empty.innerHTML='<strong>'+tr('Programa el primer paso','Program the first step')+'</strong>'+
    '<p>'+tr('Cada nodo nuevo se conecta al anterior. Pulsa un nodo para editarlo.','New nodes connect to the previous one. Click a node to edit it.')+'</p>'+
    '<div><button data-new="'+first+'">'+icon('Plus',15)+esc(tr(catalog[first].title,translate(catalog[first].title)))+'</button>'+
@@ -137,20 +149,20 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   graph=next;selected='';port=moving=null;report={};samples={};results.clear();pop.hidden=true
   status('Preparado');context()
  }
- function robot(object,{blank=false}={}){
+ function robot(object,{blank=false,path=false}={}){
   if(playing)throw Error(tr('Detén antes el flujo.','Stop the workflow first.'))
   const target=robotFor(object)
   if(!target)throw Error(tr('Selecciona un robot compatible.','Select a compatible robot.'))
-  if(!blank&&target.object===owner?.object){
+  if(!blank&&!path&&!pathDraft&&target.object===owner?.object){
    if(selection()!==target.object)select(target.object)
    open();return state()
   }
   const stored=target.object.userData.robotFlow
-  const next=blank?{version:1,name:tr('Nuevo flujo','New workflow'),nodes:[],start:''}:
+  const next=path?pathTemplate(target):blank?{version:1,name:tr('Nuevo flujo','New workflow'),nodes:[],start:''}:
    stored?robotGraph(target,stored):robotTemplate(target)
   if(!owner)standalone=graph
   if(run)halt()
-  owner=target;savedGraph=JSON.stringify(stored)||''
+  owner=target;savedGraph=JSON.stringify(stored)||'';pathDraft=path
   install(next)
   if(blank)save()
   if(selection()!==target.object)select(target.object)
@@ -161,7 +173,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  function release(){
   if(!owner)return
   if(run)halt()
-  owner=null;savedGraph=''
+  owner=null;savedGraph='';pathDraft=false
   install(standalone)
   standalone=null
  }
@@ -180,12 +192,15 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(previous===object&&key===savedGraph){context();return}
   try{
    const next=stored?robotGraph(target,stored):robotTemplate(target)
-   savedGraph=key
+   savedGraph=key;pathDraft=false
    install(next)
    if(!host.hidden){draw();fit()}
   }catch(error){reset();notice(error.message)}
  }
  function save(){
+  // The path shortcut can run beside an existing workflow. Edits to this
+  // temporary graph must never replace it, including drag, rename and import.
+  if(preview())return
   if(!owner){
    try{localStorage.setItem('axis.flow.v1',JSON.stringify(graph))}catch{notice('No hay espacio local. Descarga el flujo.')}
    return
@@ -199,6 +214,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    saving=true
    saveRobotFlow(object,next)
    savedGraph=JSON.stringify(object.userData.robotFlow)||''
+   pathDraft=false
    context()
   }catch(error){
    install(savedGraph?JSON.parse(savedGraph):robotTemplate(owner))
@@ -230,6 +246,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   const z=Math.max(.25,Math.min(2,zoom*n));tx=x-(x-tx)*z/zoom;ty=y-(y-ty)*z/zoom;zoom=z;layout()
  }
  function open(show=true){
+  if(!show&&by(run?.id)?.command==='robot.path')halt()
   if(!show&&host.classList.contains('editingST')){wasHidden=false;closeST()}
   if(show)closeCatalog()
   host.hidden=!show;toggle.classList.toggle('on',show);$('article').classList.toggle('programming',show)
@@ -281,6 +298,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const detail=n.command==='robot.axis'?`Eje ${p.index}  ·  ${p.value}  ·  ${p.seconds||0} s`:n.command==='flow.wait'?p.seconds+' s':n.command==='simulation.start'?p.free?'Física libre':'Control de ejes':n.command==='simulation.stop'?p.keep?'Aplicar pose':'Restaurar pose':n.command==='flow.st'?Object.keys(p.inputs||{}).join(' · ')||'Structured Text':n.command==='flow.monitor'?'Máx. '+p.seconds+' s':n.command==='factory.camera'?'Cámara '+p.index:n.command==='robot.tool'?p.id?.split('/').pop():Object.values(p).join(' · ')||n.command
    const station={'r03.prepare':'CV-03','r03.capture':'RGB-D · 640 × 480','r03.analyze':'Cosmos Reason2 2B','r03.plan':'cuRobo · CUDA','r03.pick':'TCP · R03','r03.place':'R03 → 04','r03.cycle':'Cosmos + cuRobo'}
    const steps={'panda.observe':tr('Posición inicial','Observation pose'),'panda.capture':'D405 · 640 × 480',
+    'robot.path':(owner?(owner.object.userData.robotPath?.points?.length||0)+tr(' puntos',' points'):p.id||tr('Selección','Selection'))+' · '+decimal(p.factor??1)+'×',
     'panda.analyze':(p.engine==='codex'?'Codex':tr('Visión local','Local vision'))+' · '+p.prompt,
     'panda.plan':tr('Pieza → trayectoria','Part → path'),'panda.pick':tr('Cerrar y elevar','Close and lift'),
     'panda.place':tr('Destino ','Destination ')+(p.slot||tr('libre','available')),
@@ -334,6 +352,14 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const html=Object.entries(fields).sort(([a],[b])=>actor?order.indexOf(a)-order.indexOf(b):Number(Object.hasOwn(p,b))-Number(Object.hasOwn(p,a))).map(([k,f])=>{
     if(human&&k==='id')return choosePerson(p.id)
     if(owner&&key==='simulation.start')return ''
+    if(key==='robot.path'){
+     if(k==='factor')return '<label>'+tr('Velocidad (×)','Speed (×)')+'<input data-param="factor" inputmode="decimal" placeholder="1" value="'+esc(decimal(p.factor??''))+'"></label>'
+     if(k==='id'){
+      if(owner)return ''
+      const options=objectsFor(key).map(o=>'<option value="'+esc(o.id)+'">'+esc(o.label)+'</option>').join('')
+      return '<label>Robot<input data-param="id" list="nodeRobots" placeholder="'+tr('Usar selección','Use selection')+'" value="'+esc(p.id??'')+'"><datalist id="nodeRobots">'+options+'</datalist></label>'
+     }
+    }
     if(owner&&key==='robot.axis'&&k==='index'&&!String(p.index).startsWith('$')){
      return '<label>Eje<select data-param="index">'+owner.axes.map((a,i)=>
       '<option translate="no" value="'+(i+1)+'" '+(p.index===i+1?'selected':'')+'>'+(i+1)+' · '+esc(a.name)+' · '+a.min+' … '+a.max+(a.linear?'':'°')+'</option>').join('')+'</select></label>'
@@ -377,6 +403,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    const notes={
     'simulation.start':tr('Inicia la simulación con control de los ejes de este robot.','Start simulation with axis control for this robot.'),
     'robot.axis':tr('Gira en grados o desplaza en unidades de escena dentro de los límites del eje.','Rotate in degrees or move in scene units within the axis limits.'),
+    'robot.path':owner&&!owner.object.userData.robotPath?noPath():null,
     'camera.capture':tr('Elige una cámara de escena o la vista actual. Guarda la salida en foto para usar $foto.handle.','Choose a scene camera or the current view. Store the result in foto to use $foto.handle.'),
     'panda.place':tr('Elige 1, 2 o 3. Usa 0 para el primer hueco libre.','Choose 1, 2 or 3. Use 0 for the first available slot.'),
     'r03.prepare':tr(spec.note,'Wait for a carton and pause conveyor CV-03.'),
@@ -419,7 +446,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
     if(!e.target.dataset.param)return
     const k=e.target.dataset.param,f=fields[k].replace('!',''),text=e.target.value.trim()
     let value=text
-    if((human&&['seconds','speed','distance','height'].includes(k)||owner&&['num','seconds','angle'].includes(f))&&/^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))value=Number(text.replace(',','.'))
+    if((human&&['seconds','speed','distance','height'].includes(k)||key==='robot.path'&&k==='factor'||owner&&['num','seconds','angle'].includes(f))&&/^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))value=Number(text.replace(',','.'))
     else if(!['text','color'].includes(f)&&!f.includes('|')&&!text.startsWith('$'))try{value=JSON.parse(f==='vec'&&!text.startsWith('[')?'['+text+']':text)}catch{}
     if(actor&&k==='action'){
      const distance=$('#nodeForm [data-param="distance"]')
@@ -443,6 +470,10 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
  }
  function sample(k){
   if(k==='flow.st')return {...stExample(),dtMs:100}
+  if(k==='robot.path'){
+   const choice=!owner&&objectsFor(k).find(o=>o.selected)
+   return choice?{id:choice.id,factor:1}:{factor:1}
+  }
   if(owner){
    if(k==='robot.axis')return axisSample(owner)
    if(k==='camera.analyze')return cameraFlow().nodes[1].params
@@ -458,7 +489,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   while(graph.nodes.some(n=>Math.abs(n.x-x)<170&&Math.abs(n.y-y)<80))y+=110
   const n={id,x,y,command:k,params}
   if(owner){
-   const variable=({'camera.capture':'foto','camera.analyze':'vision','panda.analyze':'detection','r03.analyze':'detection'})[k]
+   const variable=({'camera.capture':'foto','camera.analyze':'vision','panda.analyze':'detection','r03.analyze':'detection','robot.path':'motion'})[k]
    if(variable)n.as=variable
   }
   if(last){n.next=last.next;last.next=id}else graph.start=id
@@ -486,7 +517,10 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(n.command==='factory.impact'||['factory.cnc','factory.curtain','factory.process'].includes(n.command)&&n.params.play||n.command==='factory.pallets'&&n.params.replay||n.command==='factory.open'&&result.playing||n.command==='timeline.set'&&n.params.playing===true)ownsPlayback=true
   if(n.command==='timeline.set'&&result.playing===false||n.command==='simulation.start')ownsPlayback=false
   const num=v=>typeof v==='number'?Number(v.toFixed(3)):v
-  if(n.command.startsWith('r03.')&&result&&typeof result==='object'){
+  if(n.command==='robot.path'&&result){
+   samples[n.id]=num(result.length)+' m · '+num(result.seconds)+' s'
+   if(n.as)report[n.as]=result
+  }else if(n.command.startsWith('r03.')&&result&&typeof result==='object'){
    if(n.as)report[n.as]=result
    if(n.command==='r03.plan')samples[n.id]='cuRobo · '+result.ms+' ms'
    if(n.command==='r03.analyze')samples[n.id]=result.found?'Cosmos · '+num(result.yaw)+'°':'Cosmos · ∅'
@@ -513,6 +547,9 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    }
    const dispatch=owner?robotExecutor(owner,{execute,robotFor,objects,selected:selection,select}):execute
    run=new Flow(owner?robotGraph(owner,graph):graph,dispatch);owned=false;ownsPlayback=false;report={};samples={}
+   // Clear the previous motion report before validation. A stopped or
+   // rejected path must not display an earlier successful collision check.
+   results.clear()
   }
   pop.hidden=true;port=null;playing=true
   const engine=run
@@ -529,7 +566,6 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
      }
     }
     if(run!==engine)return
-    if(run.steps===1)results.clear()
     record(n,result)
     results.record(n,result,run.steps,performance.now()-started,step,run.st.get(n.id)?.read())
     if(!before&&simulating())owned=true
@@ -541,7 +577,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
    if(!run.id){
     if(owner&&owned&&simulating())stopSim()
     const summary=report.resultado?report.resultado+(Number.isFinite(report.control?.Contactos)?' · '+report.control.Contactos+' contactos':''):'Completado'
-    status(summary+' · '+run.steps+' pasos');run=null;owned=false;ownsPlayback=false
+    status(run.steps===1&&!report.resultado?tr('Completado · 1 paso','Completed · 1 step'):summary+' · '+run.steps+' pasos');run=null;owned=false;ownsPlayback=false
     if(report.resultado)notice(summary,4200)
    }else{const next=by(run.id);follow(next);status('Siguiente · '+labelOf(next))}
   }catch(e){
@@ -552,7 +588,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   }finally{if(run===engine||!run){playing=false;draw()}}
  }
  const state=()=>({name:graph.name,running:playing,next:run?.id||null,status:statusText,report,
-  ...(owner?{robot:{id:owner.object.uuid,label:owner.label,kind:owner.kind,linked:!!owner.object.userData.robotFlow}}:{})})
+  ...(owner?{robot:{id:owner.object.uuid,label:owner.label,kind:owner.kind,linked:!preview()&&!!owner.object.userData.robotFlow}}:{})})
  function action(k,p={}){
   if(k==='get')return {graph,...state()}
   if(k==='st'){openST();return state()}
@@ -600,6 +636,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='minus'||k==='plus')return scale(k==='minus'?.83:1.2)
   if(k==='close'){pop.hidden=true;return}
   if(playing&&k!=='stop')return
+  if(k==='linked'&&preview())return robot(owner.object)
   if(k==='general'){release();open();return}
   if(k==='bind'){save();return}
   if(owner&&(k==='blank'||k==='template')){
@@ -640,6 +677,7 @@ export function mountFlow({$,esc,icon,execute,notice,download,closeCatalog,simul
   if(k==='add'||k==='menu'){
    pop.hidden=false;pop.className=k==='add'?'palette':'fileMenu'
    pop.innerHTML=k==='add'?`<input id="filterNode" placeholder="Buscar acción…" type="search">${commands().map(c=>`<button data-new="${c}">${icon(catalog[c].icon,15)}${esc(catalog[c].title)}</button>`).join('')}`:
+    preview()?bt('save','Download',tr('Descargar flujo','Download workflow'),tr('Descargar flujo','Download workflow'))+backToLinked():
     owner?bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('template','Bot',tr('Usar la plantilla del robot','Use the robot template'),tr('Plantilla del robot','Robot template'))+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')+bt('general','Workflow',tr('Flujo general','General workflow'),tr('Flujo general','General workflow')):
     bt('operario','HardHat','Cargar animaciones de operaria','Operaria · Animaciones')+bt('line','Factory','Cargar ciclo de fábrica','Línea 07 · Fábrica')+bt('deposit','ChartSpline','Cargar modelo y control de nivel','Depósito · FMI y ST')+(previous?bt('previous','Undo2','Recuperar el flujo anterior','Recuperar anterior'):'')+bt('blank','FilePlus2','Nuevo flujo','Nuevo flujo')+bt('example','Bot','Ejemplo del robot','Ejemplo del robot')+bt('load','FolderOpen','Abrir flujo','Abrir flujo…')+bt('save','Download','Guardar flujo','Guardar flujo')
    if(k==='menu'&&!owner)pop.insertAdjacentHTML('afterbegin',bt('camera','Camera','Cámara y visión','Cámara y visión')+bt('r03','ScanEye','R03 · Physical AI','R03 · Physical AI')+bt('impact','Activity','Ensayo de cuerpos blandos','Ensayo de cuerpos blandos'))

@@ -1,8 +1,8 @@
-import {CatmullRomCurve3,Vector3} from 'three'
+import {CatmullRomCurve3,Vector3,Quaternion} from 'three'
 
 export const maxPathPoints=1024
-// Three full-precision numbers per waypoint, punctuation and the path options.
-export const pathJSONLimit=96*maxPathPoints
+// Three coordinates and an optional XYZW quaternion per waypoint.
+export const pathJSONLimit=208*maxPathPoints
 
 function validPoints(points){
  if(!Array.isArray(points)||points.length>maxPathPoints)return false
@@ -15,13 +15,41 @@ function validPoints(points){
  return true
 }
 
-// Persist only robot-local coordinates (scene units) and speed (metres/second).
+// Persist robot-local poses (scene units and XYZW) and speed (metres/second).
 // Never serialize the preview pose, sampled curve or temporary scene helpers.
 export function sanitizePath(value){
  const {mode,speed,points}=value||{}
  if(mode!=='linear'&&mode!=='spline'||!Number.isFinite(speed)||speed<=0)return null
  if(!validPoints(points)||points.length<2)return null
- return {mode,speed,points:points.map(p=>p.slice())}
+ const result={mode,speed,points:points.map(p=>p.slice())}
+ if(value.orientations!==undefined){
+  const q=value.orientations
+  if(!Array.isArray(q)||q.length!==points.length)return null
+  result.orientations=[]
+  for(const a of q){
+   if(a===null){result.orientations.push(null);continue}
+   if(!Array.isArray(a)||a.length!==4||!a.every(Number.isFinite))return null
+   const norm=Math.hypot(...a)
+   if(!(norm>1e-8&&Number.isFinite(norm)))return null
+   result.orientations.push(Math.abs(norm-1)<1e-12?a.slice():a.map(v=>v/norm))
+  }
+ }
+ return result
+}
+
+export function worldPath(data,object){
+ const path=sanitizePath(data)
+ if(!path)return null
+ object.updateWorldMatrix(true,false)
+ const base=object.getWorldQuaternion(new Quaternion())
+ return {...path,points:path.points.map(p=>new Vector3(...p).applyMatrix4(object.matrixWorld)),
+  orientations:path.points.map((_,i)=>path.orientations?.[i]?base.clone().multiply(new Quaternion(...path.orientations[i])).normalize():null)}
+}
+
+export function localPath({mode,speed,points,orientations},matrix,base){
+ const inverse=matrix.clone().invert(),q=base.clone().invert()
+ return sanitizePath({mode,speed,points:points.map(p=>p.clone().applyMatrix4(inverse).toArray()),
+  ...(orientations.some(Boolean)?{orientations:orientations.map(r=>r?q.clone().multiply(r).normalize().toArray():null)}:{})})
 }
 
 // Use the very same polyline for drawing and playback. Sampling by accumulated
