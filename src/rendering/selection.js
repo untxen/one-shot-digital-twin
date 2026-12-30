@@ -223,7 +223,7 @@ export function shadeSelection(rgba,mask,depth,w,h,scale){
   if(!mask[i]&&!ring)continue
   if(ring===1){rgba[p]=25;rgba[p+1]=14;rgba[p+2]=7;rgba[p+3]=255}
   else{
-   const a=ring?.98:.145
+   const a=ring?1:.145
    rgba[p]+=a*(255-rgba[p]);rgba[p+1]+=a*(140-rgba[p+1]);rgba[p+2]+=a*(33-rgba[p+2])
    if(ring)rgba[p+3]=255
   }

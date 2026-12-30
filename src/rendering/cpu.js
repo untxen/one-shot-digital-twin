@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {settings} from './ambient.js'
 // Geometry uses metres. Plastic windows are single skins, so represent their
 // two optical interfaces by one thin, parallel slab at the visible surface.
 function dielectric(m){
@@ -20,6 +21,9 @@ function mapPixels(map){
 }
 export function collect(view,width=640,quality='normal'){
  view.draw();view.root.updateMatrixWorld(true)
+ const ao=settings(view.ambientOcclusion)
+ const ambientOcclusion=ao.enabled&&ao.strength>0&&!view.wiringOnly?
+  {strength:ao.strength,radius:ao.radius/(view.doc.unit||1)}:null
  const meshes=[],materials=[],indices=new Map(),lights=[]
  const cam=view.camera;cam.updateMatrixWorld(true)
  const height=Math.max(1,Math.round(width*view.host.clientHeight/Math.max(1,view.host.clientWidth)))
@@ -45,7 +49,8 @@ export function collect(view,width=640,quality='normal'){
  function id(m){
   if(indices.has(m))return indices.get(m)
   const n=materials.length;indices.set(m,n)
-  materials.push({color:m?.color?.toArray()||[.5,.5,.5],metal:m?.metalness??0,rough:m?.roughness??.6,emissive:m?.emissive?.toArray()||[0,0,0],map:mapPixels(m?.map),optics:dielectric(m)})
+  const opacity=T.MathUtils.clamp((m?.transparent?m.opacity:1)*(1-(m?.transmission||0)),0,1)
+  materials.push({color:m?.color?.toArray()||[.5,.5,.5],metal:m?.metalness??0,rough:m?.roughness??.6,emissive:m?.emissive?.toArray()||[0,0,0],map:mapPixels(m?.map),optics:dielectric(m),opacity})
   return n
  }
  for(const o of meshes){
@@ -70,7 +75,7 @@ export function collect(view,width=640,quality='normal'){
    u:new T.Vector3(l.width||0,0,0).applyQuaternion(l.quaternion).toArray(),v:new T.Vector3(0,l.height||0,0).applyQuaternion(l.quaternion).toArray(),
    outer:Math.cos(l.angle||0),inner:Math.cos((l.angle||0)*(1-(l.penumbra||0))),shadow:view.doc.lighting.shadows&&(l.parent===view.lights?l.castShadow:l.userData.cpuShadow!==false)})
  }
- return {width,height,position,normal,uv,index,ids,materials,lights,exposure:view.renderer.toneMappingExposure,env:view.scene.environmentIntensity,background:view.doc.lighting.background,size:view.size,camera:new T.Matrix4().multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse).toArray(),origin:cam.position.toArray(),ortho:!!cam.isOrthographicCamera,samples:quality==='fine'?4:1,reflections:quality!=='draft'}
+ return {width,height,position,normal,uv,index,ids,materials,lights,ambientOcclusion,exposure:view.renderer.toneMappingExposure,env:view.scene.environmentIntensity,background:view.doc.lighting.background,size:view.size,camera:new T.Matrix4().multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse).toArray(),origin:cam.position.toArray(),ortho:!!cam.isOrthographicCamera,samples:quality==='fine'?4:1,reflections:quality!=='draft'}
 }
 export function render(view,host,download,act,opts={}){
  const data=collect(view,opts.width||640,opts.quality),worker=new Worker(new URL('./cpu-worker.js',import.meta.url),{type:'module'})

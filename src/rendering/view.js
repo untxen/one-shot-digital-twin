@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {SoftwareViewer} from './software.js'
 import {Selection} from './selection.js'
+import {AmbientPass,ambientSettings} from './ambient.js'
 import {Lighting} from './lighting.js'
 import {disposeWaterBuffer} from '../physics/fluids/water-optics.js'
 import {LiveRays} from './live-rays.js'
@@ -64,6 +65,7 @@ export class Viewer{
   this.grid=gridMesh()
   this.floor=new T.Mesh(new T.PlaneGeometry(100,100),new T.ShadowMaterial({opacity:.34,depthWrite:false,transparent:true}))
   this.floor.receiveShadow=true;this.floor.renderOrder=1
+  this.ambientOcclusion=ambientSettings()
   this.ao=new T.Mesh(new T.PlaneGeometry(3.42,3.42),new T.MeshBasicMaterial({map:shadowTexture(),transparent:true,opacity:.99,depthWrite:false}))
   this.ao.renderOrder=2
   this.scene.add(this.grid,this.lights,this.floor,this.ao)
@@ -232,6 +234,16 @@ export class Viewer{
     try{this.livePass.draw(this)}
     catch(e){this.setLiveRays(false);console.warn('Se desactivaron los rayos del visor.',e);this.renderer.render(this.scene,this.camera)}
    }else this.renderer.render(this.scene,this.camera)
+   if(!this.software&&this.ambientOcclusion.enabled&&this.ambientOcclusion.strength>0&&this.shade!=='wire'&&!this.wiringOnly){
+    try{
+     this.ambientPass??=new AmbientPass()
+     this.ambientPass.draw(this)
+    }catch(error){
+     this.ambientPass?.dispose();this.ambientPass=null
+     this.ambientOcclusion.enabled=false;this.ambientChanged?.()
+     console.warn('Ambient occlusion disabled',error)
+    }
+   }
    if(!this.software)this.selection.draw(this)
   }finally{
    if(!selection){helper.visible=show;this.selection.visible=enabled}

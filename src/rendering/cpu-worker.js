@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {MeshBVH} from 'three-mesh-bvh'
+import {cpuOcclusion} from './cpu-ao.js'
 const V=T.Vector3,C=T.Color
 const clamp=x=>Math.max(0,Math.min(1,x))
 const tone=x=>Math.round(255*Math.pow(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14)),1/2.2))
@@ -25,6 +26,8 @@ export function cpuRender(d,report){
   l.u=new V().fromArray(l.u);l.v=new V().fromArray(l.v)
  }
  const gap=Math.min(eps,.00005),budget=samples>1?8:d.reflections?6:4
+ const ambient=lights.filter(l=>l.type==='ambient'),direct=lights.filter(l=>l.type!=='ambient')
+ const ao=d.ambientOcclusion&&(d.env||ambient.length)?cpuOcclusion(d,bvh):null
  const optics=hit=>materials[d.ids[hit.faceIndex]].optics
  // Transparent skins do not cast an opaque silhouette on the tank bottom.
  // Use a bounded straight visibility ray for direct light, without caustics.
@@ -41,10 +44,10 @@ export function cpuRender(d,report){
  // Trace a single transmitted path. Fresnel's reflected lobe samples the
  // environment; only total internal reflection redirects the whole path.
  // No branching ray tree, even when looking through several bottles.
- function shade(ray,bounce){
+ function shade(ray,bounce,primary=true){
   let hit=bvh.raycastFirst(ray,T.DoubleSide,eps)
   if(!hit)return bg.clone()
-  if(!optics(hit))return solid(ray,hit,bounce)
+  if(!optics(hit))return solid(ray,hit,bounce,primary)
   const path=ray.clone(),weight=new C(1,1,1),refl=new C(0,0,0)
   let medium=null
   for(let i=0;i<budget;i++){
@@ -79,11 +82,11 @@ export function cpuRender(d,report){
    hit=bvh.raycastFirst(path,T.DoubleSide,gap)
    if(!hit)break
    if(medium)absorb(weight,medium,hit.distance)
-   if(!optics(hit))return refl.add(solid(path,hit,bounce).multiply(weight))
+   if(!optics(hit))return refl.add(solid(path,hit,bounce,primary,weight).multiply(weight))
   }
   return refl.add(weight.multiply(bg))
  }
- function solid(ray,hit,bounce){
+ function solid(ray,hit,bounce,primary,weight){
   const m=materials[d.ids[hit.faceIndex]],p=hit.point,n=(hit.normal||hit.face.normal).clone().normalize()
   if(!n.lengthSq())n.copy(hit.face.normal)
   if(n.dot(ray.direction)>0)n.negate()
@@ -93,11 +96,13 @@ export function cpuRender(d,report){
    color.multiply(scratch.setRGB(t.data[i]/255,t.data[i+1]/255,t.data[i+2]/255,T.SRGBColorSpace))
   }
   const metal=m.metal,rough=Math.max(.08,m.rough)
-  const out=color.clone().multiplyScalar(d.env*(.39-.16*metal)).add(m.glow)
+  const out=color.clone().multiplyScalar(d.env*(.39-.16*metal))
+  for(const l of ambient)out.add(scratch.copy(color).multiply(l.c).multiplyScalar(.5))
+  if(primary&&ao)ao.sample(p,n,out,weight)
+  out.add(m.glow)
   const kspec=new C(.04,.04,.04).lerp(color,metal),exponent=Math.min(512,2/(rough*rough))
   shadow.origin.copy(p).addScaledVector(n,eps*2)
-  for(const l of lights){
-   if(l.type==='ambient'){out.add(scratch.copy(color).multiply(l.c).multiplyScalar(.5));continue}
+  for(const l of direct){
    let distance=Infinity,factor=1
    if(l.type==='sun')L.copy(l.dir).negate()
    else{
@@ -122,24 +127,39 @@ export function cpuRender(d,report){
   }
   if(bounce&&metal>.25&&rough<.8){
    const mirror=new T.Ray(p.clone().addScaledVector(n,eps*2),ray.direction.clone().reflect(n))
-   out.add(shade(mirror,false).multiply(kspec).multiplyScalar(.42*(1-rough)))
+   out.add(shade(mirror,false,false).multiply(kspec).multiplyScalar(.42*(1-rough)))
   }
   return out
  }
  const a=new V(),b=new V(),sum=new C(),stride=8
+ function tracePixel(x,y){
+  sum.setRGB(0,0,0)
+  for(let s=0;s<samples;s++){
+   const u=(x+(samples===1?.5:(s%2+.5)/2))/w*2-1,v=1-(y+(samples===1?.5:(Math.floor(s/2)+.5)/2))/h*2
+   a.set(u,v,-1).applyMatrix4(camera);b.set(u,v,.5).applyMatrix4(camera)
+   ray.origin.copy(d.ortho?a:origin);ray.direction.subVectors(b,ray.origin).normalize()
+   sum.add(shade(ray,d.reflections))
+  }
+ }
+ let ready=-1
  for(let y=0;y<h;y+=stride){
   const count=Math.min(stride,h-y),pixels=new Uint8ClampedArray(w*count*4)
-  for(let j=0;j<count;j++)for(let x=0;x<w;x++){
-   sum.setRGB(0,0,0)
-   for(let s=0;s<samples;s++){
-    const u=(x+(samples===1?.5:(s%2+.5)/2))/w*2-1,v=1-(y+j+(samples===1?.5:(Math.floor(s/2)+.5)/2))/h*2
-    a.set(u,v,-1).applyMatrix4(camera);b.set(u,v,.5).applyMatrix4(camera)
-    ray.origin.copy(d.ortho?a:origin);ray.direction.subVectors(b,ray.origin).normalize()
-    sum.add(shade(ray,d.reflections))
+  for(let j=0;j<count;j++){
+   const row=y+j
+   // Keep one row of look-ahead across eight-row progress messages.
+   while(ao&&ready<Math.min(h-1,row+1)){
+    ready++
+    for(let x=0;x<w;x++){
+     ao.begin(x,ready);tracePixel(x,ready);ao.finish(sum)
+    }
    }
-   sum.multiplyScalar(d.exposure/samples)
-   const k=(j*w+x)*4
-   pixels[k]=tone(sum.r);pixels[k+1]=tone(sum.g);pixels[k+2]=tone(sum.b);pixels[k+3]=255
+   for(let x=0;x<w;x++){
+    if(ao)ao.resolve(x,row,sum)
+    else tracePixel(x,row)
+    sum.multiplyScalar(d.exposure/samples)
+    const k=(j*w+x)*4
+    pixels[k]=tone(sum.r);pixels[k+1]=tone(sum.g);pixels[k+2]=tone(sum.b);pixels[k+3]=255
+   }
   }
   report({pixels,y,count,width:w,complete:y+count===h})
  }

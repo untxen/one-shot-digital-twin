@@ -59,6 +59,7 @@ const groups=[
  ['view','Scan','Vista y captura','View and capture','#9fcaff',[
   ['focus','Scan','Enfocar selección','Focus selection'],['home','ScanLine','Encuadrar escena','Frame scene'],
   ['camera','Video','Vistas y cámaras','Views and cameras'],['grid','Grid3X3','Cuadrícula','Grid'],
+  ['ambient','Moon','Oclusión ambiental','Ambient occlusion','AO SSAO contact shadows sombras'],
   ['quality','Settings2','Calidad del visor','Viewport quality'],['rays','Eclipse','Rayos en vivo','Live rays'],
   ['trace','Image','Render CPU o GPU','CPU or GPU render'],['png','Image','Captura PNG','PNG screenshot'],
   ['record','Video','Grabar vídeo','Record video']]],

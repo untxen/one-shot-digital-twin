@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-starting>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r17"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191a1d"><title>Easy Twin · Axis OpenUSD</title><link rel="icon" href="axis.svg"><link rel="stylesheet" href="style.css?v=1.0.0-r18"></head>
 <body>
 <header>
  <button class="brand" data-act="about" title="Acerca de Axis"><img src="axis.svg" width="30" height="30">Axis</button>
@@ -46,7 +46,7 @@
    <div class="topview">
     <div class="bar"><button data-act="camera"><span data-i="Box"></span><span id="vname">Perspectiva</span><span data-i="ChevronDown"></span></button><i></i><button data-act="space"><span data-i="Globe2"></span><span id="space">Global</span><span data-i="ChevronDown"></span></button></div>
     <div class="bar sim"><button data-act="simulate" title="Simular física (Mayús+Espacio)" data-i="Play">Simular</button><button id="simMode" data-act="simMode" hidden>Control de ejes</button><button id="openRecord" title="Grabar vídeo del visor" aria-controls="recordPanel" aria-expanded="false"><span class="recDot"></span>Grabar</button></div>
-    <div class="bar views"><button data-act="grid" data-i="Grid3X3" title="Cuadrícula (G)"></button><i></i><button data-act="wire" data-i="Orbit" title="Alámbrico"></button><button data-act="solid" title="Sólido" class="solid"><b></b></button><button data-act="material" class="active pbr" title="Materiales"><b></b></button><button data-act="rays" title="Rayos en vivo · reflejos en pantalla" aria-label="Rayos en vivo" aria-pressed="false" style="font-size:11px;font-weight:650">RT</button><button data-act="trace" data-i="Eclipse" title="Renderizar con trazado de rayos" aria-label="Renderizar con trazado de rayos"></button><i></i><button data-act="expand" data-i="Maximize" title="Maximizar visor (Tab)"></button></div>
+    <div class="bar views"><button data-act="grid" data-i="Grid3X3" title="Cuadrícula (G)"></button><i></i><button data-act="wire" data-i="Orbit" title="Alámbrico"></button><button data-act="solid" title="Sólido" class="solid"><b></b></button><button data-act="material" class="active pbr" title="Materiales"><b></b></button><button data-act="ambient" id="openAO" translate="no" title="Oclusión ambiental" aria-label="Oclusión ambiental">AO</button><button data-act="rays" title="Rayos en vivo · reflejos en pantalla" aria-label="Rayos en vivo" aria-pressed="false" style="font-size:11px;font-weight:650">RT</button><button data-act="trace" data-i="Eclipse" title="Renderizar con trazado de rayos" aria-label="Renderizar con trazado de rayos"></button><i></i><button data-act="expand" data-i="Maximize" title="Maximizar visor (Tab)"></button></div>
    </div>
    <section id="recordPanel" aria-label="Grabar simulación" hidden></section>
    <div id="recordStrip" class="bar" role="group" aria-label="Controles de grabación" hidden></div>
@@ -116,5 +116,5 @@
 <dialog id="modal"></dialog>
 <input type="file" hidden id="files" multiple><input type="file" hidden id="folder" multiple webkitdirectory>
 <input type="file" id="hdrInput" hidden accept=".hdr,.exr,.png,.jpg,.jpeg">
-<script type="module" src="start.js?v=1.0.0-r17"></script>
+<script type="module" src="start.js?v=1.0.0-r18"></script>
 </body></html>
