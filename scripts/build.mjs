@@ -51,12 +51,12 @@ copypaths.push(...readdirSync('assets/textures').filter(n=>/^pbr-[a-z]+-[a-z_]+\
 copy('examples/Nova_Cola_07_EPLAN.csv','dist/Nova_Cola_07_EPLAN.csv')
 for(const image of readdirSync('examples').filter(n=>/^[a-z0-9-]+\.jpg$/.test(n)))copy('examples/'+image,'dist/gallery-'+image)
 for(const n of copypaths)copy(n,'dist/'+n.split('/').pop())
-write('dist/style.css',read('src/editor/style.css','utf8')+'\n'+read('src/visits/visit-chat.css','utf8')+'\n'+read('src/copilot/walk-pilot.css','utf8')+'\n'+read('src/editor/onboarding.css','utf8')+'\n'+read('src/copilot/capture.css','utf8')+'\n'+read('src/visits/visit-people.css','utf8')+'\n'+read('src/people/people-panel.css','utf8')+'\n'+read('src/visits/share-visit.css','utf8')+'\n'+read('src/physics/clamp-panel.css','utf8')+'\n'+read('src/safety/safety-panel.css','utf8')+'\n'+read('src/safety/safety-pilot.css','utf8')+'\n'+read('src/electrical/eplan-panel.css','utf8')+'\n'+read('src/automation/models/model-diagram.css','utf8'))
+write('dist/style.css',read('src/editor/style.css','utf8')+'\n'+read('src/visits/visit-chat.css','utf8')+'\n'+read('src/copilot/walk-pilot.css','utf8')+'\n'+read('src/editor/onboarding.css','utf8')+'\n'+read('src/copilot/capture.css','utf8')+'\n'+read('src/visits/visit-people.css','utf8')+'\n'+read('src/people/people-panel.css','utf8')+'\n'+read('src/visits/share-visit.css','utf8')+'\n'+read('src/physics/clamp-panel.css','utf8')+'\n'+read('src/safety/safety-panel.css','utf8')+'\n'+read('src/safety/safety-pilot.css','utf8')+'\n'+read('src/electrical/eplan-panel.css','utf8')+'\n'+read('src/automation/models/model-diagram.css','utf8')+'\n'+read('src/copilot/markdown.css','utf8'))
 copy('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2','dist/inter.woff2')
 for(const ext of ['js','wasm'])copy('node_modules/@openusd-wasm/core/dist/openusd_pxr_wasm.'+ext,'dist/openusd_pxr_wasm.'+ext)
 write('dist/_headers','/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Resource-Policy: same-origin\n  X-Content-Type-Options: nosniff\n')
 let credits=''
-for(const pkg of ['peerjs','three','three-mesh-bvh','three-gpu-pathtracer','@dimforge/rapier3d-compat','@openusd-wasm/core','@openusd-wasm/pxr','@openusd-wasm/three-loader','@openusd-wasm/utils','@fontsource-variable/inter','lucide','fflate']){
+for(const pkg of ['peerjs','three','three-mesh-bvh','three-gpu-pathtracer','@dimforge/rapier3d-compat','@openusd-wasm/core','@openusd-wasm/pxr','@openusd-wasm/three-loader','@openusd-wasm/utils','@fontsource-variable/inter','lucide','fflate','marked']){
  const root='node_modules/'+pkg+'/'
  const metadata=JSON.parse(read(root+'package.json'))
  credits+=pkg+' '+metadata.version+' · '+metadata.license+'\n'
